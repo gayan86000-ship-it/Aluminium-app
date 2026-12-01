@@ -259,3 +259,19 @@ interface FinanceDao {
     @Query("DELETE FROM finance_transactions")
     suspend fun deleteAll()
 }
+
+@Dao
+interface FinancialPositionDao {
+    @Query("SELECT * FROM financial_position_items ORDER BY asOfDateMillis DESC, id DESC")
+    fun observeAll(): Flow<List<FinancialPositionItemEntity>>
+    @Query("SELECT * FROM financial_position_items ORDER BY id ASC")
+    suspend fun getAll(): List<FinancialPositionItemEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: FinancialPositionItemEntity): Long
+    @Update
+    suspend fun update(item: FinancialPositionItemEntity)
+    @Query("DELETE FROM financial_position_items WHERE id = :id")
+    suspend fun deleteById(id: Long)
+    @Query("DELETE FROM financial_position_items")
+    suspend fun deleteAll()
+}
