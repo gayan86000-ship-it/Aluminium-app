@@ -1,0 +1,654 @@
+package com.example.ui.screens
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.example.data.backup.BackupVerificationResult
+import com.example.data.local.AppPreferencesState
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.sync.SyncStatusReport
+import com.example.documents.ShareHelper
+import com.example.ui.components.BusinessLogoAvatar
+import com.example.ui.theme.TealSecondary
+import com.example.ui.theme.ThemeMode
+import com.example.util.Formatters
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun SettingsScreen(
+    profile: BusinessProfileEntity,
+    preferences: AppPreferencesState,
+    syncReport: SyncStatusReport?,
+    isCheckingSync: Boolean,
+    onSaveProfile: (BusinessProfileEntity) -> Unit,
+    onUploadLogo: (Uri) -> Unit,
+    onRemoveLogo: () -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAppPin: (String) -> Unit,
+    onDisableAppPin: () -> Unit,
+    onSaveBackendUrl: (String) -> Unit,
+    onCheckConnectivity: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var businessName by remember(profile) { mutableStateOf(profile.businessName) }
+    var phone by remember(profile) { mutableStateOf(profile.phone) }
+    var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
+    var email by remember(profile) { mutableStateOf(profile.email) }
+    var regNumber by remember(profile) { mutableStateOf(profile.registrationNumber) }
+    var address by remember(profile) { mutableStateOf(profile.address) }
+    var services by remember(profile) { mutableStateOf(profile.services) }
+    var currencyCode by remember(profile) { mutableStateOf(profile.currencyCode) }
+    var bankName by remember(profile) { mutableStateOf(profile.bankName) }
+    var accountName by remember(profile) { mutableStateOf(profile.accountName) }
+    var accountNumber by remember(profile) { mutableStateOf(profile.accountNumber) }
+    var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
+    var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
+
+    var showPinDialog by remember { mutableStateOf(false) }
+
+    // Zero-permission Android Photo Picker (compliant with Google Play policy)
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onUploadLogo(uri)
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        // Logo Section
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Official Business Logo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        BusinessLogoAvatar(logoPath = profile.logoPath, size = 72.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                            Button(
+                                onClick = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("upload_logo_btn")
+                            ) {
+                                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Upload Logo")
+                            }
+                            if (!profile.logoPath.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = onRemoveLogo,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Reset to Default Emblem")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Business Profile
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Business Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = businessName,
+                        onValueChange = { businessName = it },
+                        label = { Text("Business Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it },
+                            label = { Text("Phone Number") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = whatsapp,
+                            onValueChange = { whatsapp = it },
+                            label = { Text("WhatsApp") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = regNumber,
+                            onValueChange = { regNumber = it },
+                            label = { Text("Registration No") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1.4f)
+                        )
+                        OutlinedTextField(
+                            value = currencyCode,
+                            onValueChange = { currencyCode = it },
+                            label = { Text("Currency") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text("Business Address") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = services,
+                        onValueChange = { services = it },
+                        label = { Text("Business Services (comma-separated)") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text("Bank Details (Optional — printed on invoices)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = bankName,
+                        onValueChange = { bankName = it },
+                        label = { Text("Bank Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = accountName,
+                        onValueChange = { accountName = it },
+                        label = { Text("Account Holder Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = accountNumber,
+                            onValueChange = { accountNumber = it },
+                            label = { Text("Account Number") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1.3f)
+                        )
+                        OutlinedTextField(
+                            value = bankBranch,
+                            onValueChange = { bankBranch = it },
+                            label = { Text("Branch") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            onSaveProfile(
+                                profile.copy(
+                                    businessName = businessName.trim().ifBlank { "Alawala Aluminium" },
+                                    phone = phone.trim(),
+                                    whatsapp = whatsapp.trim(),
+                                    email = email.trim(),
+                                    registrationNumber = regNumber.trim(),
+                                    address = address.trim(),
+                                    services = services.trim(),
+                                    currencyCode = currencyCode.trim().ifBlank { "LKR" },
+                                    bankName = bankName.trim(),
+                                    accountName = accountName.trim(),
+                                    accountNumber = accountNumber.trim(),
+                                    bankBranch = bankBranch.trim()
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_business_profile_btn")
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Save Business Profile & Bank Details")
+                    }
+                }
+            }
+        }
+
+        // Theme Selection
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Appearance Theme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            ThemeMode.SYSTEM to "System",
+                            ThemeMode.LIGHT to "Light Mode",
+                            ThemeMode.DARK to "Dark Mode"
+                        ).forEach { (mode, label) ->
+                            FilterChip(
+                                selected = preferences.themeMode == mode,
+                                onClick = { onSetThemeMode(mode) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Security & Backup
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Security & Data Protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Application PIN Lock", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (preferences.pinEnabled) "Enabled (PIN required at launch)" else "Disabled",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { showPinDialog = true }) {
+                                Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (preferences.pinEnabled) "Change" else "Set PIN")
+                            }
+                            if (preferences.pinEnabled) {
+                                TextButton(onClick = onDisableAppPin) {
+                                    Text("Disable")
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Button(
+                        onClick = onOpenBackupRestore,
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("open_backup_restore_btn")
+                    ) {
+                        Icon(Icons.Default.Backup, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Backup & Restore Database")
+                    }
+                }
+            }
+        }
+
+        // Existing Cloudflare Backend Integration Status (Safe Offline-First)
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, tint = TealSecondary)
+                        Text("Cloudflare Worker Sync Layer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Status: Offline-First Active (API Contract Pending Verification). Local Room records are preserved safely and production D1 data is never modified without a verified API contract.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = backendUrl,
+                        onValueChange = { backendUrl = it },
+                        label = { Text("Worker Base URL (HTTPS)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (isCheckingSync) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    syncReport?.let { rep ->
+                        Text(
+                            rep.statusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (rep.isServerReachable == true) TealSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onSaveBackendUrl(backendUrl) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Save URL")
+                        }
+                        Button(
+                            onClick = onCheckConnectivity,
+                            enabled = !isCheckingSync,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Check Host")
+                        }
+                    }
+                }
+            }
+        }
+
+        // About Application
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("About Application", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Alawala Aluminium Business Manager v1.0", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Offline-first native Android solution for invoices, quotations, PDF & WhatsApp JPG sharing, customer directories, employee attendance, monetary OT, advances, monthly payroll, expenses, and verified backups.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text("Reg No: ${profile.registrationNumber} • Support: ${profile.email}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+
+    if (showPinDialog) {
+        SetPinDialog(
+            onDismiss = { showPinDialog = false },
+            onConfirm = { newPin ->
+                onSetAppPin(newPin)
+                showPinDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun SetPinDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set Application PIN", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pin = it },
+                    label = { Text("New PIN (4-8 digits)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) confirmPin = it },
+                    label = { Text("Confirm PIN") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorMsg?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                when {
+                    pin.length < 4 -> errorMsg = "PIN must be at least 4 digits."
+                    pin != confirmPin -> errorMsg = "PINs do not match."
+                    else -> onConfirm(pin)
+                }
+            }) {
+                Text("Save PIN")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BackupRestoreScreen(
+    lastBackupMillis: Long,
+    pendingRestore: Pair<String, BackupVerificationResult>?,
+    onExportBackupToUri: (Uri) -> Unit,
+    onPrepareShareBackup: ((File, String) -> Unit) -> Unit,
+    onVerifyRestoreUri: (Uri) -> Unit,
+    onConfirmRestore: () -> Unit,
+    onCancelRestore: () -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            onExportBackupToUri(uri)
+        }
+    }
+
+    val openRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onVerifyRestoreUri(uri)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Backup & Restore") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Manual Database Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Export all invoices, quotations, customers, employees, attendance, payroll, expenses, and business settings into a verified JSON backup file.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (lastBackupMillis > 0L) {
+                            Text(
+                                "Last Backup: ${Formatters.formatDate(lastBackupMillis)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TealSecondary
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                                createBackupLauncher.launch("Alawala_Aluminium_Backup_$stamp.json")
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_backup_file_btn")
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Export Backup File to Device")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onPrepareShareBackup { file, bizName ->
+                                    ShareHelper.shareBackupJson(context, file, bizName)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_backup_gmail_btn")
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Share Backup (Gmail / Drive)")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Restore From Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Select an Alawala Aluminium JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { openRestoreLauncher.launch(arrayOf("application/json", "*/*")) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("restore_backup_btn")
+                        ) {
+                            Icon(Icons.Default.Restore, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Select Backup File to Verify & Restore")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingRestore?.let { (_, result) ->
+        AlertDialog(
+            onDismissRequest = onCancelRestore,
+            title = { Text("Confirm Database Restore", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Backup verified for: ${result.businessName}")
+                    if (result.exportedAtMillis > 0L) {
+                        Text("Exported on: ${Formatters.formatDate(result.exportedAtMillis)}")
+                    }
+                    HorizontalDivider()
+                    Text("• Customers: ${result.customerCount}")
+                    Text("• Invoices: ${result.invoiceCount}")
+                    Text("• Quotations: ${result.quotationCount}")
+                    Text("• Employees: ${result.employeeCount}")
+                    Text("• Attendance Records: ${result.attendanceCount}")
+                    Text("• Finance Transactions: ${result.financeCount}")
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "Restoring will replace your current local database records with this backup. Do you want to proceed?",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = onConfirmRestore) {
+                    Text("Restore Now")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelRestore) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}

@@ -1,0 +1,85 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.ui.theme.ThemeMode
+import com.example.util.SecurityUtils
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "alawala_settings")
+
+data class AppPreferencesState(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val pinEnabled: Boolean = false,
+    val pinHash: String = "",
+    val backendBaseUrl: String = "https://alawala-aluminium.gayan86000.workers.dev/",
+    val lastSyncCheckMillis: Long = 0L,
+    val lastBackupMillis: Long = 0L
+)
+
+class PreferencesManager(private val context: Context) {
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PIN_ENABLED = booleanPreferencesKey("pin_enabled")
+        val PIN_HASH = stringPreferencesKey("pin_hash")
+        val BACKEND_URL = stringPreferencesKey("backend_base_url")
+        val LAST_SYNC_CHECK = longPreferencesKey("last_sync_check")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
+    }
+
+    val preferencesFlow: Flow<AppPreferencesState> = context.dataStore.data.map { prefs ->
+        val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+        val theme = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
+        AppPreferencesState(
+            themeMode = theme,
+            pinEnabled = prefs[Keys.PIN_ENABLED] ?: false,
+            pinHash = prefs[Keys.PIN_HASH] ?: "",
+            backendBaseUrl = prefs[Keys.BACKEND_URL] ?: "https://alawala-aluminium.gayan86000.workers.dev/",
+            lastSyncCheckMillis = prefs[Keys.LAST_SYNC_CHECK] ?: 0L,
+            lastBackupMillis = prefs[Keys.LAST_BACKUP] ?: 0L
+        )
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun enablePin(pin: String) {
+        val hash = SecurityUtils.hashPin(pin)
+        context.dataStore.edit {
+            it[Keys.PIN_ENABLED] = true
+            it[Keys.PIN_HASH] = hash
+        }
+    }
+
+    suspend fun disablePin() {
+        context.dataStore.edit {
+            it[Keys.PIN_ENABLED] = false
+            it[Keys.PIN_HASH] = ""
+        }
+    }
+
+    suspend fun verifyPin(pin: String): Boolean {
+        val current = preferencesFlow.first()
+        if (!current.pinEnabled || current.pinHash.isBlank()) return true
+        return SecurityUtils.hashPin(pin) == current.pinHash
+    }
+
+    suspend fun setBackendUrl(url: String) {
+        context.dataStore.edit { it[Keys.BACKEND_URL] = url.trim() }
+    }
+
+    suspend fun updateLastSyncCheck(millis: Long) {
+        context.dataStore.edit { it[Keys.LAST_SYNC_CHECK] = millis }
+    }
+
+    suspend fun updateLastBackup(millis: Long) {
+        context.dataStore.edit { it[Keys.LAST_BACKUP] = millis }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Alawala Aluminium",
+  "description": "Native Android business management app for Alawala Aluminium covering invoicing, quotations, PDF/JPG sharing, customer records, attendance, payroll, expenses, reports, and offline-first backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,330 @@
+package com.example.ui.viewmodel
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.AppContainer
+import com.example.data.backup.BackupVerificationResult
+import com.example.data.local.AppPreferencesState
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.FinanceType
+import com.example.data.sync.SyncStatusReport
+import com.example.ui.theme.ThemeMode
+import com.example.util.Formatters
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.LocalDate
+
+sealed class RecentDocumentItem {
+    abstract val id: Long
+    abstract val docNumber: String
+    abstract val customerName: String
+    abstract val dateMillis: Long
+    abstract val amount: Double
+    abstract val updatedAt: Long
+
+    data class InvoiceItem(
+        override val id: Long,
+        override val docNumber: String,
+        override val customerName: String,
+        override val dateMillis: Long,
+        override val amount: Double,
+        override val updatedAt: Long,
+        val status: String,
+        val remainingBalance: Double
+    ) : RecentDocumentItem()
+
+    data class QuotationItem(
+        override val id: Long,
+        override val docNumber: String,
+        override val customerName: String,
+        override val dateMillis: Long,
+        override val amount: Double,
+        override val updatedAt: Long,
+        val convertedInvoiceId: Long?
+    ) : RecentDocumentItem()
+}
+
+data class DashboardUiState(
+    val totalInvoices: Int = 0,
+    val totalQuotations: Int = 0,
+    val pendingPayments: Double = 0.0,
+    val totalRevenue: Double = 0.0,
+    val monthlyIncome: Double = 0.0,
+    val monthlyExpenses: Double = 0.0,
+    val activeEmployeesCount: Int = 0,
+    val monthlyPayrollEarned: Double = 0.0,
+    val monthlyPayrollAdvances: Double = 0.0,
+    val monthlyPayrollRemaining: Double = 0.0,
+    val recentDocuments: List<RecentDocumentItem> = emptyList(),
+    val currentMonthLabel: String = ""
+)
+
+class MainViewModel(private val container: AppContainer) : ViewModel() {
+    private val repository = container.repository
+    private val prefs = container.preferencesManager
+
+    val businessProfile: StateFlow<BusinessProfileEntity> = repository.businessProfile
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BusinessProfileEntity())
+
+    val preferences: StateFlow<AppPreferencesState> = prefs.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferencesState())
+
+    private val _isUnlocked = MutableStateFlow(false)
+    val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
+
+    private val _pinError = MutableStateFlow<String?>(null)
+    val pinError: StateFlow<String?> = _pinError.asStateFlow()
+
+    private val _syncReport = MutableStateFlow<SyncStatusReport?>(null)
+    val syncReport: StateFlow<SyncStatusReport?> = _syncReport.asStateFlow()
+
+    private val _isCheckingSync = MutableStateFlow(false)
+    val isCheckingSync: StateFlow<Boolean> = _isCheckingSync.asStateFlow()
+
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private val _pendingRestoreJson = MutableStateFlow<Pair<String, BackupVerificationResult>?>(null)
+    val pendingRestoreJson: StateFlow<Pair<String, BackupVerificationResult>?> = _pendingRestoreJson.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val currentPrefs = prefs.preferencesFlow.first()
+            if (!currentPrefs.pinEnabled) {
+                _isUnlocked.value = true
+            }
+        }
+    }
+
+    val dashboardState: StateFlow<DashboardUiState> = combine(
+        repository.allInvoices,
+        repository.allQuotations,
+        repository.allFinanceTransactions,
+        repository.allEmployees,
+        repository.allAttendance
+    ) { invoices, quotations, financeTxs, employees, attendance ->
+        val today = LocalDate.now()
+        val year = today.year
+        val month = today.monthValue
+
+        val pendingPayments = Formatters.roundCurrency(
+            invoices.sumOf { maxOf(0.0, it.invoice.remainingBalance) }
+        )
+
+        // Total revenue from recorded invoice inflows + manual income transactions
+        val totalRevenueFromFinance = financeTxs
+            .filter { it.type == FinanceType.INCOME }
+            .sumOf { it.amount }
+        val totalRevenue = Formatters.roundCurrency(totalRevenueFromFinance)
+
+        val monthlyIncome = Formatters.roundCurrency(
+            financeTxs.filter { it.type == FinanceType.INCOME && it.year == year && it.month == month }
+                .sumOf { it.amount }
+        )
+        val monthlyExpenses = Formatters.roundCurrency(
+            financeTxs.filter { it.type == FinanceType.EXPENSE && it.year == year && it.month == month }
+                .sumOf { it.amount }
+        )
+
+        val monthAttendance = attendance.filter { it.year == year && it.month == month }
+        val payrollEarned = Formatters.roundCurrency(monthAttendance.sumOf { it.grossEarnings })
+        val payrollAdvances = Formatters.roundCurrency(monthAttendance.sumOf { it.advanceAmount })
+        val payrollRemaining = Formatters.roundCurrency(monthAttendance.sumOf { it.remainingBalance })
+
+        val recentInvoices = invoices.map {
+            RecentDocumentItem.InvoiceItem(
+                id = it.invoice.id,
+                docNumber = it.invoice.invoiceNumber,
+                customerName = it.invoice.customerName,
+                dateMillis = it.invoice.invoiceDateMillis,
+                amount = it.invoice.netTotal,
+                updatedAt = it.invoice.updatedAt,
+                status = it.invoice.paymentStatus,
+                remainingBalance = it.invoice.remainingBalance
+            )
+        }
+        val recentQuotes = quotations.map {
+            RecentDocumentItem.QuotationItem(
+                id = it.quotation.id,
+                docNumber = it.quotation.quotationNumber,
+                customerName = it.quotation.customerName,
+                dateMillis = it.quotation.quotationDateMillis,
+                amount = it.quotation.grandTotal,
+                updatedAt = it.quotation.updatedAt,
+                convertedInvoiceId = it.quotation.convertedInvoiceId
+            )
+        }
+        val combinedRecent = (recentInvoices + recentQuotes)
+            .sortedByDescending { it.dateMillis }
+            .take(8)
+
+        DashboardUiState(
+            totalInvoices = invoices.size,
+            totalQuotations = quotations.size,
+            pendingPayments = pendingPayments,
+            totalRevenue = totalRevenue,
+            monthlyIncome = monthlyIncome,
+            monthlyExpenses = monthlyExpenses,
+            activeEmployeesCount = employees.count { it.isActive },
+            monthlyPayrollEarned = payrollEarned,
+            monthlyPayrollAdvances = payrollAdvances,
+            monthlyPayrollRemaining = payrollRemaining,
+            recentDocuments = combinedRecent,
+            currentMonthLabel = Formatters.formatMonthYear(year, month)
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
+
+    fun unlockWithPin(pin: String) {
+        viewModelScope.launch {
+            if (prefs.verifyPin(pin)) {
+                _pinError.value = null
+                _isUnlocked.value = true
+            } else {
+                _pinError.value = "Incorrect PIN. Please try again."
+            }
+        }
+    }
+
+    fun clearPinError() {
+        _pinError.value = null
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { prefs.setThemeMode(mode) }
+    }
+
+    fun setAppPin(pin: String) {
+        viewModelScope.launch {
+            if (pin.length < 4) {
+                _statusMessage.value = "PIN must be at least 4 digits."
+                return@launch
+            }
+            prefs.enablePin(pin)
+            _isUnlocked.value = true
+            _statusMessage.value = "Application PIN lock enabled."
+        }
+    }
+
+    fun disableAppPin() {
+        viewModelScope.launch {
+            prefs.disablePin()
+            _statusMessage.value = "Application PIN lock disabled."
+        }
+    }
+
+    fun saveBusinessProfile(profile: BusinessProfileEntity) {
+        viewModelScope.launch {
+            repository.saveBusinessProfile(profile)
+            _statusMessage.value = "Business profile saved."
+        }
+    }
+
+    fun uploadLogo(uri: Uri) {
+        viewModelScope.launch {
+            repository.saveLogoFromUri(uri)
+                .onSuccess { _statusMessage.value = "Business logo updated." }
+                .onFailure { _statusMessage.value = "Could not load selected logo." }
+        }
+    }
+
+    fun removeLogo() {
+        viewModelScope.launch {
+            repository.removeBusinessLogo()
+            _statusMessage.value = "Business logo reset to default."
+        }
+    }
+
+    fun saveBackendUrl(url: String) {
+        viewModelScope.launch {
+            prefs.setBackendUrl(url)
+            _statusMessage.value = "Sync URL updated."
+        }
+    }
+
+    fun checkBackendConnectivity() {
+        viewModelScope.launch {
+            _isCheckingSync.value = true
+            val url = preferences.value.backendBaseUrl
+            val report = container.syncGateway.checkConnectivityReadOnly(url)
+            _syncReport.value = report
+            prefs.updateLastSyncCheck(System.currentTimeMillis())
+            _isCheckingSync.value = false
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        viewModelScope.launch {
+            container.backupManager.exportBackupToUri(uri)
+                .onSuccess {
+                    prefs.updateLastBackup(System.currentTimeMillis())
+                    _statusMessage.value = "Backup saved successfully."
+                }
+                .onFailure {
+                    _statusMessage.value = "Backup failed: ${it.message}"
+                }
+        }
+    }
+
+    fun prepareShareBackup(onReady: (File, String) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                val file = container.backupManager.exportBackupToCacheFile()
+                prefs.updateLastBackup(System.currentTimeMillis())
+                file
+            }.onSuccess { file ->
+                onReady(file, businessProfile.value.businessName)
+            }.onFailure {
+                _statusMessage.value = "Unable to prepare backup file: ${it.message}"
+            }
+        }
+    }
+
+    fun verifyBackupForRestore(uri: Uri) {
+        viewModelScope.launch {
+            val (json, result) = container.backupManager.readAndVerifyBackup(uri)
+            if (result.isValid && json != null) {
+                _pendingRestoreJson.value = json to result
+            } else {
+                _statusMessage.value = result.errorMessage ?: "Invalid backup file."
+            }
+        }
+    }
+
+    fun confirmRestoreBackup() {
+        val pending = _pendingRestoreJson.value ?: return
+        viewModelScope.launch {
+            container.backupManager.restoreFromBackupJson(pending.first)
+                .onSuccess { res ->
+                    _pendingRestoreJson.value = null
+                    _statusMessage.value =
+                        "Restored ${res.invoiceCount} invoices, ${res.quotationCount} quotations, ${res.customerCount} customers, and ${res.employeeCount} employees."
+                }
+                .onFailure {
+                    _pendingRestoreJson.value = null
+                    _statusMessage.value = "Restore failed: ${it.message}"
+                }
+        }
+    }
+
+    fun cancelRestoreBackup() {
+        _pendingRestoreJson.value = null
+    }
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
+    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(container) as T
+    }
+}

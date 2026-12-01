@@ -1,0 +1,254 @@
+package com.example.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.AppContainer
+import com.example.data.local.CustomerEntity
+import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceItemEntity
+import com.example.data.local.InvoiceWithDetails
+import com.example.data.local.QuotationEntity
+import com.example.data.local.QuotationItemEntity
+import com.example.data.local.QuotationWithDetails
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+
+enum class DocumentFilterType {
+    ALL, INVOICES, QUOTATIONS
+}
+
+data class DocumentHistoryFilter(
+    val query: String = "",
+    val type: DocumentFilterType = DocumentFilterType.ALL,
+    val startDateMillis: Long? = null,
+    val endDateMillis: Long? = null
+)
+
+class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
+    private val repository = container.repository
+
+    val allInvoices: StateFlow<List<InvoiceWithDetails>> = repository.allInvoices
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allQuotations: StateFlow<List<QuotationWithDetails>> = repository.allQuotations
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allCustomers: StateFlow<List<CustomerEntity>> = repository.allCustomers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _filter = MutableStateFlow(DocumentHistoryFilter())
+    val filter: StateFlow<DocumentHistoryFilter> = _filter.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _isGeneratingFile = MutableStateFlow(false)
+    val isGeneratingFile: StateFlow<Boolean> = _isGeneratingFile.asStateFlow()
+
+    val filteredInvoices: StateFlow<List<InvoiceWithDetails>> = combine(allInvoices, _filter) { list, f ->
+        if (f.type == DocumentFilterType.QUOTATIONS) return@combine emptyList()
+        val q = f.query.trim().lowercase()
+        list.filter { item ->
+            val inv = item.invoice
+            val matchesQuery = q.isEmpty() ||
+                inv.invoiceNumber.lowercase().contains(q) ||
+                inv.customerName.lowercase().contains(q) ||
+                inv.projectName.lowercase().contains(q)
+            val matchesStart = f.startDateMillis == null || inv.invoiceDateMillis >= f.startDateMillis
+            val matchesEnd = f.endDateMillis == null || inv.invoiceDateMillis <= f.endDateMillis + 86_399_999L
+            matchesQuery && matchesStart && matchesEnd
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredQuotations: StateFlow<List<QuotationWithDetails>> = combine(allQuotations, _filter) { list, f ->
+        if (f.type == DocumentFilterType.INVOICES) return@combine emptyList()
+        val q = f.query.trim().lowercase()
+        list.filter { item ->
+            val qt = item.quotation
+            val matchesQuery = q.isEmpty() ||
+                qt.quotationNumber.lowercase().contains(q) ||
+                qt.customerName.lowercase().contains(q) ||
+                qt.projectName.lowercase().contains(q)
+            val matchesStart = f.startDateMillis == null || qt.quotationDateMillis >= f.startDateMillis
+            val matchesEnd = f.endDateMillis == null || qt.quotationDateMillis <= f.endDateMillis + 86_399_999L
+            matchesQuery && matchesStart && matchesEnd
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun observeInvoice(id: Long): Flow<InvoiceWithDetails?> = repository.observeInvoice(id)
+
+    fun observeQuotation(id: Long): Flow<QuotationWithDetails?> = repository.observeQuotation(id)
+
+    suspend fun loadInvoice(id: Long): InvoiceWithDetails? = repository.getInvoice(id)
+
+    suspend fun loadQuotation(id: Long): QuotationWithDetails? = repository.getQuotation(id)
+
+    fun updateQuery(query: String) {
+        _filter.value = _filter.value.copy(query = query)
+    }
+
+    fun updateTypeFilter(type: DocumentFilterType) {
+        _filter.value = _filter.value.copy(type = type)
+    }
+
+    fun updateDateRange(startMillis: Long?, endMillis: Long?) {
+        _filter.value = _filter.value.copy(startDateMillis = startMillis, endDateMillis = endMillis)
+    }
+
+    fun clearDateRange() {
+        _filter.value = _filter.value.copy(startDateMillis = null, endDateMillis = null)
+    }
+
+    fun saveInvoice(
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>,
+        onSaved: (Long) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.saveInvoice(invoice, items) }
+                .onSuccess { id ->
+                    _message.value = "Invoice #${invoice.invoiceNumber} saved."
+                    onSaved(id)
+                }
+                .onFailure {
+                    _message.value = "Failed to save invoice: ${it.message}"
+                }
+        }
+    }
+
+    fun deleteInvoice(invoiceId: Long, onDeleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteInvoice(invoiceId)
+            _message.value = "Invoice deleted."
+            onDeleted()
+        }
+    }
+
+    fun recordPayment(
+        invoiceId: Long,
+        amount: Double,
+        dateMillis: Long,
+        method: String,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            repository.recordInvoicePayment(invoiceId, amount, dateMillis, method, notes)
+                .onSuccess { _message.value = "Payment recorded." }
+                .onFailure { _message.value = it.message ?: "Invalid payment." }
+        }
+    }
+
+    fun deletePayment(invoiceId: Long, paymentId: Long) {
+        viewModelScope.launch {
+            repository.deleteInvoicePayment(invoiceId, paymentId)
+            _message.value = "Payment entry removed."
+        }
+    }
+
+    fun saveQuotation(
+        quotation: QuotationEntity,
+        items: List<QuotationItemEntity>,
+        onSaved: (Long) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.saveQuotation(quotation, items) }
+                .onSuccess { id ->
+                    _message.value = "Quotation #${quotation.quotationNumber} saved."
+                    onSaved(id)
+                }
+                .onFailure {
+                    _message.value = "Failed to save quotation: ${it.message}"
+                }
+        }
+    }
+
+    fun deleteQuotation(quotationId: Long, onDeleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteQuotation(quotationId)
+            _message.value = "Quotation deleted."
+            onDeleted()
+        }
+    }
+
+    fun generateInvoicePdf(details: InvoiceWithDetails, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            _isGeneratingFile.value = true
+            runCatching {
+                val profile = container.repository.businessProfile.first()
+                container.pdfGenerator.generateInvoicePdf(details, profile)
+            }.onSuccess { file ->
+                _isGeneratingFile.value = false
+                onReady(file)
+            }.onFailure {
+                _isGeneratingFile.value = false
+                _message.value = "Failed to generate PDF: ${it.message}"
+            }
+        }
+    }
+
+    fun generateInvoiceJpg(details: InvoiceWithDetails, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            _isGeneratingFile.value = true
+            runCatching {
+                val profile = container.repository.businessProfile.first()
+                container.imageGenerator.generateInvoiceJpg(details, profile)
+            }.onSuccess { file ->
+                _isGeneratingFile.value = false
+                onReady(file)
+            }.onFailure {
+                _isGeneratingFile.value = false
+                _message.value = "Failed to generate JPG image: ${it.message}"
+            }
+        }
+    }
+
+    fun generateQuotationPdf(details: QuotationWithDetails, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            _isGeneratingFile.value = true
+            runCatching {
+                val profile = container.repository.businessProfile.first()
+                container.pdfGenerator.generateQuotationPdf(details, profile)
+            }.onSuccess { file ->
+                _isGeneratingFile.value = false
+                onReady(file)
+            }.onFailure {
+                _isGeneratingFile.value = false
+                _message.value = "Failed to generate PDF: ${it.message}"
+            }
+        }
+    }
+
+    fun generateQuotationJpg(details: QuotationWithDetails, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            _isGeneratingFile.value = true
+            runCatching {
+                val profile = container.repository.businessProfile.first()
+                container.imageGenerator.generateQuotationJpg(details, profile)
+            }.onSuccess { file ->
+                _isGeneratingFile.value = false
+                onReady(file)
+            }.onFailure {
+                _isGeneratingFile.value = false
+                _message.value = "Failed to generate JPG image: ${it.message}"
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = DocumentsViewModel(container) as T
+    }
+}

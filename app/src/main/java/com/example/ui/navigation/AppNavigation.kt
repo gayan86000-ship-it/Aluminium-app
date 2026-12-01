@@ -1,0 +1,627 @@
+package com.example.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.ui.components.QuickAdvanceDialog
+import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.CustomerDetailScreen
+import com.example.ui.screens.CustomersScreen
+import com.example.ui.screens.DailyAttendanceScreen
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DocumentsHistoryScreen
+import com.example.ui.screens.EmployeeDetailScreen
+import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.InvoiceEditorScreen
+import com.example.ui.screens.InvoicePreviewScreen
+import com.example.ui.screens.MonthlyPayrollReportScreen
+import com.example.ui.screens.PayrollHubScreen
+import com.example.ui.screens.QuotationEditorScreen
+import com.example.ui.screens.QuotationPreviewScreen
+import com.example.ui.screens.ReportsScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.viewmodel.DocumentsViewModel
+import com.example.ui.viewmodel.MainViewModel
+import com.example.ui.viewmodel.PeopleFinanceViewModel
+
+object Routes {
+    const val DASHBOARD = "dashboard"
+    const val DOCUMENTS = "documents"
+    const val CUSTOMERS = "customers"
+    const val PAYROLL = "payroll"
+    const val FINANCE = "finance"
+    const val SETTINGS = "settings"
+
+    const val INVOICE_EDITOR = "invoice_editor?invoiceId={invoiceId}&duplicateFromId={duplicateFromId}&fromQuoteId={fromQuoteId}&customerId={customerId}"
+    const val QUOTATION_EDITOR = "quotation_editor?quoteId={quoteId}&duplicateFromId={duplicateFromId}&customerId={customerId}"
+    const val INVOICE_PREVIEW = "invoice_preview/{invoiceId}"
+    const val QUOTATION_PREVIEW = "quotation_preview/{quoteId}"
+    const val CUSTOMER_DETAIL = "customer_detail/{customerId}"
+    const val EMPLOYEE_DETAIL = "employee_detail/{employeeId}"
+    const val DAILY_ATTENDANCE = "daily_attendance?attendanceId={attendanceId}"
+    const val MONTHLY_PAYROLL = "monthly_payroll"
+    const val REPORTS = "reports"
+    const val BACKUP_RESTORE = "backup_restore"
+
+    fun invoiceEditor(
+        invoiceId: Long? = null,
+        duplicateFromId: Long? = null,
+        fromQuoteId: Long? = null,
+        customerId: Long? = null
+    ): String =
+        "invoice_editor?invoiceId=${invoiceId ?: -1L}&duplicateFromId=${duplicateFromId ?: -1L}&fromQuoteId=${fromQuoteId ?: -1L}&customerId=${customerId ?: -1L}"
+
+    fun quotationEditor(
+        quoteId: Long? = null,
+        duplicateFromId: Long? = null,
+        customerId: Long? = null
+    ): String =
+        "quotation_editor?quoteId=${quoteId ?: -1L}&duplicateFromId=${duplicateFromId ?: -1L}&customerId=${customerId ?: -1L}"
+
+    fun invoicePreview(id: Long) = "invoice_preview/$id"
+    fun quotationPreview(id: Long) = "quotation_preview/$id"
+    fun customerDetail(id: Long) = "customer_detail/$id"
+    fun employeeDetail(id: Long) = "employee_detail/$id"
+    fun dailyAttendance(attendanceId: Long? = null) = "daily_attendance?attendanceId=${attendanceId ?: -1L}"
+}
+
+private data class BottomNavTab(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val tag: String
+)
+
+private val mainTabs = listOf(
+    BottomNavTab(Routes.DASHBOARD, "Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
+    BottomNavTab(Routes.DOCUMENTS, "Docs", Icons.Filled.Description, Icons.Outlined.Description, "nav_documents"),
+    BottomNavTab(Routes.CUSTOMERS, "Clients", Icons.Filled.People, Icons.Outlined.People, "nav_customers"),
+    BottomNavTab(Routes.PAYROLL, "Payroll", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
+    BottomNavTab(Routes.FINANCE, "Finance", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
+    BottomNavTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
+)
+
+@Composable
+fun AppNavigation(
+    mainViewModel: MainViewModel,
+    documentsViewModel: DocumentsViewModel,
+    peopleFinanceViewModel: PeopleFinanceViewModel
+) {
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val profile by mainViewModel.businessProfile.collectAsStateWithLifecycle()
+    val preferences by mainViewModel.preferences.collectAsStateWithLifecycle()
+    val dashboardState by mainViewModel.dashboardState.collectAsStateWithLifecycle()
+    val syncReport by mainViewModel.syncReport.collectAsStateWithLifecycle()
+    val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
+    val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
+
+    val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
+    val docsMsg by documentsViewModel.message.collectAsStateWithLifecycle()
+    val peopleMsg by peopleFinanceViewModel.message.collectAsStateWithLifecycle()
+
+    LaunchedEffect(mainMsg) {
+        mainMsg?.let {
+            snackbarHostState.showSnackbar(it)
+            mainViewModel.clearStatusMessage()
+        }
+    }
+    LaunchedEffect(docsMsg) {
+        docsMsg?.let {
+            snackbarHostState.showSnackbar(it)
+            documentsViewModel.clearMessage()
+        }
+    }
+    LaunchedEffect(peopleMsg) {
+        peopleMsg?.let {
+            snackbarHostState.showSnackbar(it)
+            peopleFinanceViewModel.clearMessage()
+        }
+    }
+
+    var openAddCustomerDialog by remember { mutableStateOf(false) }
+    var openAddEmployeeDialog by remember { mutableStateOf(false) }
+    var showQuickAdvanceDialog by remember { mutableStateOf(false) }
+
+    val allCustomers by peopleFinanceViewModel.allCustomers.collectAsStateWithLifecycle()
+    val allEmployees by peopleFinanceViewModel.allEmployees.collectAsStateWithLifecycle()
+    val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
+    val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
+    val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
+    val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isMainTabRoute = mainTabs.any { tab ->
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true
+    }
+
+    fun navigateToTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavigationRail = maxWidth >= 600.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                if (isMainTabRoute && !useNavigationRail) {
+                    NavigationBar(
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                    ) {
+                        mainTabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateToTab(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = tab.label,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.testTag(tab.tag)
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (isMainTabRoute && useNavigationRail) {
+                    NavigationRail {
+                        mainTabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToTab(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label, maxLines = 1) },
+                                modifier = Modifier.testTag(tab.tag)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = Routes.DASHBOARD,
+                        modifier = Modifier.widthIn(max = 860.dp).fillMaxSize()
+                    ) {
+                        composable(Routes.DASHBOARD) {
+                            DashboardScreen(
+                                profile = profile,
+                                state = dashboardState,
+                                onCreateInvoice = { navController.navigate(Routes.invoiceEditor()) },
+                                onCreateQuotation = { navController.navigate(Routes.quotationEditor()) },
+                                onAddCustomer = {
+                                    openAddCustomerDialog = true
+                                    navigateToTab(Routes.CUSTOMERS)
+                                },
+                                onAddEmployee = {
+                                    openAddEmployeeDialog = true
+                                    navigateToTab(Routes.PAYROLL)
+                                },
+                                onDailyAttendance = { navController.navigate(Routes.dailyAttendance()) },
+                                onRecordAdvance = { showQuickAdvanceDialog = true },
+                                onViewReports = { navController.navigate(Routes.REPORTS) },
+                                onOpenDocuments = { navigateToTab(Routes.DOCUMENTS) },
+                                onOpenInvoice = { id -> navController.navigate(Routes.invoicePreview(id)) },
+                                onOpenQuotation = { id -> navController.navigate(Routes.quotationPreview(id)) },
+                                onOpenPayroll = { navigateToTab(Routes.PAYROLL) }
+                            )
+                        }
+
+                        composable(Routes.DOCUMENTS) {
+                            val filteredInvoices by documentsViewModel.filteredInvoices.collectAsStateWithLifecycle()
+                            val filteredQuotations by documentsViewModel.filteredQuotations.collectAsStateWithLifecycle()
+                            val filter by documentsViewModel.filter.collectAsStateWithLifecycle()
+                            DocumentsHistoryScreen(
+                                invoices = filteredInvoices,
+                                quotations = filteredQuotations,
+                                filter = filter,
+                                currencyCode = profile.currencyCode,
+                                onQueryChange = documentsViewModel::updateQuery,
+                                onTypeChange = documentsViewModel::updateTypeFilter,
+                                onDateRangeChange = documentsViewModel::updateDateRange,
+                                onClearDateRange = documentsViewModel::clearDateRange,
+                                onCreateInvoice = { navController.navigate(Routes.invoiceEditor()) },
+                                onCreateQuotation = { navController.navigate(Routes.quotationEditor()) },
+                                onPreviewInvoice = { id -> navController.navigate(Routes.invoicePreview(id)) },
+                                onEditInvoice = { id -> navController.navigate(Routes.invoiceEditor(invoiceId = id)) },
+                                onDuplicateInvoice = { id -> navController.navigate(Routes.invoiceEditor(duplicateFromId = id)) },
+                                onPreviewQuotation = { id -> navController.navigate(Routes.quotationPreview(id)) },
+                                onEditQuotation = { id -> navController.navigate(Routes.quotationEditor(quoteId = id)) },
+                                onDuplicateQuotation = { id -> navController.navigate(Routes.quotationEditor(duplicateFromId = id)) }
+                            )
+                        }
+
+                        composable(Routes.CUSTOMERS) {
+                            CustomersScreen(
+                                customers = allCustomers,
+                                openAddImmediately = openAddCustomerDialog,
+                                onConsumeOpenAdd = { openAddCustomerDialog = false },
+                                onSaveCustomer = { peopleFinanceViewModel.saveCustomer(it) },
+                                onDeleteCustomer = { peopleFinanceViewModel.deleteCustomer(it) },
+                                onOpenCustomerDetail = { id -> navController.navigate(Routes.customerDetail(id)) }
+                            )
+                        }
+
+                        composable(Routes.PAYROLL) {
+                            PayrollHubScreen(
+                                employees = allEmployees,
+                                recentAttendance = allAttendance,
+                                currencyCode = profile.currencyCode,
+                                openAddEmployeeImmediately = openAddEmployeeDialog,
+                                onConsumeOpenAddEmployee = { openAddEmployeeDialog = false },
+                                onSaveEmployee = { peopleFinanceViewModel.saveEmployee(it) },
+                                onOpenEmployeeDetail = { id -> navController.navigate(Routes.employeeDetail(id)) },
+                                onOpenDailyAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
+                                onOpenMonthlyReport = { navController.navigate(Routes.MONTHLY_PAYROLL) },
+                                onOpenQuickAdvance = { showQuickAdvanceDialog = true }
+                            )
+                        }
+
+                        composable(Routes.FINANCE) {
+                            FinanceScreen(
+                                transactions = allFinance,
+                                currencyCode = profile.currencyCode,
+                                onSaveTransaction = { peopleFinanceViewModel.saveFinanceTransaction(it) },
+                                onDeleteTransaction = { peopleFinanceViewModel.deleteFinanceTransaction(it) },
+                                onOpenReports = { navController.navigate(Routes.REPORTS) }
+                            )
+                        }
+
+                        composable(Routes.SETTINGS) {
+                            SettingsScreen(
+                                profile = profile,
+                                preferences = preferences,
+                                syncReport = syncReport,
+                                isCheckingSync = isCheckingSync,
+                                onSaveProfile = mainViewModel::saveBusinessProfile,
+                                onUploadLogo = mainViewModel::uploadLogo,
+                                onRemoveLogo = mainViewModel::removeLogo,
+                                onSetThemeMode = mainViewModel::setThemeMode,
+                                onSetAppPin = mainViewModel::setAppPin,
+                                onDisableAppPin = mainViewModel::disableAppPin,
+                                onSaveBackendUrl = mainViewModel::saveBackendUrl,
+                                onCheckConnectivity = mainViewModel::checkBackendConnectivity,
+                                onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) }
+                            )
+                        }
+
+                        // Secondary Screens
+                        composable(
+                            route = Routes.INVOICE_EDITOR,
+                            arguments = listOf(
+                                navArgument("invoiceId") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("duplicateFromId") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("fromQuoteId") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("customerId") { type = NavType.LongType; defaultValue = -1L }
+                            )
+                        ) { entry ->
+                            val invoiceId = entry.arguments?.getLong("invoiceId")?.takeIf { it > 0L }
+                            val duplicateId = entry.arguments?.getLong("duplicateFromId")?.takeIf { it > 0L }
+                            val fromQuoteId = entry.arguments?.getLong("fromQuoteId")?.takeIf { it > 0L }
+                            val customerId = entry.arguments?.getLong("customerId")?.takeIf { it > 0L }
+                            InvoiceEditorScreen(
+                                editInvoiceId = invoiceId,
+                                duplicateFromId = duplicateId,
+                                fromQuoteId = fromQuoteId,
+                                preselectedCustomerId = customerId,
+                                customers = allCustomers,
+                                currencyCode = profile.currencyCode,
+                                businessName = profile.businessName,
+                                loadInvoice = documentsViewModel::loadInvoice,
+                                loadQuotation = documentsViewModel::loadQuotation,
+                                onSaveInvoice = documentsViewModel::saveInvoice,
+                                onNavigateToPreview = { savedId ->
+                                    navController.navigate(Routes.invoicePreview(savedId)) {
+                                        popUpTo(Routes.INVOICE_EDITOR) { inclusive = true }
+                                    }
+                                },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.QUOTATION_EDITOR,
+                            arguments = listOf(
+                                navArgument("quoteId") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("duplicateFromId") { type = NavType.LongType; defaultValue = -1L },
+                                navArgument("customerId") { type = NavType.LongType; defaultValue = -1L }
+                            )
+                        ) { entry ->
+                            val quoteId = entry.arguments?.getLong("quoteId")?.takeIf { it > 0L }
+                            val duplicateId = entry.arguments?.getLong("duplicateFromId")?.takeIf { it > 0L }
+                            val customerId = entry.arguments?.getLong("customerId")?.takeIf { it > 0L }
+                            QuotationEditorScreen(
+                                editQuoteId = quoteId,
+                                duplicateFromId = duplicateId,
+                                preselectedCustomerId = customerId,
+                                customers = allCustomers,
+                                currencyCode = profile.currencyCode,
+                                businessName = profile.businessName,
+                                loadQuotation = documentsViewModel::loadQuotation,
+                                onSaveQuotation = documentsViewModel::saveQuotation,
+                                onNavigateToPreview = { savedId ->
+                                    navController.navigate(Routes.quotationPreview(savedId)) {
+                                        popUpTo(Routes.QUOTATION_EDITOR) { inclusive = true }
+                                    }
+                                },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.INVOICE_PREVIEW,
+                            arguments = listOf(navArgument("invoiceId") { type = NavType.LongType })
+                        ) { entry ->
+                            val invoiceId = entry.arguments?.getLong("invoiceId") ?: 0L
+                            val details by remember(invoiceId) { documentsViewModel.observeInvoice(invoiceId) }
+                                .collectAsStateWithLifecycle(initialValue = null)
+                            val isGen by documentsViewModel.isGeneratingFile.collectAsStateWithLifecycle()
+                            InvoicePreviewScreen(
+                                details = details,
+                                profile = profile,
+                                isGeneratingFile = isGen,
+                                onBack = { navController.popBackStack() },
+                                onEdit = { id -> navController.navigate(Routes.invoiceEditor(invoiceId = id)) },
+                                onDuplicate = { id -> navController.navigate(Routes.invoiceEditor(duplicateFromId = id)) },
+                                onDelete = { id ->
+                                    documentsViewModel.deleteInvoice(id) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                                onRecordPayment = documentsViewModel::recordPayment,
+                                onDeletePayment = documentsViewModel::deletePayment,
+                                onGenerateJpg = documentsViewModel::generateInvoiceJpg,
+                                onGeneratePdf = documentsViewModel::generateInvoicePdf
+                            )
+                        }
+
+                        composable(
+                            route = Routes.QUOTATION_PREVIEW,
+                            arguments = listOf(navArgument("quoteId") { type = NavType.LongType })
+                        ) { entry ->
+                            val quoteId = entry.arguments?.getLong("quoteId") ?: 0L
+                            val details by remember(quoteId) { documentsViewModel.observeQuotation(quoteId) }
+                                .collectAsStateWithLifecycle(initialValue = null)
+                            val isGen by documentsViewModel.isGeneratingFile.collectAsStateWithLifecycle()
+                            QuotationPreviewScreen(
+                                details = details,
+                                profile = profile,
+                                isGeneratingFile = isGen,
+                                onBack = { navController.popBackStack() },
+                                onEdit = { id -> navController.navigate(Routes.quotationEditor(quoteId = id)) },
+                                onDuplicate = { id -> navController.navigate(Routes.quotationEditor(duplicateFromId = id)) },
+                                onConvertToInvoice = { id -> navController.navigate(Routes.invoiceEditor(fromQuoteId = id)) },
+                                onDelete = { id ->
+                                    documentsViewModel.deleteQuotation(id) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                                onGenerateJpg = documentsViewModel::generateQuotationJpg,
+                                onGeneratePdf = documentsViewModel::generateQuotationPdf
+                            )
+                        }
+
+                        composable(
+                            route = Routes.CUSTOMER_DETAIL,
+                            arguments = listOf(navArgument("customerId") { type = NavType.LongType })
+                        ) { entry ->
+                            val customerId = entry.arguments?.getLong("customerId") ?: 0L
+                            val customer by remember(customerId) { peopleFinanceViewModel.observeCustomer(customerId) }
+                                .collectAsStateWithLifecycle(initialValue = null)
+                            val custInvoices by remember(customerId) { peopleFinanceViewModel.observeCustomerInvoices(customerId) }
+                                .collectAsStateWithLifecycle(initialValue = emptyList())
+                            val custQuotes by remember(customerId) { peopleFinanceViewModel.observeCustomerQuotations(customerId) }
+                                .collectAsStateWithLifecycle(initialValue = emptyList())
+                            CustomerDetailScreen(
+                                customer = customer,
+                                invoices = custInvoices,
+                                quotations = custQuotes,
+                                currencyCode = profile.currencyCode,
+                                onBack = { navController.popBackStack() },
+                                onSaveCustomer = { peopleFinanceViewModel.saveCustomer(it) },
+                                onDeleteCustomer = { id ->
+                                    peopleFinanceViewModel.deleteCustomer(id) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                                onCreateInvoiceForCustomer = { cid -> navController.navigate(Routes.invoiceEditor(customerId = cid)) },
+                                onCreateQuotationForCustomer = { cid -> navController.navigate(Routes.quotationEditor(customerId = cid)) },
+                                onOpenInvoice = { id -> navController.navigate(Routes.invoicePreview(id)) },
+                                onOpenQuotation = { id -> navController.navigate(Routes.quotationPreview(id)) }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.EMPLOYEE_DETAIL,
+                            arguments = listOf(navArgument("employeeId") { type = NavType.LongType })
+                        ) { entry ->
+                            val employeeId = entry.arguments?.getLong("employeeId") ?: 0L
+                            val employee by remember(employeeId) { peopleFinanceViewModel.observeEmployee(employeeId) }
+                                .collectAsStateWithLifecycle(initialValue = null)
+                            val attHistory by remember(employeeId) { peopleFinanceViewModel.observeEmployeeAttendance(employeeId) }
+                                .collectAsStateWithLifecycle(initialValue = emptyList())
+                            EmployeeDetailScreen(
+                                employee = employee,
+                                attendanceHistory = attHistory,
+                                currencyCode = profile.currencyCode,
+                                onBack = { navController.popBackStack() },
+                                onSaveEmployee = { peopleFinanceViewModel.saveEmployee(it) },
+                                onDeleteEmployee = { id ->
+                                    peopleFinanceViewModel.deleteEmployee(id) {
+                                        navController.popBackStack()
+                                    }
+                                },
+                                onEditAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
+                                onRecordAttendance = { navController.navigate(Routes.dailyAttendance()) }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.DAILY_ATTENDANCE,
+                            arguments = listOf(navArgument("attendanceId") { type = NavType.LongType; defaultValue = -1L })
+                        ) { entry ->
+                            val attId = entry.arguments?.getLong("attendanceId")?.takeIf { it > 0L }
+                            DailyAttendanceScreen(
+                                editAttendanceId = attId,
+                                employees = allEmployees,
+                                currencyCode = profile.currencyCode,
+                                loadAttendanceById = peopleFinanceViewModel::getAttendanceById,
+                                findExistingByDate = peopleFinanceViewModel::findExistingAttendance,
+                                onSaveAttendance = peopleFinanceViewModel::saveAttendance,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.MONTHLY_PAYROLL) {
+                            val year by peopleFinanceViewModel.selectedYear.collectAsStateWithLifecycle()
+                            val month by peopleFinanceViewModel.selectedMonth.collectAsStateWithLifecycle()
+                            val empId by peopleFinanceViewModel.selectedEmployeeId.collectAsStateWithLifecycle()
+                            val entries by peopleFinanceViewModel.filteredMonthlyAttendance.collectAsStateWithLifecycle()
+                            val summary by peopleFinanceViewModel.monthlyPayrollSummary.collectAsStateWithLifecycle()
+                            val breakdown by peopleFinanceViewModel.employeeMonthlyBreakdown.collectAsStateWithLifecycle()
+                            MonthlyPayrollReportScreen(
+                                selectedYear = year,
+                                selectedMonth = month,
+                                selectedEmployeeId = empId,
+                                employees = allEmployees,
+                                entries = entries,
+                                summary = summary,
+                                employeeBreakdown = breakdown,
+                                currencyCode = profile.currencyCode,
+                                onMonthYearChange = peopleFinanceViewModel::setPayrollMonthYear,
+                                onEmployeeFilterChange = peopleFinanceViewModel::setPayrollEmployeeFilter,
+                                onEditAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
+                                onDeleteAttendance = peopleFinanceViewModel::deleteAttendance,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.REPORTS) {
+                            ReportsScreen(
+                                profile = profile,
+                                invoices = allInvoices,
+                                quotations = allQuotations,
+                                attendance = allAttendance,
+                                financeTransactions = allFinance,
+                                onExportPdf = peopleFinanceViewModel::exportReportPdf,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.BACKUP_RESTORE) {
+                            BackupRestoreScreen(
+                                lastBackupMillis = preferences.lastBackupMillis,
+                                pendingRestore = pendingRestore,
+                                onExportBackupToUri = mainViewModel::exportBackupToUri,
+                                onPrepareShareBackup = mainViewModel::prepareShareBackup,
+                                onVerifyRestoreUri = mainViewModel::verifyBackupForRestore,
+                                onConfirmRestore = mainViewModel::confirmRestoreBackup,
+                                onCancelRestore = mainViewModel::cancelRestoreBackup,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQuickAdvanceDialog) {
+        QuickAdvanceDialog(
+            employees = allEmployees,
+            onDismiss = { showQuickAdvanceDialog = false },
+            onSaveAdvance = { emp, dateMillis, amount, notes ->
+                peopleFinanceViewModel.recordQuickAdvance(emp, dateMillis, amount, notes) {
+                    showQuickAdvanceDialog = false
+                }
+            }
+        )
+    }
+}

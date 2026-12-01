@@ -1,0 +1,261 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface BusinessProfileDao {
+    @Query("SELECT * FROM business_profile WHERE id = 1")
+    fun observeProfile(): Flow<BusinessProfileEntity?>
+
+    @Query("SELECT * FROM business_profile WHERE id = 1")
+    suspend fun getProfile(): BusinessProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfile(profile: BusinessProfileEntity)
+}
+
+@Dao
+interface CustomerDao {
+    @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
+    fun observeAllCustomers(): Flow<List<CustomerEntity>>
+
+    @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getAllCustomers(): List<CustomerEntity>
+
+    @Query("SELECT * FROM customers WHERE id = :id")
+    fun observeCustomerById(id: Long): Flow<CustomerEntity?>
+
+    @Query("SELECT * FROM customers WHERE id = :id")
+    suspend fun getCustomerById(id: Long): CustomerEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCustomer(customer: CustomerEntity): Long
+
+    @Update
+    suspend fun updateCustomer(customer: CustomerEntity)
+
+    @Delete
+    suspend fun deleteCustomer(customer: CustomerEntity)
+
+    @Query("DELETE FROM customers WHERE id = :id")
+    suspend fun deleteCustomerById(id: Long)
+
+    @Query("DELETE FROM customers")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface InvoiceDao {
+    @Transaction
+    @Query("SELECT * FROM invoices ORDER BY invoiceDateMillis DESC, id DESC")
+    fun observeAllInvoicesWithDetails(): Flow<List<InvoiceWithDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM invoices WHERE id = :id")
+    fun observeInvoiceWithDetails(id: Long): Flow<InvoiceWithDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM invoices WHERE id = :id")
+    suspend fun getInvoiceWithDetails(id: Long): InvoiceWithDetails?
+
+    @Transaction
+    @Query("SELECT * FROM invoices WHERE customerId = :customerId ORDER BY invoiceDateMillis DESC")
+    fun observeInvoicesForCustomer(customerId: Long): Flow<List<InvoiceWithDetails>>
+
+    @Query("SELECT * FROM invoices ORDER BY id ASC")
+    suspend fun getAllInvoices(): List<InvoiceEntity>
+
+    @Query("SELECT * FROM invoice_items ORDER BY invoiceId ASC, sortOrder ASC")
+    suspend fun getAllInvoiceItems(): List<InvoiceItemEntity>
+
+    @Query("SELECT * FROM invoice_payments ORDER BY invoiceId ASC, paymentDateMillis DESC")
+    suspend fun getAllInvoicePayments(): List<InvoicePaymentEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInvoice(invoice: InvoiceEntity): Long
+
+    @Update
+    suspend fun updateInvoice(invoice: InvoiceEntity)
+
+    @Query("DELETE FROM invoices WHERE id = :id")
+    suspend fun deleteInvoiceById(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItems(items: List<InvoiceItemEntity>)
+
+    @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
+    suspend fun deleteItemsByInvoiceId(invoiceId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPayment(payment: InvoicePaymentEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPayments(payments: List<InvoicePaymentEntity>)
+
+    @Query("SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId ORDER BY paymentDateMillis DESC")
+    suspend fun getPaymentsForInvoice(invoiceId: Long): List<InvoicePaymentEntity>
+
+    @Query("DELETE FROM invoice_payments WHERE id = :paymentId")
+    suspend fun deletePaymentById(paymentId: Long)
+
+    @Query("DELETE FROM invoices")
+    suspend fun deleteAllInvoices()
+}
+
+@Dao
+interface QuotationDao {
+    @Transaction
+    @Query("SELECT * FROM quotations ORDER BY quotationDateMillis DESC, id DESC")
+    fun observeAllQuotationsWithDetails(): Flow<List<QuotationWithDetails>>
+
+    @Transaction
+    @Query("SELECT * FROM quotations WHERE id = :id")
+    fun observeQuotationWithDetails(id: Long): Flow<QuotationWithDetails?>
+
+    @Transaction
+    @Query("SELECT * FROM quotations WHERE id = :id")
+    suspend fun getQuotationWithDetails(id: Long): QuotationWithDetails?
+
+    @Transaction
+    @Query("SELECT * FROM quotations WHERE customerId = :customerId ORDER BY quotationDateMillis DESC")
+    fun observeQuotationsForCustomer(customerId: Long): Flow<List<QuotationWithDetails>>
+
+    @Query("SELECT * FROM quotations ORDER BY id ASC")
+    suspend fun getAllQuotations(): List<QuotationEntity>
+
+    @Query("SELECT * FROM quotation_items ORDER BY quotationId ASC, sortOrder ASC")
+    suspend fun getAllQuotationItems(): List<QuotationItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuotation(quotation: QuotationEntity): Long
+
+    @Update
+    suspend fun updateQuotation(quotation: QuotationEntity)
+
+    @Query("DELETE FROM quotations WHERE id = :id")
+    suspend fun deleteQuotationById(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItems(items: List<QuotationItemEntity>)
+
+    @Query("DELETE FROM quotation_items WHERE quotationId = :quotationId")
+    suspend fun deleteItemsByQuotationId(quotationId: Long)
+
+    @Query("DELETE FROM quotations")
+    suspend fun deleteAllQuotations()
+}
+
+@Dao
+interface EmployeeDao {
+    @Query("SELECT * FROM employees ORDER BY isActive DESC, name COLLATE NOCASE ASC")
+    fun observeAllEmployees(): Flow<List<EmployeeEntity>>
+
+    @Query("SELECT * FROM employees ORDER BY id ASC")
+    suspend fun getAllEmployees(): List<EmployeeEntity>
+
+    @Query("SELECT * FROM employees WHERE id = :id")
+    fun observeEmployeeById(id: Long): Flow<EmployeeEntity?>
+
+    @Query("SELECT * FROM employees WHERE id = :id")
+    suspend fun getEmployeeById(id: Long): EmployeeEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEmployee(employee: EmployeeEntity): Long
+
+    @Update
+    suspend fun updateEmployee(employee: EmployeeEntity)
+
+    @Query("DELETE FROM employees WHERE id = :id")
+    suspend fun deleteEmployeeById(id: Long)
+
+    @Query("DELETE FROM employees")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface AttendanceDao {
+    @Query("SELECT * FROM attendance ORDER BY workDateMillis DESC, employeeNameSnapshot ASC")
+    fun observeAllAttendance(): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance WHERE year = :year AND month = :month ORDER BY workDateMillis ASC, employeeNameSnapshot ASC")
+    fun observeAttendanceByMonth(year: Int, month: Int): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND year = :year AND month = :month ORDER BY workDateMillis ASC")
+    fun observeEmployeeMonthlyAttendance(employeeId: Long, year: Int, month: Int): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId ORDER BY workDateMillis DESC")
+    fun observeAttendanceForEmployee(employeeId: Long): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance WHERE workDateIso = :workDateIso ORDER BY employeeNameSnapshot ASC")
+    fun observeAttendanceByDate(workDateIso: String): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND workDateIso = :workDateIso LIMIT 1")
+    suspend fun getAttendanceByEmployeeAndDate(employeeId: Long, workDateIso: String): AttendanceEntity?
+
+    @Query("SELECT * FROM attendance WHERE id = :id")
+    suspend fun getAttendanceById(id: Long): AttendanceEntity?
+
+    @Query("SELECT * FROM attendance ORDER BY id ASC")
+    suspend fun getAllAttendance(): List<AttendanceEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAttendance(attendance: AttendanceEntity): Long
+
+    @Update
+    suspend fun updateAttendance(attendance: AttendanceEntity)
+
+    @Query("DELETE FROM attendance WHERE id = :id")
+    suspend fun deleteAttendanceById(id: Long)
+
+    @Query("DELETE FROM attendance")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface FinanceDao {
+    @Query("SELECT * FROM finance_transactions ORDER BY transactionDateMillis DESC, id DESC")
+    fun observeAllTransactions(): Flow<List<FinanceTransactionEntity>>
+
+    @Query("SELECT * FROM finance_transactions ORDER BY id ASC")
+    suspend fun getAllTransactions(): List<FinanceTransactionEntity>
+
+    @Query("SELECT * FROM finance_transactions WHERE id = :id")
+    suspend fun getTransactionById(id: Long): FinanceTransactionEntity?
+
+    @Query("SELECT * FROM finance_transactions WHERE linkedInvoiceId = :invoiceId AND linkedInvoicePaymentId IS NULL AND isAutoLinked = 1 LIMIT 1")
+    suspend fun getLinkedInvoiceAdvanceTx(invoiceId: Long): FinanceTransactionEntity?
+
+    @Query("SELECT * FROM finance_transactions WHERE linkedInvoicePaymentId = :paymentId LIMIT 1")
+    suspend fun getLinkedInvoicePaymentTx(paymentId: Long): FinanceTransactionEntity?
+
+    @Query("SELECT * FROM finance_transactions WHERE linkedAttendanceId = :attendanceId LIMIT 1")
+    suspend fun getLinkedAttendanceTx(attendanceId: Long): FinanceTransactionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransaction(tx: FinanceTransactionEntity): Long
+
+    @Update
+    suspend fun updateTransaction(tx: FinanceTransactionEntity)
+
+    @Query("DELETE FROM finance_transactions WHERE id = :id")
+    suspend fun deleteTransactionById(id: Long)
+
+    @Query("DELETE FROM finance_transactions WHERE linkedInvoiceId = :invoiceId AND isAutoLinked = 1")
+    suspend fun deleteAutoLinkedByInvoiceId(invoiceId: Long)
+
+    @Query("DELETE FROM finance_transactions WHERE linkedInvoicePaymentId = :paymentId")
+    suspend fun deleteAutoLinkedByPaymentId(paymentId: Long)
+
+    @Query("DELETE FROM finance_transactions WHERE linkedAttendanceId = :attendanceId")
+    suspend fun deleteAutoLinkedByAttendanceId(attendanceId: Long)
+
+    @Query("DELETE FROM finance_transactions")
+    suspend fun deleteAll()
+}

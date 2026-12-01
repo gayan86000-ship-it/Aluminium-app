@@ -1,0 +1,348 @@
+package com.example
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.backup.BackupManager
+import com.example.data.local.AlawalaDatabase
+import com.example.data.local.AttendanceStatus
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.CustomerEntity
+import com.example.data.local.EmployeeEntity
+import com.example.data.local.FinanceType
+import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceItemEntity
+import com.example.data.local.PaymentStatus
+import com.example.data.local.QuotationEntity
+import com.example.data.local.QuotationItemEntity
+import com.example.data.repository.BusinessRepository
+import com.example.data.repository.MonthlyPayrollSummary
+import com.example.documents.DocumentImageGenerator
+import com.example.documents.ShareHelper
+import com.example.util.Formatters
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AlawalaBusinessLogicTest {
+
+    private lateinit var context: Context
+    private lateinit var db: AlawalaDatabase
+    private lateinit var repository: BusinessRepository
+
+    @Before
+    fun setup() {
+        context = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(context, AlawalaDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = BusinessRepository(context, db)
+    }
+
+    @After
+    fun teardown() {
+        db.close()
+    }
+
+    @Test
+    fun `business profile defaults and currency date formatting`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val profile = repository.businessProfile.first()
+        assertEquals("Alawala Aluminium", profile.businessName)
+        assertEquals("0776558451", profile.phone)
+        assertEquals("gayan75000@gmail.com", profile.email)
+        assertEquals("W/ATH/9663", profile.registrationNumber)
+        assertEquals("", profile.bankName)
+        assertEquals("", profile.accountNumber)
+
+        assertEquals("LKR 125,000.00", Formatters.formatCurrency(125000.0, "LKR"))
+        val d = LocalDate.of(2026, 11, 30)
+        assertEquals("30/11/2026", Formatters.formatLocalDate(d))
+    }
+
+    @Test
+    fun `invoice manual numbering calculations payments and finance sync without duplicates`() = runBlocking {
+        val customerId = repository.saveCustomer(
+            CustomerEntity(
+                name = "Nimal Perera",
+                phone = "0771234567",
+                whatsapp = "0771234567",
+                address = "Kandy Road, Kadawatha"
+            )
+        )
+        val dateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 11, 15))
+        val invoiceId = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "INV-MANUAL-099",
+                invoiceDateMillis = dateMillis,
+                customerId = customerId,
+                customerName = "Nimal Perera",
+                customerContact = "0771234567",
+                projectName = "Kitchen & Living",
+                projectLocation = "Kadawatha",
+                discount = 5000.0,
+                advancePayment = 20000.0
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    locationLabel = "Ground Floor Kitchen",
+                    description = "Aluminium Pantry Cupboard",
+                    quantity = 2.0,
+                    unitPrice = 45000.0
+                ),
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    locationLabel = "Living Room",
+                    description = "Gypsum Ceiling",
+                    quantity = 1.0,
+                    unitPrice = 35000.0
+                )
+            )
+        )
+
+        var saved = repository.getInvoice(invoiceId)!!
+        assertEquals("INV-MANUAL-099", saved.invoice.invoiceNumber)
+        assertEquals(125000.0, saved.invoice.subtotal, 0.01)
+        assertEquals(120000.0, saved.invoice.netTotal, 0.01)
+        assertEquals(100000.0, saved.invoice.remainingBalance, 0.01)
+        assertEquals(PaymentStatus.PARTIALLY_PAID, saved.invoice.paymentStatus)
+
+        // Update invoice advance (should update linked finance record, not create duplicate)
+        repository.saveInvoice(
+            invoice = saved.invoice.copy(advancePayment = 30000.0),
+            items = saved.items
+        )
+        val financeAfterAdvanceEdit = repository.allFinanceTransactions.first()
+        assertEquals(1, financeAfterAdvanceEdit.size)
+        assertEquals(30000.0, financeAfterAdvanceEdit.first().amount, 0.01)
+
+        // Record remaining payment -> PAID
+        repository.recordInvoicePayment(invoiceId, 90000.0, dateMillis, "Bank Transfer", "Final settlement")
+            .getOrThrow()
+        saved = repository.getInvoice(invoiceId)!!
+        assertEquals(0.0, saved.invoice.remainingBalance, 0.01)
+        assertEquals(PaymentStatus.PAID, saved.invoice.paymentStatus)
+
+        val financeAfterFullPay = repository.allFinanceTransactions.first()
+        assertEquals(2, financeAfterFullPay.size)
+        assertEquals(120000.0, financeAfterFullPay.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }, 0.01)
+    }
+
+    @Test
+    fun `quotation creation pdf and jpg generation with FileProvider URI`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val profile = repository.businessProfile.first()
+        val dateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 11, 20))
+        val quoteId = repository.saveQuotation(
+            quotation = QuotationEntity(
+                quotationNumber = "QTN-778",
+                quotationDateMillis = dateMillis,
+                customerName = "Saman Silva",
+                customerContact = "0719876543",
+                projectName = "Office Partition & Ceiling",
+                projectLocation = "Colombo 05",
+                discount = 2500.0
+            ),
+            items = listOf(
+                QuotationItemEntity(
+                    quotationId = 0,
+                    locationLabel = "1st Floor Hall",
+                    description = "Tempered Glass Partition & Aluminium Door",
+                    quantity = 3.0,
+                    unitPrice = 25000.0
+                )
+            )
+        )
+
+        val quote = repository.getQuotation(quoteId)!!
+        assertEquals("QTN-778", quote.quotation.quotationNumber)
+        assertEquals(72500.0, quote.quotation.grandTotal, 0.01)
+
+        val jpgGen = DocumentImageGenerator(context)
+        val jpgFile = jpgGen.generateQuotationJpg(quote, profile)
+        assertTrue(jpgFile.exists() && jpgFile.length() > 1000)
+        val jpgBytes = jpgFile.inputStream().use { it.readNBytes(2) }
+        assertEquals(0xFF, jpgBytes[0].toInt() and 0xFF)
+        assertEquals(0xD8, jpgBytes[1].toInt() and 0xFF)
+
+        val uri = ShareHelper.uriForFile(context, jpgFile)
+        assertTrue(uri.toString().startsWith("content://"))
+        val summaryText = ShareHelper.buildQuotationTextSummary(quote, profile)
+        assertTrue(summaryText.contains("QTN-778"))
+        assertTrue(summaryText.contains("Alawala Aluminium"))
+
+        // Verify Invoice JPG generation as well
+        val invId = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "INV-800",
+                invoiceDateMillis = dateMillis,
+                customerName = "Saman Silva",
+                advancePayment = 10000.0
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    locationLabel = "Lobby",
+                    description = "Aluminium Sliding Door",
+                    quantity = 1.0,
+                    unitPrice = 65000.0
+                )
+            )
+        )
+        val inv = repository.getInvoice(invId)!!
+        val invJpg = jpgGen.generateInvoiceJpg(inv, profile)
+        assertTrue(invJpg.exists() && invJpg.length() > 1000)
+        val invUri = ShareHelper.uriForFile(context, invJpg)
+        assertTrue(invUri.toString().startsWith("content://"))
+    }
+
+    @Test
+    fun `attendance monetary OT duplicate prevention and monthly payroll isolation`() = runBlocking {
+        val empId = repository.saveEmployee(
+            EmployeeEntity(
+                name = "Kamal Fernando",
+                phone = "0761112233",
+                jobPosition = "Senior Fabricator",
+                dailyWage = 4000.0
+            )
+        )
+        val emp = repository.observeEmployee(empId).first()!!
+
+        val octDay1 = Formatters.localDateToEpochMillis(LocalDate.of(2026, 10, 12))
+        val novDay1 = Formatters.localDateToEpochMillis(LocalDate.of(2026, 11, 5))
+        val novDay2 = Formatters.localDateToEpochMillis(LocalDate.of(2026, 11, 6))
+
+        // October entry
+        repository.saveAttendance(
+            employee = emp,
+            workDateMillis = octDay1,
+            dailyWageInput = 4000.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 1000.0,
+            advanceAmount = 500.0,
+            paymentAmount = 0.0,
+            notes = "Oct work"
+        ).getOrThrow()
+
+        // November entry 1 (Full day + 1500 monetary OT - 2000 advance)
+        val nov1Id = repository.saveAttendance(
+            employee = emp,
+            workDateMillis = novDay1,
+            dailyWageInput = 4000.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 1500.0,
+            advanceAmount = 2000.0,
+            paymentAmount = 0.0,
+            notes = "Overtime install"
+        ).getOrThrow()
+
+        // Duplicate entry for same employee + same date must fail
+        val duplicateAttempt = repository.saveAttendance(
+            employee = emp,
+            workDateMillis = novDay1,
+            dailyWageInput = 4000.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 0.0,
+            advanceAmount = 0.0,
+            paymentAmount = 0.0,
+            notes = "Duplicate"
+        )
+        assertTrue(duplicateAttempt.isFailure)
+
+        // November entry 2 (Half day = 2000 + 500 OT = 2500)
+        repository.saveAttendance(
+            employee = emp,
+            workDateMillis = novDay2,
+            dailyWageInput = 4000.0,
+            status = AttendanceStatus.HALF_DAY,
+            otAmount = 500.0,
+            advanceAmount = 0.0,
+            paymentAmount = 1000.0,
+            notes = "Half day"
+        ).getOrThrow()
+
+        // Check November isolation and calculations
+        val novEntries = repository.observeEmployeeMonthlyAttendance(empId, 2026, 11).first()
+        val novSummary = MonthlyPayrollSummary.fromEntries(novEntries)
+        assertEquals(1, novSummary.totalWorkingDays)
+        assertEquals(1, novSummary.totalHalfDays)
+        assertEquals(6000.0, novSummary.totalDailyWages, 0.01)
+        assertEquals(2000.0, novSummary.totalOtAmount, 0.01)
+        assertEquals(2000.0, novSummary.totalAdvances, 0.01)
+        assertEquals(1000.0, novSummary.totalPayments, 0.01)
+        assertEquals(5000.0, novSummary.finalRemainingBalance, 0.01)
+
+        // October remains preserved separately
+        val octEntries = repository.observeEmployeeMonthlyAttendance(empId, 2026, 10).first()
+        assertEquals(1, octEntries.size)
+        assertEquals(4500.0, MonthlyPayrollSummary.fromEntries(octEntries).finalRemainingBalance, 0.01)
+
+        // Editing Nov1 recalculates November summary without duplicating finance expense
+        repository.saveAttendance(
+            id = nov1Id,
+            employee = emp,
+            workDateMillis = novDay1,
+            dailyWageInput = 4000.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 2500.0,
+            advanceAmount = 1000.0,
+            paymentAmount = 0.0,
+            notes = "Updated OT"
+        ).getOrThrow()
+
+        val updatedNovSummary = MonthlyPayrollSummary.fromEntries(
+            repository.observeEmployeeMonthlyAttendance(empId, 2026, 11).first()
+        )
+        assertEquals(3000.0, updatedNovSummary.totalOtAmount, 0.01)
+        assertEquals(1000.0, updatedNovSummary.totalAdvances, 0.01)
+        assertEquals(7000.0, updatedNovSummary.finalRemainingBalance, 0.01)
+
+        // Check linked finance records: 3 attendance entries with payments/advances -> 3 expense records total
+        val financeExpenses = repository.allFinanceTransactions.first().filter { it.type == FinanceType.EXPENSE }
+        assertEquals(3, financeExpenses.size)
+    }
+
+    @Test
+    fun `backup verification and restore preserves all records`() = runBlocking {
+        repository.saveBusinessProfile(
+            BusinessProfileEntity(
+                businessName = "Alawala Aluminium",
+                bankName = "Commercial Bank",
+                accountNumber = "8001234567"
+            )
+        )
+        repository.saveCustomer(CustomerEntity(name = "Backup Client", phone = "0770001111"))
+
+        val backupManager = BackupManager(context, db)
+        val json = backupManager.createBackupJsonString()
+        val verification = backupManager.verifyBackupJson(json)
+        assertTrue(verification.isValid)
+        assertEquals(1, verification.customerCount)
+
+        // Corrupt JSON should fail verification
+        assertFalse(backupManager.verifyBackupJson("{bad json").isValid)
+
+        // Wipe and restore
+        db.customerDao().deleteAll()
+        assertEquals(0, repository.allCustomers.first().size)
+
+        val restoreRes = backupManager.restoreFromBackupJson(json).getOrThrow()
+        assertTrue(restoreRes.isValid)
+        assertEquals(1, repository.allCustomers.first().size)
+        assertEquals("Backup Client", repository.allCustomers.first().first().name)
+        assertEquals("Commercial Bank", repository.businessProfile.first().bankName)
+    }
+}

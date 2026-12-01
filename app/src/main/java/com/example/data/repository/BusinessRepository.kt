@@ -1,0 +1,698 @@
+package com.example.data.repository
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.example.data.local.AlawalaDatabase
+import com.example.data.local.AttendanceEntity
+import com.example.data.local.AttendanceStatus
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.CustomerEntity
+import com.example.data.local.EmployeeEntity
+import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.FinanceType
+import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceItemEntity
+import com.example.data.local.InvoicePaymentEntity
+import com.example.data.local.InvoiceWithDetails
+import com.example.data.local.PaymentStatus
+import com.example.data.local.QuotationEntity
+import com.example.data.local.QuotationItemEntity
+import com.example.data.local.QuotationWithDetails
+import com.example.data.local.SyncStatus
+import com.example.util.Formatters
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+data class MonthlyPayrollSummary(
+    val totalWorkingDays: Int = 0,
+    val totalHalfDays: Int = 0,
+    val totalAbsentDays: Int = 0,
+    val totalDailyWages: Double = 0.0,
+    val totalOtAmount: Double = 0.0,
+    val totalGrossEarnings: Double = 0.0,
+    val totalAdvances: Double = 0.0,
+    val totalPayments: Double = 0.0,
+    val finalRemainingBalance: Double = 0.0
+) {
+    companion object {
+        fun fromEntries(entries: List<AttendanceEntity>): MonthlyPayrollSummary {
+            return MonthlyPayrollSummary(
+                totalWorkingDays = entries.count { it.status == AttendanceStatus.FULL_DAY },
+                totalHalfDays = entries.count { it.status == AttendanceStatus.HALF_DAY },
+                totalAbsentDays = entries.count { it.status == AttendanceStatus.ABSENT },
+                totalDailyWages = Formatters.roundCurrency(entries.sumOf { it.earnedWage }),
+                totalOtAmount = Formatters.roundCurrency(entries.sumOf { it.otAmount }),
+                totalGrossEarnings = Formatters.roundCurrency(entries.sumOf { it.grossEarnings }),
+                totalAdvances = Formatters.roundCurrency(entries.sumOf { it.advanceAmount }),
+                totalPayments = Formatters.roundCurrency(entries.sumOf { it.paymentAmount }),
+                finalRemainingBalance = Formatters.roundCurrency(entries.sumOf { it.remainingBalance })
+            )
+        }
+    }
+}
+
+class BusinessRepository(
+    private val context: Context,
+    private val db: AlawalaDatabase
+) {
+    private val profileDao = db.businessProfileDao()
+    private val customerDao = db.customerDao()
+    private val invoiceDao = db.invoiceDao()
+    private val quotationDao = db.quotationDao()
+    private val employeeDao = db.employeeDao()
+    private val attendanceDao = db.attendanceDao()
+    private val financeDao = db.financeDao()
+
+    // --- Business Profile ---
+    val businessProfile: Flow<BusinessProfileEntity> = profileDao.observeProfile()
+        .map { it ?: BusinessProfileEntity() }
+
+    suspend fun ensureBusinessProfileSeeded() {
+        if (profileDao.getProfile() == null) {
+            profileDao.upsertProfile(BusinessProfileEntity())
+        }
+    }
+
+    suspend fun saveBusinessProfile(profile: BusinessProfileEntity) {
+        profileDao.upsertProfile(profile.copy(id = 1, updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun saveLogoFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val logoFile = File(context.filesDir, "alawala_business_logo.png")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(logoFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Unable to read selected image")
+            val current = profileDao.getProfile() ?: BusinessProfileEntity()
+            profileDao.upsertProfile(
+                current.copy(
+                    id = 1,
+                    logoPath = logoFile.absolutePath,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            logoFile.absolutePath
+        }
+    }
+
+    suspend fun removeBusinessLogo() {
+        withContext(Dispatchers.IO) {
+            val current = profileDao.getProfile() ?: BusinessProfileEntity()
+            current.logoPath?.let { path ->
+                runCatching { File(path).delete() }
+            }
+            profileDao.upsertProfile(
+                current.copy(id = 1, logoPath = null, updatedAt = System.currentTimeMillis())
+            )
+        }
+    }
+
+    // --- Customers ---
+    val allCustomers: Flow<List<CustomerEntity>> = customerDao.observeAllCustomers()
+
+    fun observeCustomer(id: Long): Flow<CustomerEntity?> = customerDao.observeCustomerById(id)
+
+    suspend fun saveCustomer(customer: CustomerEntity): Long {
+        val now = System.currentTimeMillis()
+        return if (customer.id == 0L) {
+            customerDao.insertCustomer(
+                customer.copy(
+                    createdAt = now,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.LOCAL_PENDING
+                )
+            )
+        } else {
+            customerDao.updateCustomer(
+                customer.copy(updatedAt = now, syncStatus = SyncStatus.LOCAL_PENDING)
+            )
+            customer.id
+        }
+    }
+
+    suspend fun deleteCustomer(customerId: Long) {
+        customerDao.deleteCustomerById(customerId)
+    }
+
+    // --- Invoices ---
+    val allInvoices: Flow<List<InvoiceWithDetails>> = invoiceDao.observeAllInvoicesWithDetails()
+
+    fun observeInvoice(id: Long): Flow<InvoiceWithDetails?> = invoiceDao.observeInvoiceWithDetails(id)
+
+    fun observeCustomerInvoices(customerId: Long): Flow<List<InvoiceWithDetails>> =
+        invoiceDao.observeInvoicesForCustomer(customerId)
+
+    suspend fun getInvoice(id: Long): InvoiceWithDetails? = invoiceDao.getInvoiceWithDetails(id)
+
+    suspend fun saveInvoice(
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>
+    ): Long {
+        return db.withTransaction {
+            val now = System.currentTimeMillis()
+            val normalizedItems = items.mapIndexed { idx, item ->
+                val qty = maxOf(0.0, item.quantity)
+                val price = maxOf(0.0, item.unitPrice)
+                val lineTotal = Formatters.roundCurrency(qty * price)
+                item.copy(
+                    id = 0,
+                    quantity = qty,
+                    unitPrice = price,
+                    lineTotal = lineTotal,
+                    sortOrder = idx
+                )
+            }
+            val subtotal = Formatters.roundCurrency(normalizedItems.sumOf { it.lineTotal })
+            val discount = maxOf(0.0, Formatters.roundCurrency(invoice.discount))
+            val advance = maxOf(0.0, Formatters.roundCurrency(invoice.advancePayment))
+            val existingPayments = if (invoice.id > 0L) {
+                Formatters.roundCurrency(invoiceDao.getPaymentsForInvoice(invoice.id).sumOf { it.amount })
+            } else {
+                maxOf(0.0, Formatters.roundCurrency(invoice.previousPayments))
+            }
+            val netTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
+            val totalPaid = Formatters.roundCurrency(advance + existingPayments)
+            val remaining = maxOf(0.0, Formatters.roundCurrency(netTotal - totalPaid))
+            val status = calculatePaymentStatus(netTotal, totalPaid, remaining, normalizedItems.isNotEmpty())
+
+            val preparedInvoice = invoice.copy(
+                subtotal = subtotal,
+                discount = discount,
+                advancePayment = advance,
+                previousPayments = existingPayments,
+                remainingBalance = remaining,
+                paymentStatus = status,
+                createdAt = if (invoice.id == 0L) now else invoice.createdAt,
+                updatedAt = now,
+                syncStatus = SyncStatus.LOCAL_PENDING
+            )
+
+            val savedId = if (invoice.id == 0L) {
+                invoiceDao.insertInvoice(preparedInvoice)
+            } else {
+                invoiceDao.updateInvoice(preparedInvoice)
+                invoiceDao.deleteItemsByInvoiceId(invoice.id)
+                invoice.id
+            }
+
+            invoiceDao.insertItems(normalizedItems.map { it.copy(invoiceId = savedId) })
+
+            // Sync source quotation link if created from a quotation
+            invoice.sourceQuotationId?.let { quoteId ->
+                quotationDao.getQuotationWithDetails(quoteId)?.quotation?.let { q ->
+                    if (q.convertedInvoiceId != savedId) {
+                        quotationDao.updateQuotation(q.copy(convertedInvoiceId = savedId, updatedAt = now))
+                    }
+                }
+            }
+
+            // Sync advance payment to Finance without duplicates
+            syncInvoiceAdvanceToFinance(savedId, preparedInvoice.copy(id = savedId))
+
+            savedId
+        }
+    }
+
+    private suspend fun syncInvoiceAdvanceToFinance(invoiceId: Long, invoice: InvoiceEntity) {
+        val existingTx = financeDao.getLinkedInvoiceAdvanceTx(invoiceId)
+        val localDate = Formatters.epochMillisToLocalDate(invoice.invoiceDateMillis)
+        if (invoice.advancePayment > 0.0) {
+            val tx = FinanceTransactionEntity(
+                id = existingTx?.id ?: 0L,
+                type = FinanceType.INCOME,
+                category = "Invoice Advance",
+                transactionDateMillis = invoice.invoiceDateMillis,
+                year = localDate.year,
+                month = localDate.monthValue,
+                amount = invoice.advancePayment,
+                description = "Advance for Invoice #${invoice.invoiceNumber} (${invoice.customerName})",
+                paymentMethod = "Cash / Bank",
+                notes = invoice.projectName,
+                linkedInvoiceId = invoiceId,
+                linkedInvoicePaymentId = null,
+                isAutoLinked = true,
+                createdAt = existingTx?.createdAt ?: System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            )
+            if (existingTx == null) {
+                financeDao.insertTransaction(tx)
+            } else {
+                financeDao.updateTransaction(tx)
+            }
+        } else if (existingTx != null) {
+            financeDao.deleteTransactionById(existingTx.id)
+        }
+    }
+
+    suspend fun recordInvoicePayment(
+        invoiceId: Long,
+        amount: Double,
+        paymentDateMillis: Long,
+        paymentMethod: String,
+        notes: String
+    ): Result<Unit> = runCatching {
+        require(amount > 0.0) { "Payment amount must be greater than zero" }
+        db.withTransaction {
+            val details = invoiceDao.getInvoiceWithDetails(invoiceId)
+                ?: error("Invoice not found")
+            val paymentId = invoiceDao.insertPayment(
+                InvoicePaymentEntity(
+                    invoiceId = invoiceId,
+                    paymentDateMillis = paymentDateMillis,
+                    amount = Formatters.roundCurrency(amount),
+                    paymentMethod = paymentMethod.ifBlank { "Cash" },
+                    notes = notes.trim()
+                )
+            )
+            recalculateInvoiceBalances(invoiceId)
+
+            val localDate = Formatters.epochMillisToLocalDate(paymentDateMillis)
+            financeDao.insertTransaction(
+                FinanceTransactionEntity(
+                    type = FinanceType.INCOME,
+                    category = "Invoice Payment",
+                    transactionDateMillis = paymentDateMillis,
+                    year = localDate.year,
+                    month = localDate.monthValue,
+                    amount = Formatters.roundCurrency(amount),
+                    description = "Payment for Invoice #${details.invoice.invoiceNumber} (${details.invoice.customerName})",
+                    paymentMethod = paymentMethod.ifBlank { "Cash" },
+                    notes = notes.trim(),
+                    linkedInvoiceId = invoiceId,
+                    linkedInvoicePaymentId = paymentId,
+                    isAutoLinked = true
+                )
+            )
+        }
+    }
+
+    suspend fun deleteInvoicePayment(invoiceId: Long, paymentId: Long) {
+        db.withTransaction {
+            invoiceDao.deletePaymentById(paymentId)
+            financeDao.deleteAutoLinkedByPaymentId(paymentId)
+            recalculateInvoiceBalances(invoiceId)
+        }
+    }
+
+    private suspend fun recalculateInvoiceBalances(invoiceId: Long) {
+        val details = invoiceDao.getInvoiceWithDetails(invoiceId) ?: return
+        val inv = details.invoice
+        val previousPayments = Formatters.roundCurrency(details.payments.sumOf { it.amount })
+        val netTotal = maxOf(0.0, Formatters.roundCurrency(inv.subtotal - inv.discount))
+        val totalPaid = Formatters.roundCurrency(inv.advancePayment + previousPayments)
+        val remaining = maxOf(0.0, Formatters.roundCurrency(netTotal - totalPaid))
+        val status = calculatePaymentStatus(netTotal, totalPaid, remaining, details.items.isNotEmpty())
+        invoiceDao.updateInvoice(
+            inv.copy(
+                previousPayments = previousPayments,
+                remainingBalance = remaining,
+                paymentStatus = status,
+                updatedAt = System.currentTimeMillis(),
+                syncStatus = SyncStatus.LOCAL_PENDING
+            )
+        )
+    }
+
+    suspend fun deleteInvoice(invoiceId: Long) {
+        db.withTransaction {
+            financeDao.deleteAutoLinkedByInvoiceId(invoiceId)
+            invoiceDao.deleteInvoiceById(invoiceId)
+        }
+    }
+
+    private fun calculatePaymentStatus(
+        netTotal: Double,
+        totalPaid: Double,
+        remaining: Double,
+        hasItems: Boolean
+    ): String {
+        if (!hasItems && netTotal <= 0.0 && totalPaid <= 0.0) return PaymentStatus.UNPAID
+        if (remaining <= 0.01 && (netTotal > 0.0 || totalPaid > 0.0)) return PaymentStatus.PAID
+        if (totalPaid > 0.0) return PaymentStatus.PARTIALLY_PAID
+        return PaymentStatus.UNPAID
+    }
+
+    // --- Quotations ---
+    val allQuotations: Flow<List<QuotationWithDetails>> = quotationDao.observeAllQuotationsWithDetails()
+
+    fun observeQuotation(id: Long): Flow<QuotationWithDetails?> =
+        quotationDao.observeQuotationWithDetails(id)
+
+    fun observeCustomerQuotations(customerId: Long): Flow<List<QuotationWithDetails>> =
+        quotationDao.observeQuotationsForCustomer(customerId)
+
+    suspend fun getQuotation(id: Long): QuotationWithDetails? =
+        quotationDao.getQuotationWithDetails(id)
+
+    suspend fun saveQuotation(
+        quotation: QuotationEntity,
+        items: List<QuotationItemEntity>
+    ): Long {
+        return db.withTransaction {
+            val now = System.currentTimeMillis()
+            val normalizedItems = items.mapIndexed { idx, item ->
+                val qty = maxOf(0.0, item.quantity)
+                val price = maxOf(0.0, item.unitPrice)
+                val lineTotal = Formatters.roundCurrency(qty * price)
+                item.copy(
+                    id = 0,
+                    quantity = qty,
+                    unitPrice = price,
+                    lineTotal = lineTotal,
+                    sortOrder = idx
+                )
+            }
+            val subtotal = Formatters.roundCurrency(normalizedItems.sumOf { it.lineTotal })
+            val discount = maxOf(0.0, Formatters.roundCurrency(quotation.discount))
+            val grandTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
+
+            val prepared = quotation.copy(
+                subtotal = subtotal,
+                discount = discount,
+                grandTotal = grandTotal,
+                createdAt = if (quotation.id == 0L) now else quotation.createdAt,
+                updatedAt = now,
+                syncStatus = SyncStatus.LOCAL_PENDING
+            )
+
+            val savedId = if (quotation.id == 0L) {
+                quotationDao.insertQuotation(prepared)
+            } else {
+                quotationDao.updateQuotation(prepared)
+                quotationDao.deleteItemsByQuotationId(quotation.id)
+                quotation.id
+            }
+
+            quotationDao.insertItems(normalizedItems.map { it.copy(quotationId = savedId) })
+            savedId
+        }
+    }
+
+    suspend fun deleteQuotation(quotationId: Long) {
+        quotationDao.deleteQuotationById(quotationId)
+    }
+
+    // --- Employees ---
+    val allEmployees: Flow<List<EmployeeEntity>> = employeeDao.observeAllEmployees()
+
+    fun observeEmployee(id: Long): Flow<EmployeeEntity?> = employeeDao.observeEmployeeById(id)
+
+    suspend fun saveEmployee(employee: EmployeeEntity): Long {
+        val now = System.currentTimeMillis()
+        return if (employee.id == 0L) {
+            employeeDao.insertEmployee(
+                employee.copy(
+                    dailyWage = maxOf(0.0, Formatters.roundCurrency(employee.dailyWage)),
+                    monthlySalary = maxOf(0.0, Formatters.roundCurrency(employee.monthlySalary)),
+                    createdAt = now,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.LOCAL_PENDING
+                )
+            )
+        } else {
+            employeeDao.updateEmployee(
+                employee.copy(
+                    dailyWage = maxOf(0.0, Formatters.roundCurrency(employee.dailyWage)),
+                    monthlySalary = maxOf(0.0, Formatters.roundCurrency(employee.monthlySalary)),
+                    updatedAt = now,
+                    syncStatus = SyncStatus.LOCAL_PENDING
+                )
+            )
+            employee.id
+        }
+    }
+
+    suspend fun deleteEmployee(employeeId: Long) {
+        db.withTransaction {
+            val entries = attendanceDao.getAllAttendance().filter { it.employeeId == employeeId }
+            entries.forEach { financeDao.deleteAutoLinkedByAttendanceId(it.id) }
+            employeeDao.deleteEmployeeById(employeeId)
+        }
+    }
+
+    // --- Attendance & Payroll ---
+    val allAttendance: Flow<List<AttendanceEntity>> = attendanceDao.observeAllAttendance()
+
+    fun observeAttendanceByDate(workDateIso: String): Flow<List<AttendanceEntity>> =
+        attendanceDao.observeAttendanceByDate(workDateIso)
+
+    fun observeAttendanceByMonth(year: Int, month: Int): Flow<List<AttendanceEntity>> =
+        attendanceDao.observeAttendanceByMonth(year, month)
+
+    fun observeEmployeeMonthlyAttendance(
+        employeeId: Long,
+        year: Int,
+        month: Int
+    ): Flow<List<AttendanceEntity>> =
+        attendanceDao.observeEmployeeMonthlyAttendance(employeeId, year, month)
+
+    fun observeEmployeeAttendance(employeeId: Long): Flow<List<AttendanceEntity>> =
+        attendanceDao.observeAttendanceForEmployee(employeeId)
+
+    suspend fun getAttendanceById(id: Long): AttendanceEntity? = attendanceDao.getAttendanceById(id)
+
+    suspend fun getAttendanceByEmployeeAndDate(employeeId: Long, workDateIso: String): AttendanceEntity? =
+        attendanceDao.getAttendanceByEmployeeAndDate(employeeId, workDateIso)
+
+    suspend fun saveAttendance(
+        id: Long = 0L,
+        employee: EmployeeEntity,
+        workDateMillis: Long,
+        dailyWageInput: Double,
+        status: String,
+        otAmount: Double,
+        advanceAmount: Double,
+        paymentAmount: Double,
+        notes: String
+    ): Result<Long> = runCatching {
+        require(dailyWageInput >= 0.0) { "Daily wage cannot be negative" }
+        require(otAmount >= 0.0) { "OT amount cannot be negative" }
+        require(advanceAmount >= 0.0) { "Advance amount cannot be negative" }
+        require(paymentAmount >= 0.0) { "Payment amount cannot be negative" }
+
+        val localDate = Formatters.epochMillisToLocalDate(workDateMillis)
+        val dateIso = Formatters.toIsoDate(workDateMillis)
+        val existingForDate = attendanceDao.getAttendanceByEmployeeAndDate(employee.id, dateIso)
+
+        if (id == 0L && existingForDate != null) {
+            error("Attendance for ${employee.name} on ${Formatters.formatLocalDate(localDate)} already exists. Edit the existing record instead.")
+        }
+        if (id > 0L && existingForDate != null && existingForDate.id != id) {
+            error("Another attendance entry already exists for ${employee.name} on ${Formatters.formatLocalDate(localDate)}.")
+        }
+
+        val dailyWage = Formatters.roundCurrency(dailyWageInput)
+        val earnedWage = when (status) {
+            AttendanceStatus.FULL_DAY -> dailyWage
+            AttendanceStatus.HALF_DAY -> Formatters.roundCurrency(dailyWage * 0.5)
+            else -> 0.0
+        }
+        val safeOt = Formatters.roundCurrency(otAmount)
+        val grossEarnings = Formatters.roundCurrency(earnedWage + safeOt)
+        val safeAdvance = Formatters.roundCurrency(advanceAmount)
+        val safePayment = Formatters.roundCurrency(paymentAmount)
+        val remainingBalance = Formatters.roundCurrency(grossEarnings - safeAdvance - safePayment)
+        val now = System.currentTimeMillis()
+
+        db.withTransaction {
+            val savedId = if (id == 0L) {
+                attendanceDao.insertAttendance(
+                    AttendanceEntity(
+                        employeeId = employee.id,
+                        employeeNameSnapshot = employee.name,
+                        workDateIso = dateIso,
+                        workDateMillis = workDateMillis,
+                        year = localDate.year,
+                        month = localDate.monthValue,
+                        dailyWage = dailyWage,
+                        status = status,
+                        earnedWage = earnedWage,
+                        otAmount = safeOt,
+                        grossEarnings = grossEarnings,
+                        advanceAmount = safeAdvance,
+                        paymentAmount = safePayment,
+                        remainingBalance = remainingBalance,
+                        notes = notes.trim(),
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            } else {
+                val previous = attendanceDao.getAttendanceById(id) ?: error("Attendance record not found")
+                attendanceDao.updateAttendance(
+                    previous.copy(
+                        employeeId = employee.id,
+                        employeeNameSnapshot = employee.name,
+                        workDateIso = dateIso,
+                        workDateMillis = workDateMillis,
+                        year = localDate.year,
+                        month = localDate.monthValue,
+                        dailyWage = dailyWage,
+                        status = status,
+                        earnedWage = earnedWage,
+                        otAmount = safeOt,
+                        grossEarnings = grossEarnings,
+                        advanceAmount = safeAdvance,
+                        paymentAmount = safePayment,
+                        remainingBalance = remainingBalance,
+                        notes = notes.trim(),
+                        updatedAt = now,
+                        syncStatus = SyncStatus.LOCAL_PENDING
+                    )
+                )
+                id
+            }
+
+            syncAttendanceOutflowToFinance(
+                attendanceId = savedId,
+                employeeName = employee.name,
+                workDateMillis = workDateMillis,
+                year = localDate.year,
+                month = localDate.monthValue,
+                advanceAmount = safeAdvance,
+                paymentAmount = safePayment,
+                notes = notes.trim()
+            )
+            savedId
+        }
+    }
+
+    suspend fun recordQuickAdvance(
+        employee: EmployeeEntity,
+        workDateMillis: Long,
+        advanceToAdd: Double,
+        notes: String
+    ): Result<Long> = runCatching {
+        require(advanceToAdd > 0.0) { "Advance amount must be greater than zero" }
+        val dateIso = Formatters.toIsoDate(workDateMillis)
+        val existing = attendanceDao.getAttendanceByEmployeeAndDate(employee.id, dateIso)
+        if (existing != null) {
+            val newAdvance = Formatters.roundCurrency(existing.advanceAmount + advanceToAdd)
+            val combinedNotes = listOf(existing.notes, notes.trim())
+                .filter { it.isNotBlank() }
+                .joinToString(" | ")
+            saveAttendance(
+                id = existing.id,
+                employee = employee,
+                workDateMillis = workDateMillis,
+                dailyWageInput = existing.dailyWage,
+                status = existing.status,
+                otAmount = existing.otAmount,
+                advanceAmount = newAdvance,
+                paymentAmount = existing.paymentAmount,
+                notes = combinedNotes
+            ).getOrThrow()
+        } else {
+            saveAttendance(
+                id = 0L,
+                employee = employee,
+                workDateMillis = workDateMillis,
+                dailyWageInput = employee.dailyWage,
+                status = AttendanceStatus.FULL_DAY,
+                otAmount = 0.0,
+                advanceAmount = advanceToAdd,
+                paymentAmount = 0.0,
+                notes = notes.ifBlank { "Advance recorded" }
+            ).getOrThrow()
+        }
+    }
+
+    private suspend fun syncAttendanceOutflowToFinance(
+        attendanceId: Long,
+        employeeName: String,
+        workDateMillis: Long,
+        year: Int,
+        month: Int,
+        advanceAmount: Double,
+        paymentAmount: Double,
+        notes: String
+    ) {
+        val totalPaidOut = Formatters.roundCurrency(advanceAmount + paymentAmount)
+        val existingTx = financeDao.getLinkedAttendanceTx(attendanceId)
+        if (totalPaidOut > 0.0) {
+            val category = if (advanceAmount > 0.0 && paymentAmount == 0.0) {
+                "Employee Advance"
+            } else {
+                "Payroll & Advances"
+            }
+            val desc = buildString {
+                append("$employeeName (")
+                val parts = mutableListOf<String>()
+                if (advanceAmount > 0.0) parts += "Advance: ${Formatters.formatCurrency(advanceAmount)}"
+                if (paymentAmount > 0.0) parts += "Wage Paid: ${Formatters.formatCurrency(paymentAmount)}"
+                append(parts.joinToString(", "))
+                append(")")
+            }
+            val tx = FinanceTransactionEntity(
+                id = existingTx?.id ?: 0L,
+                type = FinanceType.EXPENSE,
+                category = category,
+                transactionDateMillis = workDateMillis,
+                year = year,
+                month = month,
+                amount = totalPaidOut,
+                description = desc,
+                paymentMethod = "Cash",
+                notes = notes,
+                linkedAttendanceId = attendanceId,
+                isAutoLinked = true,
+                createdAt = existingTx?.createdAt ?: System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis()
+            )
+            if (existingTx == null) {
+                financeDao.insertTransaction(tx)
+            } else {
+                financeDao.updateTransaction(tx)
+            }
+        } else if (existingTx != null) {
+            financeDao.deleteTransactionById(existingTx.id)
+        }
+    }
+
+    suspend fun deleteAttendance(attendanceId: Long) {
+        db.withTransaction {
+            financeDao.deleteAutoLinkedByAttendanceId(attendanceId)
+            attendanceDao.deleteAttendanceById(attendanceId)
+        }
+    }
+
+    // --- Finance (Income & Expenses) ---
+    val allFinanceTransactions: Flow<List<FinanceTransactionEntity>> =
+        financeDao.observeAllTransactions()
+
+    suspend fun saveFinanceTransaction(tx: FinanceTransactionEntity): Result<Long> = runCatching {
+        require(tx.amount > 0.0) { "Amount must be greater than zero" }
+        require(tx.description.isNotBlank()) { "Description is required" }
+        val localDate = Formatters.epochMillisToLocalDate(tx.transactionDateMillis)
+        val now = System.currentTimeMillis()
+        val prepared = tx.copy(
+            year = localDate.year,
+            month = localDate.monthValue,
+            amount = Formatters.roundCurrency(tx.amount),
+            description = tx.description.trim(),
+            category = tx.category.ifBlank { if (tx.type == FinanceType.INCOME) "Project Income" else "General Expense" },
+            paymentMethod = tx.paymentMethod.ifBlank { "Cash" },
+            notes = tx.notes.trim(),
+            createdAt = if (tx.id == 0L) now else tx.createdAt,
+            updatedAt = now,
+            syncStatus = SyncStatus.LOCAL_PENDING
+        )
+        if (tx.id == 0L) {
+            financeDao.insertTransaction(prepared)
+        } else {
+            financeDao.updateTransaction(prepared)
+            tx.id
+        }
+    }
+
+    suspend fun deleteFinanceTransaction(tx: FinanceTransactionEntity) {
+        financeDao.deleteTransactionById(tx.id)
+    }
+}

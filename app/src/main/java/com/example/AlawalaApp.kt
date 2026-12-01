@@ -1,0 +1,39 @@
+package com.example
+
+import android.app.Application
+import com.example.data.backup.BackupManager
+import com.example.data.local.AlawalaDatabase
+import com.example.data.local.PreferencesManager
+import com.example.data.repository.BusinessRepository
+import com.example.data.sync.CloudflareSyncGateway
+import com.example.documents.DocumentImageGenerator
+import com.example.documents.PdfDocumentGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class AppContainer(application: Application) {
+    val database: AlawalaDatabase by lazy { AlawalaDatabase.create(application) }
+    val preferencesManager: PreferencesManager by lazy { PreferencesManager(application) }
+    val repository: BusinessRepository by lazy { BusinessRepository(application, database) }
+    val pdfGenerator: PdfDocumentGenerator by lazy { PdfDocumentGenerator(application) }
+    val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
+    val backupManager: BackupManager by lazy { BackupManager(application, database) }
+    val syncGateway: CloudflareSyncGateway by lazy { CloudflareSyncGateway() }
+}
+
+class AlawalaApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        appScope.launch {
+            container.repository.ensureBusinessProfileSeeded()
+        }
+    }
+}

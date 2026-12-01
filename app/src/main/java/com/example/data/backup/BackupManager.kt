@@ -1,0 +1,560 @@
+package com.example.data.backup
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import com.example.data.local.AlawalaDatabase
+import com.example.data.local.AttendanceEntity
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.CustomerEntity
+import com.example.data.local.EmployeeEntity
+import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceItemEntity
+import com.example.data.local.InvoicePaymentEntity
+import com.example.data.local.QuotationEntity
+import com.example.data.local.QuotationItemEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class BackupVerificationResult(
+    val isValid: Boolean,
+    val exportedAtMillis: Long = 0L,
+    val businessName: String = "",
+    val customerCount: Int = 0,
+    val invoiceCount: Int = 0,
+    val quotationCount: Int = 0,
+    val employeeCount: Int = 0,
+    val attendanceCount: Int = 0,
+    val financeCount: Int = 0,
+    val errorMessage: String? = null
+)
+
+class BackupManager(
+    private val context: Context,
+    private val db: AlawalaDatabase
+) {
+    companion object {
+        private const val FORMAT_VERSION = 1
+        private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
+    }
+
+    suspend fun createBackupJsonString(): String = withContext(Dispatchers.IO) {
+        val profile = db.businessProfileDao().getProfile() ?: BusinessProfileEntity()
+        val customers = db.customerDao().getAllCustomers()
+        val invoices = db.invoiceDao().getAllInvoices()
+        val invoiceItems = db.invoiceDao().getAllInvoiceItems()
+        val invoicePayments = db.invoiceDao().getAllInvoicePayments()
+        val quotations = db.quotationDao().getAllQuotations()
+        val quotationItems = db.quotationDao().getAllQuotationItems()
+        val employees = db.employeeDao().getAllEmployees()
+        val attendance = db.attendanceDao().getAllAttendance()
+        val finance = db.financeDao().getAllTransactions()
+
+        val root = JSONObject().apply {
+            put("appIdentifier", APP_IDENTIFIER)
+            put("formatVersion", FORMAT_VERSION)
+            put("exportedAt", System.currentTimeMillis())
+
+            put("businessProfile", JSONObject().apply {
+                put("businessName", profile.businessName)
+                put("phone", profile.phone)
+                put("whatsapp", profile.whatsapp)
+                put("email", profile.email)
+                put("registrationNumber", profile.registrationNumber)
+                put("address", profile.address)
+                put("services", profile.services)
+                put("currencyCode", profile.currencyCode)
+                put("bankName", profile.bankName)
+                put("accountName", profile.accountName)
+                put("accountNumber", profile.accountNumber)
+                put("bankBranch", profile.bankBranch)
+                put("updatedAt", profile.updatedAt)
+            })
+
+            put("customers", JSONArray().apply {
+                customers.forEach { c ->
+                    put(JSONObject().apply {
+                        put("id", c.id)
+                        put("name", c.name)
+                        put("phone", c.phone)
+                        put("whatsapp", c.whatsapp)
+                        put("address", c.address)
+                        put("notes", c.notes)
+                        put("createdAt", c.createdAt)
+                        put("updatedAt", c.updatedAt)
+                    })
+                }
+            })
+
+            put("invoices", JSONArray().apply {
+                invoices.forEach { i ->
+                    put(JSONObject().apply {
+                        put("id", i.id)
+                        put("invoiceNumber", i.invoiceNumber)
+                        put("invoiceDateMillis", i.invoiceDateMillis)
+                        put("customerId", i.customerId ?: JSONObject.NULL)
+                        put("customerName", i.customerName)
+                        put("customerContact", i.customerContact)
+                        put("customerAddress", i.customerAddress)
+                        put("projectName", i.projectName)
+                        put("projectLocation", i.projectLocation)
+                        put("description", i.description)
+                        put("subtotal", i.subtotal)
+                        put("discount", i.discount)
+                        put("advancePayment", i.advancePayment)
+                        put("previousPayments", i.previousPayments)
+                        put("remainingBalance", i.remainingBalance)
+                        put("paymentStatus", i.paymentStatus)
+                        put("notes", i.notes)
+                        put("customerSignature", i.customerSignature)
+                        put("businessSignature", i.businessSignature)
+                        put("sourceQuotationId", i.sourceQuotationId ?: JSONObject.NULL)
+                        put("createdAt", i.createdAt)
+                        put("updatedAt", i.updatedAt)
+                    })
+                }
+            })
+
+            put("invoiceItems", JSONArray().apply {
+                invoiceItems.forEach { item ->
+                    put(JSONObject().apply {
+                        put("id", item.id)
+                        put("invoiceId", item.invoiceId)
+                        put("locationLabel", item.locationLabel)
+                        put("description", item.description)
+                        put("quantity", item.quantity)
+                        put("unitPrice", item.unitPrice)
+                        put("lineTotal", item.lineTotal)
+                        put("sortOrder", item.sortOrder)
+                    })
+                }
+            })
+
+            put("invoicePayments", JSONArray().apply {
+                invoicePayments.forEach { p ->
+                    put(JSONObject().apply {
+                        put("id", p.id)
+                        put("invoiceId", p.invoiceId)
+                        put("paymentDateMillis", p.paymentDateMillis)
+                        put("amount", p.amount)
+                        put("paymentMethod", p.paymentMethod)
+                        put("notes", p.notes)
+                        put("createdAt", p.createdAt)
+                    })
+                }
+            })
+
+            put("quotations", JSONArray().apply {
+                quotations.forEach { q ->
+                    put(JSONObject().apply {
+                        put("id", q.id)
+                        put("quotationNumber", q.quotationNumber)
+                        put("quotationDateMillis", q.quotationDateMillis)
+                        put("customerId", q.customerId ?: JSONObject.NULL)
+                        put("customerName", q.customerName)
+                        put("customerContact", q.customerContact)
+                        put("customerAddress", q.customerAddress)
+                        put("projectName", q.projectName)
+                        put("projectLocation", q.projectLocation)
+                        put("description", q.description)
+                        put("subtotal", q.subtotal)
+                        put("discount", q.discount)
+                        put("grandTotal", q.grandTotal)
+                        put("validityPeriod", q.validityPeriod)
+                        put("termsAndConditions", q.termsAndConditions)
+                        put("notes", q.notes)
+                        put("signature", q.signature)
+                        put("convertedInvoiceId", q.convertedInvoiceId ?: JSONObject.NULL)
+                        put("createdAt", q.createdAt)
+                        put("updatedAt", q.updatedAt)
+                    })
+                }
+            })
+
+            put("quotationItems", JSONArray().apply {
+                quotationItems.forEach { item ->
+                    put(JSONObject().apply {
+                        put("id", item.id)
+                        put("quotationId", item.quotationId)
+                        put("locationLabel", item.locationLabel)
+                        put("description", item.description)
+                        put("quantity", item.quantity)
+                        put("unitPrice", item.unitPrice)
+                        put("lineTotal", item.lineTotal)
+                        put("sortOrder", item.sortOrder)
+                    })
+                }
+            })
+
+            put("employees", JSONArray().apply {
+                employees.forEach { e ->
+                    put(JSONObject().apply {
+                        put("id", e.id)
+                        put("name", e.name)
+                        put("phone", e.phone)
+                        put("address", e.address)
+                        put("jobPosition", e.jobPosition)
+                        put("employmentType", e.employmentType)
+                        put("dailyWage", e.dailyWage)
+                        put("monthlySalary", e.monthlySalary)
+                        put("joiningDateMillis", e.joiningDateMillis)
+                        put("isActive", e.isActive)
+                        put("notes", e.notes)
+                        put("createdAt", e.createdAt)
+                        put("updatedAt", e.updatedAt)
+                    })
+                }
+            })
+
+            put("attendance", JSONArray().apply {
+                attendance.forEach { a ->
+                    put(JSONObject().apply {
+                        put("id", a.id)
+                        put("employeeId", a.employeeId)
+                        put("employeeNameSnapshot", a.employeeNameSnapshot)
+                        put("workDateIso", a.workDateIso)
+                        put("workDateMillis", a.workDateMillis)
+                        put("year", a.year)
+                        put("month", a.month)
+                        put("dailyWage", a.dailyWage)
+                        put("status", a.status)
+                        put("earnedWage", a.earnedWage)
+                        put("otAmount", a.otAmount)
+                        put("grossEarnings", a.grossEarnings)
+                        put("advanceAmount", a.advanceAmount)
+                        put("paymentAmount", a.paymentAmount)
+                        put("remainingBalance", a.remainingBalance)
+                        put("notes", a.notes)
+                        put("createdAt", a.createdAt)
+                        put("updatedAt", a.updatedAt)
+                    })
+                }
+            })
+
+            put("financeTransactions", JSONArray().apply {
+                finance.forEach { f ->
+                    put(JSONObject().apply {
+                        put("id", f.id)
+                        put("type", f.type)
+                        put("category", f.category)
+                        put("transactionDateMillis", f.transactionDateMillis)
+                        put("year", f.year)
+                        put("month", f.month)
+                        put("amount", f.amount)
+                        put("description", f.description)
+                        put("paymentMethod", f.paymentMethod)
+                        put("notes", f.notes)
+                        put("linkedInvoiceId", f.linkedInvoiceId ?: JSONObject.NULL)
+                        put("linkedInvoicePaymentId", f.linkedInvoicePaymentId ?: JSONObject.NULL)
+                        put("linkedAttendanceId", f.linkedAttendanceId ?: JSONObject.NULL)
+                        put("isAutoLinked", f.isAutoLinked)
+                        put("createdAt", f.createdAt)
+                        put("updatedAt", f.updatedAt)
+                    })
+                }
+            })
+        }
+        root.toString(2)
+    }
+
+    suspend fun exportBackupToCacheFile(): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "backups").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val file = File(dir, "Alawala_Aluminium_Backup_$stamp.json")
+        file.writeText(createBackupJsonString(), Charsets.UTF_8)
+        file
+    }
+
+    suspend fun exportBackupToUri(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val json = createBackupJsonString()
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            } ?: error("Unable to write to selected location")
+        }
+    }
+
+    suspend fun readAndVerifyBackup(uri: Uri): Pair<String?, BackupVerificationResult> =
+        withContext(Dispatchers.IO) {
+            try {
+                val content = context.contentResolver.openInputStream(uri)?.use {
+                    it.bufferedReader(Charsets.UTF_8).readText()
+                } ?: return@withContext null to BackupVerificationResult(
+                    isValid = false,
+                    errorMessage = "Could not open backup file."
+                )
+                content to verifyBackupJson(content)
+            } catch (e: Exception) {
+                null to BackupVerificationResult(
+                    isValid = false,
+                    errorMessage = "Failed to read backup file: ${e.message}"
+                )
+            }
+        }
+
+    fun verifyBackupJson(jsonString: String): BackupVerificationResult {
+        return try {
+            val root = JSONObject(jsonString)
+            if (root.optString("appIdentifier") != APP_IDENTIFIER) {
+                return BackupVerificationResult(
+                    isValid = false,
+                    errorMessage = "Invalid backup format: not an Alawala Aluminium backup file."
+                )
+            }
+            val version = root.optInt("formatVersion", -1)
+            if (version < 1 || version > FORMAT_VERSION) {
+                return BackupVerificationResult(
+                    isValid = false,
+                    errorMessage = "Unsupported backup version ($version)."
+                )
+            }
+            val profileObj = root.getJSONObject("businessProfile")
+            BackupVerificationResult(
+                isValid = true,
+                exportedAtMillis = root.optLong("exportedAt", 0L),
+                businessName = profileObj.optString("businessName", "Alawala Aluminium"),
+                customerCount = root.getJSONArray("customers").length(),
+                invoiceCount = root.getJSONArray("invoices").length(),
+                quotationCount = root.getJSONArray("quotations").length(),
+                employeeCount = root.getJSONArray("employees").length(),
+                attendanceCount = root.getJSONArray("attendance").length(),
+                financeCount = root.getJSONArray("financeTransactions").length()
+            )
+        } catch (e: Exception) {
+            BackupVerificationResult(
+                isValid = false,
+                errorMessage = "Backup file is corrupted or incomplete."
+            )
+        }
+    }
+
+    suspend fun restoreFromBackupJson(jsonString: String): Result<BackupVerificationResult> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val verification = verifyBackupJson(jsonString)
+                require(verification.isValid) { verification.errorMessage ?: "Invalid backup" }
+
+                val root = JSONObject(jsonString)
+                val existingLogo = db.businessProfileDao().getProfile()?.logoPath
+                val p = root.getJSONObject("businessProfile")
+                val profile = BusinessProfileEntity(
+                    id = 1,
+                    businessName = p.optString("businessName", "Alawala Aluminium"),
+                    phone = p.optString("phone", "0776558451"),
+                    whatsapp = p.optString("whatsapp", "0776558451"),
+                    email = p.optString("email", "gayan75000@gmail.com"),
+                    registrationNumber = p.optString("registrationNumber", "W/ATH/9663"),
+                    address = p.optString("address", ""),
+                    services = p.optString("services", ""),
+                    currencyCode = p.optString("currencyCode", "LKR"),
+                    bankName = p.optString("bankName", ""),
+                    accountName = p.optString("accountName", ""),
+                    accountNumber = p.optString("accountNumber", ""),
+                    bankBranch = p.optString("bankBranch", ""),
+                    logoPath = existingLogo,
+                    updatedAt = p.optLong("updatedAt", System.currentTimeMillis())
+                )
+
+                val customers = parseArray(root.getJSONArray("customers")) { o ->
+                    CustomerEntity(
+                        id = o.getLong("id"),
+                        name = o.getString("name"),
+                        phone = o.optString("phone"),
+                        whatsapp = o.optString("whatsapp"),
+                        address = o.optString("address"),
+                        notes = o.optString("notes"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                val invoices = parseArray(root.getJSONArray("invoices")) { o ->
+                    InvoiceEntity(
+                        id = o.getLong("id"),
+                        invoiceNumber = o.getString("invoiceNumber"),
+                        invoiceDateMillis = o.getLong("invoiceDateMillis"),
+                        customerId = if (o.isNull("customerId")) null else o.getLong("customerId"),
+                        customerName = o.getString("customerName"),
+                        customerContact = o.optString("customerContact"),
+                        customerAddress = o.optString("customerAddress"),
+                        projectName = o.optString("projectName"),
+                        projectLocation = o.optString("projectLocation"),
+                        description = o.optString("description"),
+                        subtotal = o.optDouble("subtotal", 0.0),
+                        discount = o.optDouble("discount", 0.0),
+                        advancePayment = o.optDouble("advancePayment", 0.0),
+                        previousPayments = o.optDouble("previousPayments", 0.0),
+                        remainingBalance = o.optDouble("remainingBalance", 0.0),
+                        paymentStatus = o.optString("paymentStatus"),
+                        notes = o.optString("notes"),
+                        customerSignature = o.optString("customerSignature"),
+                        businessSignature = o.optString("businessSignature"),
+                        sourceQuotationId = if (o.isNull("sourceQuotationId")) null else o.getLong("sourceQuotationId"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                val invoiceItems = parseArray(root.getJSONArray("invoiceItems")) { o ->
+                    InvoiceItemEntity(
+                        id = o.getLong("id"),
+                        invoiceId = o.getLong("invoiceId"),
+                        locationLabel = o.optString("locationLabel"),
+                        description = o.getString("description"),
+                        quantity = o.optDouble("quantity", 1.0),
+                        unitPrice = o.optDouble("unitPrice", 0.0),
+                        lineTotal = o.optDouble("lineTotal", 0.0),
+                        sortOrder = o.optInt("sortOrder", 0)
+                    )
+                }
+
+                val invoicePayments = parseArray(root.getJSONArray("invoicePayments")) { o ->
+                    InvoicePaymentEntity(
+                        id = o.getLong("id"),
+                        invoiceId = o.getLong("invoiceId"),
+                        paymentDateMillis = o.getLong("paymentDateMillis"),
+                        amount = o.optDouble("amount", 0.0),
+                        paymentMethod = o.optString("paymentMethod", "Cash"),
+                        notes = o.optString("notes"),
+                        createdAt = o.optLong("createdAt")
+                    )
+                }
+
+                val quotations = parseArray(root.getJSONArray("quotations")) { o ->
+                    QuotationEntity(
+                        id = o.getLong("id"),
+                        quotationNumber = o.getString("quotationNumber"),
+                        quotationDateMillis = o.getLong("quotationDateMillis"),
+                        customerId = if (o.isNull("customerId")) null else o.getLong("customerId"),
+                        customerName = o.getString("customerName"),
+                        customerContact = o.optString("customerContact"),
+                        customerAddress = o.optString("customerAddress"),
+                        projectName = o.optString("projectName"),
+                        projectLocation = o.optString("projectLocation"),
+                        description = o.optString("description"),
+                        subtotal = o.optDouble("subtotal", 0.0),
+                        discount = o.optDouble("discount", 0.0),
+                        grandTotal = o.optDouble("grandTotal", 0.0),
+                        validityPeriod = o.optString("validityPeriod"),
+                        termsAndConditions = o.optString("termsAndConditions"),
+                        notes = o.optString("notes"),
+                        signature = o.optString("signature"),
+                        convertedInvoiceId = if (o.isNull("convertedInvoiceId")) null else o.getLong("convertedInvoiceId"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                val quotationItems = parseArray(root.getJSONArray("quotationItems")) { o ->
+                    QuotationItemEntity(
+                        id = o.getLong("id"),
+                        quotationId = o.getLong("quotationId"),
+                        locationLabel = o.optString("locationLabel"),
+                        description = o.getString("description"),
+                        quantity = o.optDouble("quantity", 1.0),
+                        unitPrice = o.optDouble("unitPrice", 0.0),
+                        lineTotal = o.optDouble("lineTotal", 0.0),
+                        sortOrder = o.optInt("sortOrder", 0)
+                    )
+                }
+
+                val employees = parseArray(root.getJSONArray("employees")) { o ->
+                    EmployeeEntity(
+                        id = o.getLong("id"),
+                        name = o.getString("name"),
+                        phone = o.optString("phone"),
+                        address = o.optString("address"),
+                        jobPosition = o.optString("jobPosition"),
+                        employmentType = o.optString("employmentType"),
+                        dailyWage = o.optDouble("dailyWage", 0.0),
+                        monthlySalary = o.optDouble("monthlySalary", 0.0),
+                        joiningDateMillis = o.optLong("joiningDateMillis"),
+                        isActive = o.optBoolean("isActive", true),
+                        notes = o.optString("notes"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                val attendance = parseArray(root.getJSONArray("attendance")) { o ->
+                    AttendanceEntity(
+                        id = o.getLong("id"),
+                        employeeId = o.getLong("employeeId"),
+                        employeeNameSnapshot = o.getString("employeeNameSnapshot"),
+                        workDateIso = o.getString("workDateIso"),
+                        workDateMillis = o.getLong("workDateMillis"),
+                        year = o.getInt("year"),
+                        month = o.getInt("month"),
+                        dailyWage = o.optDouble("dailyWage", 0.0),
+                        status = o.optString("status"),
+                        earnedWage = o.optDouble("earnedWage", 0.0),
+                        otAmount = o.optDouble("otAmount", 0.0),
+                        grossEarnings = o.optDouble("grossEarnings", 0.0),
+                        advanceAmount = o.optDouble("advanceAmount", 0.0),
+                        paymentAmount = o.optDouble("paymentAmount", 0.0),
+                        remainingBalance = o.optDouble("remainingBalance", 0.0),
+                        notes = o.optString("notes"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                val finance = parseArray(root.getJSONArray("financeTransactions")) { o ->
+                    FinanceTransactionEntity(
+                        id = o.getLong("id"),
+                        type = o.getString("type"),
+                        category = o.getString("category"),
+                        transactionDateMillis = o.getLong("transactionDateMillis"),
+                        year = o.getInt("year"),
+                        month = o.getInt("month"),
+                        amount = o.optDouble("amount", 0.0),
+                        description = o.getString("description"),
+                        paymentMethod = o.optString("paymentMethod", "Cash"),
+                        notes = o.optString("notes"),
+                        linkedInvoiceId = if (o.isNull("linkedInvoiceId")) null else o.getLong("linkedInvoiceId"),
+                        linkedInvoicePaymentId = if (o.isNull("linkedInvoicePaymentId")) null else o.getLong("linkedInvoicePaymentId"),
+                        linkedAttendanceId = if (o.isNull("linkedAttendanceId")) null else o.getLong("linkedAttendanceId"),
+                        isAutoLinked = o.optBoolean("isAutoLinked", false),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
+
+                db.withTransaction {
+                    db.financeDao().deleteAll()
+                    db.attendanceDao().deleteAll()
+                    db.employeeDao().deleteAll()
+                    db.quotationDao().deleteAllQuotations()
+                    db.invoiceDao().deleteAllInvoices()
+                    db.customerDao().deleteAll()
+
+                    db.businessProfileDao().upsertProfile(profile)
+                    customers.forEach { db.customerDao().insertCustomer(it) }
+                    invoices.forEach { db.invoiceDao().insertInvoice(it) }
+                    if (invoiceItems.isNotEmpty()) db.invoiceDao().insertItems(invoiceItems)
+                    if (invoicePayments.isNotEmpty()) db.invoiceDao().insertPayments(invoicePayments)
+                    quotations.forEach { db.quotationDao().insertQuotation(it) }
+                    if (quotationItems.isNotEmpty()) db.quotationDao().insertItems(quotationItems)
+                    employees.forEach { db.employeeDao().insertEmployee(it) }
+                    attendance.forEach { db.attendanceDao().insertAttendance(it) }
+                    finance.forEach { db.financeDao().insertTransaction(it) }
+                }
+                verification
+            }
+        }
+
+    private fun <T> parseArray(arr: JSONArray, mapper: (JSONObject) -> T): List<T> {
+        val list = ArrayList<T>(arr.length())
+        for (i in 0 until arr.length()) {
+            list.add(mapper(arr.getJSONObject(i)))
+        }
+        return list
+    }
+}
