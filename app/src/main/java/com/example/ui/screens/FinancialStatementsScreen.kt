@@ -92,16 +92,15 @@ fun FinancialStatementsScreen(
     val income = transactions.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }
     val expenses = transactions.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
     val netMovement = income - expenses
-    val recordedToDate = financeTransactions.filter { it.transactionDateMillis <= endMillis }
-    val retainedEarnings = recordedToDate.filter { it.type == FinanceType.INCOME }.sumOf { it.amount } -
-        recordedToDate.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
-
     val positionsAsOf = financialPositionItems.filter { it.asOfDateMillis <= endMillis }
     val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH }
     val firstCashDate = cashEntries.minOfOrNull { it.asOfDateMillis }
-    val cashBalance = cashEntries.sumOf { it.amount } + if (firstCashDate == null) 0.0 else
+    val openingCashBase = cashEntries.sumOf { it.amount }
+    val movementSinceOpening = if (firstCashDate == null) 0.0 else
         financeTransactions.filter { it.transactionDateMillis in firstCashDate..endMillis }
             .sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
+    val cashBalance = openingCashBase + movementSinceOpening
+    val retainedEarnings = movementSinceOpening
     val otherAssets = positionsAsOf.filter { it.type == FinancialPositionType.ASSET }.sumOf { it.amount }
     val liabilities = positionsAsOf.filter { it.type == FinancialPositionType.LIABILITY }.sumOf { it.amount }
     val ownerCapital = positionsAsOf.filter { it.type == FinancialPositionType.EQUITY }.sumOf { it.amount }
@@ -110,13 +109,14 @@ fun FinancialStatementsScreen(
     val totalEquityAndLiabilities = liabilities + ownerCapital + retainedEarnings
     val difference = totalAssets - totalEquityAndLiabilities
 
-    val cashBeforePeriodEntries = financialPositionItems.filter {
-        it.type == FinancialPositionType.CASH && it.asOfDateMillis < startMillis
+    val openingCash = if (firstCashDate == null) 0.0 else {
+        val movementBetween = financeTransactions.filter {
+            if (firstCashDate < startMillis) it.transactionDateMillis in firstCashDate until startMillis
+            else it.transactionDateMillis in startMillis until firstCashDate
+        }.sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
+        if (firstCashDate < startMillis) openingCashBase + movementBetween
+        else openingCashBase - movementBetween
     }
-    val openingCashDate = cashBeforePeriodEntries.minOfOrNull { it.asOfDateMillis }
-    val openingCash = cashBeforePeriodEntries.sumOf { it.amount } + if (openingCashDate == null) 0.0 else
-        financeTransactions.filter { it.transactionDateMillis in openingCashDate until startMillis }
-            .sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
     val closingCash = openingCash + netMovement
 
     val title = when (statement) {
