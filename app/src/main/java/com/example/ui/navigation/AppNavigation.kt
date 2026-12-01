@@ -63,6 +63,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DocumentsHistoryScreen
 import com.example.ui.screens.EmployeeDetailScreen
 import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.FinancialStatementsScreen
 import com.example.ui.screens.InvoiceEditorScreen
 import com.example.ui.screens.InvoicePreviewScreen
 import com.example.ui.screens.MonthlyPayrollReportScreen
@@ -92,6 +93,7 @@ object Routes {
     const val DAILY_ATTENDANCE = "daily_attendance?attendanceId={attendanceId}"
     const val MONTHLY_PAYROLL = "monthly_payroll"
     const val REPORTS = "reports"
+    const val FINANCIAL_STATEMENTS = "financial_statements"
     const val BACKUP_RESTORE = "backup_restore"
 
     fun invoiceEditor(
@@ -588,6 +590,17 @@ fun AppNavigation(
                                 profile = profile,
                                 invoices = allInvoices,
                                 quotations = allQuotations,
+                                attendance = allAttendance,
+                                financeTransactions = allFinance,
+                                onExportPdf = peopleFinanceViewModel::exportReportPdf,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.FINANCIAL_STATEMENTS) {
+                            FinancialStatementsScreen(
+                                profile = profile,
+                                invoices = allInvoices,
                                 attendance = allAttendance,
                                 financeTransactions = allFinance,
                                 onExportPdf = peopleFinanceViewModel::exportReportPdf,
