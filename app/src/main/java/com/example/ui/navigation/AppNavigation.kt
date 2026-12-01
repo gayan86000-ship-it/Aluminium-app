@@ -182,6 +182,7 @@ fun AppNavigation(
     val allEmployees by peopleFinanceViewModel.allEmployees.collectAsStateWithLifecycle()
     val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
     val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
+    val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
     val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
     val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
 
@@ -604,6 +605,9 @@ fun AppNavigation(
                                 invoices = allInvoices,
                                 attendance = allAttendance,
                                 financeTransactions = allFinance,
+                                financialPositionItems = allFinancialPositionItems,
+                                onSavePositionItem = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDeletePositionItem = peopleFinanceViewModel::deleteFinancialPositionItem,
                                 onExportPdf = peopleFinanceViewModel::exportReportPdf,
                                 onBack = { navController.popBackStack() }
                             )
