@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,8 +27,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +45,8 @@ import com.example.data.local.AttendanceEntity
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinanceType
+import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.FinancialPositionType
 import com.example.data.local.InvoiceWithDetails
 import com.example.documents.ReportPdfSection
 import com.example.documents.ShareHelper
@@ -57,6 +65,9 @@ fun FinancialStatementsScreen(
     invoices: List<InvoiceWithDetails>,
     attendance: List<AttendanceEntity>,
     financeTransactions: List<FinanceTransactionEntity>,
+    financialPositionItems: List<FinancialPositionItemEntity>,
+    onSavePositionItem: (FinancialPositionItemEntity) -> Unit,
+    onDeletePositionItem: (Long) -> Unit,
     onExportPdf: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
@@ -64,6 +75,12 @@ fun FinancialStatementsScreen(
     var statement by remember { mutableStateOf(FinancialStatement.PROFIT_LOSS) }
     var period by remember { mutableStateOf(FinancialPeriod.MONTHLY) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().withDayOfMonth(1)) }
+    var showPositionDialog by remember { mutableStateOf(false) }
+    var editingPosition by remember { mutableStateOf<FinancialPositionItemEntity?>(null) }
+    var positionType by remember { mutableStateOf(FinancialPositionType.CASH) }
+    var positionName by remember { mutableStateOf("") }
+    var positionAmount by remember { mutableStateOf("") }
+    var positionNotes by remember { mutableStateOf("") }
 
     val startDate = if (period == FinancialPeriod.MONTHLY) selectedDate.withDayOfMonth(1) else selectedDate.withDayOfYear(1)
     val endDate = if (period == FinancialPeriod.MONTHLY) selectedDate.withDayOfMonth(selectedDate.lengthOfMonth()) else selectedDate.withDayOfYear(selectedDate.lengthOfYear())
@@ -75,15 +92,39 @@ fun FinancialStatementsScreen(
     val income = transactions.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }
     val expenses = transactions.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
     val netMovement = income - expenses
+    val recordedToDate = financeTransactions.filter { it.transactionDateMillis <= endMillis }
+    val retainedEarnings = recordedToDate.filter { it.type == FinanceType.INCOME }.sumOf { it.amount } -
+        recordedToDate.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
+
+    val positionsAsOf = financialPositionItems.filter { it.asOfDateMillis <= endMillis }
+    val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH }
+    val firstCashDate = cashEntries.minOfOrNull { it.asOfDateMillis }
+    val cashBalance = cashEntries.sumOf { it.amount } + if (firstCashDate == null) 0.0 else
+        financeTransactions.filter { it.transactionDateMillis in firstCashDate..endMillis }
+            .sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
+    val otherAssets = positionsAsOf.filter { it.type == FinancialPositionType.ASSET }.sumOf { it.amount }
+    val liabilities = positionsAsOf.filter { it.type == FinancialPositionType.LIABILITY }.sumOf { it.amount }
+    val ownerCapital = positionsAsOf.filter { it.type == FinancialPositionType.EQUITY }.sumOf { it.amount }
     val receivables = invoices.filter { it.invoice.remainingBalance > 0.01 }.sumOf { it.invoice.remainingBalance }
-    val payrollDue = attendance.filter { it.workDateMillis in startMillis..endMillis }.sumOf { it.remainingBalance.coerceAtLeast(0.0) }
+    val totalAssets = cashBalance + otherAssets + receivables
+    val totalEquityAndLiabilities = liabilities + ownerCapital + retainedEarnings
+    val difference = totalAssets - totalEquityAndLiabilities
+
+    val cashBeforePeriodEntries = financialPositionItems.filter {
+        it.type == FinancialPositionType.CASH && it.asOfDateMillis < startMillis
+    }
+    val openingCashDate = cashBeforePeriodEntries.minOfOrNull { it.asOfDateMillis }
+    val openingCash = cashBeforePeriodEntries.sumOf { it.amount } + if (openingCashDate == null) 0.0 else
+        financeTransactions.filter { it.transactionDateMillis in openingCashDate until startMillis }
+            .sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
+    val closingCash = openingCash + netMovement
 
     val title = when (statement) {
         FinancialStatement.PROFIT_LOSS -> "Profit & Loss Statement"
         FinancialStatement.CASH_FLOW -> "Cash Flow Statement"
         FinancialStatement.BALANCE_SHEET -> "Balance Sheet"
     }
-    val periodText = rangeLabel + " (" + period.name.lowercase() + ")"
+    val periodText = "$rangeLabel (" + period.name.lowercase() + ")"
     val metrics = when (statement) {
         FinancialStatement.PROFIT_LOSS -> listOf(
             "Recorded income" to Formatters.formatCurrency(income, profile.currencyCode),
@@ -91,14 +132,20 @@ fun FinancialStatementsScreen(
             "Net profit / (loss)" to Formatters.formatCurrency(netMovement, profile.currencyCode)
         )
         FinancialStatement.CASH_FLOW -> listOf(
-            "Cash received (recorded)" to Formatters.formatCurrency(income, profile.currencyCode),
-            "Cash paid (recorded)" to Formatters.formatCurrency(expenses, profile.currencyCode),
-            "Net cash movement" to Formatters.formatCurrency(netMovement, profile.currencyCode)
+            "Opening cash / bank" to Formatters.formatCurrency(openingCash, profile.currencyCode),
+            "Cash received" to Formatters.formatCurrency(income, profile.currencyCode),
+            "Cash paid" to Formatters.formatCurrency(expenses, profile.currencyCode),
+            "Closing cash / bank (estimated)" to Formatters.formatCurrency(closingCash, profile.currencyCode)
         )
         FinancialStatement.BALANCE_SHEET -> listOf(
-            "Accounts receivable" to Formatters.formatCurrency(receivables, profile.currencyCode),
-            "Payroll payable (selected period)" to Formatters.formatCurrency(payrollDue, profile.currencyCode),
-            "Other assets / liabilities" to "Not entered yet"
+            "Cash and bank" to Formatters.formatCurrency(cashBalance, profile.currencyCode),
+            "Other assets" to Formatters.formatCurrency(otherAssets, profile.currencyCode),
+            "Customer receivables (currently open)" to Formatters.formatCurrency(receivables, profile.currencyCode),
+            "Total assets" to Formatters.formatCurrency(totalAssets, profile.currencyCode),
+            "Liabilities entered" to Formatters.formatCurrency(liabilities, profile.currencyCode),
+            "Owner's capital entered" to Formatters.formatCurrency(ownerCapital, profile.currencyCode),
+            "Recorded retained earnings" to Formatters.formatCurrency(retainedEarnings, profile.currencyCode),
+            "Assets less liabilities and equity" to Formatters.formatCurrency(difference, profile.currencyCode)
         )
     }
     val report = ReportPdfSection(
@@ -162,21 +209,66 @@ fun FinancialStatementsScreen(
                                 MetricLine("Income", income, profile.currencyCode)
                                 MetricLine("Expenses", expenses, profile.currencyCode)
                                 MetricLine("Net Profit / (Loss)", netMovement, profile.currencyCode, true)
-                                Text("Based on income and expense transactions recorded in the app. Not a tax or audited statement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Based on income and expense transactions recorded in the app. This is not a tax or audited statement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             FinancialStatement.CASH_FLOW -> {
+                                MetricLine("Opening cash / bank", openingCash, profile.currencyCode)
                                 MetricLine("Cash In", income, profile.currencyCode)
                                 MetricLine("Cash Out", expenses, profile.currencyCode)
-                                MetricLine("Net Cash Movement", netMovement, profile.currencyCode, true)
-                                Text("This is the movement for the selected period, not the closing bank balance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                MetricLine("Closing cash / bank (estimated)", closingCash, profile.currencyCode, true)
+                                Text("Enter opening cash and bank balances below. The closing balance is estimated from those balances and recorded transactions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             FinancialStatement.BALANCE_SHEET -> {
-                                MetricLine("Customer balances receivable (open invoices)", receivables, profile.currencyCode)
-                                MetricLine("Payroll payable (selected period)", payrollDue, profile.currencyCode)
+                                MetricLine("Cash and bank", cashBalance, profile.currencyCode)
+                                MetricLine("Other assets", otherAssets, profile.currencyCode)
+                                MetricLine("Customer receivables (currently open)", receivables, profile.currencyCode)
+                                MetricLine("TOTAL ASSETS", totalAssets, profile.currencyCode, true)
                                 HorizontalDivider()
-                                Text("Partial position only. A complete Balance Sheet also needs opening cash/bank balances, equipment and other assets, loans and other liabilities, and owner's capital. These are not yet recorded in the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                MetricLine("Liabilities entered", liabilities, profile.currencyCode)
+                                MetricLine("Owner's capital entered", ownerCapital, profile.currencyCode)
+                                MetricLine("Recorded retained earnings", retainedEarnings, profile.currencyCode)
+                                MetricLine("Assets less liabilities and equity", difference, profile.currencyCode, true)
+                                Text("This is a management estimate, not an audited statement. Receivables use current open invoice balances; enter loans, unpaid bills, equipment and capital below. Check the difference to reconcile missing entries.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
+                    }
+                }
+            }
+            if (statement == FinancialStatement.BALANCE_SHEET || statement == FinancialStatement.CASH_FLOW) {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Opening balances and position records", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = {
+                            editingPosition = null
+                            positionType = FinancialPositionType.CASH
+                            positionName = ""
+                            positionAmount = ""
+                            positionNotes = ""
+                            showPositionDialog = true
+                        }) { Icon(Icons.Default.Add, contentDescription = "Add record") }
+                    }
+                    Text("Add each cash/bank account opening balance, asset, liability or owner's capital. Edit an existing record instead of adding a duplicate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    positionsAsOf.forEach { item ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.name, fontWeight = FontWeight.Medium)
+                                Text(positionTypeLabel(item.type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Formatters.formatCurrency(item.amount, profile.currencyCode), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            IconButton(onClick = {
+                                editingPosition = item
+                                positionType = item.type
+                                positionName = item.name
+                                positionAmount = item.amount.toString()
+                                positionNotes = item.notes
+                                showPositionDialog = true
+                            }) { Icon(Icons.Default.Edit, contentDescription = "Edit") }
+                            IconButton(onClick = { onDeletePositionItem(item.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+                        }
+                        HorizontalDivider()
+                    }
+                    if (positionsAsOf.isEmpty()) {
+                        Text("No opening balances or position records entered yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -186,12 +278,62 @@ fun FinancialStatementsScreen(
                     onExportPdf(report, profile) { file -> ShareHelper.sharePdf(context, file, "$title PDF") }
                 }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null)
-                    Spacer(Modifier.padding(4.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text("Export PDF")
                 }
             }
         }
     }
+
+    if (showPositionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPositionDialog = false },
+            title = { Text(if (editingPosition == null) "Add balance sheet record" else "Edit balance sheet record") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Category", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(positionType == FinancialPositionType.CASH, { positionType = FinancialPositionType.CASH }, label = { Text("Cash / Bank") })
+                        FilterChip(positionType == FinancialPositionType.ASSET, { positionType = FinancialPositionType.ASSET }, label = { Text("Asset") })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(positionType == FinancialPositionType.LIABILITY, { positionType = FinancialPositionType.LIABILITY }, label = { Text("Liability") })
+                        FilterChip(positionType == FinancialPositionType.EQUITY, { positionType = FinancialPositionType.EQUITY }, label = { Text("Owner Capital") })
+                    }
+                    OutlinedTextField(value = positionName, onValueChange = { positionName = it }, label = { Text("Name / Description") }, singleLine = true)
+                    OutlinedTextField(value = positionAmount, onValueChange = { positionAmount = it }, label = { Text("Amount (" + profile.currencyCode + ")") }, singleLine = true)
+                    OutlinedTextField(value = positionNotes, onValueChange = { positionNotes = it }, label = { Text("Notes (optional)") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val amount = positionAmount.toDoubleOrNull()
+                    if (positionName.isNotBlank() && amount != null && amount > 0.0) {
+                        onSavePositionItem(
+                            FinancialPositionItemEntity(
+                                id = editingPosition?.id ?: 0L,
+                                type = positionType,
+                                name = positionName.trim(),
+                                amount = amount,
+                                asOfDateMillis = editingPosition?.asOfDateMillis ?: System.currentTimeMillis(),
+                                notes = positionNotes.trim()
+                            )
+                        )
+                        showPositionDialog = false
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showPositionDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+private fun positionTypeLabel(type: String): String = when (type) {
+    FinancialPositionType.CASH -> "Cash / Bank Opening Balance"
+    FinancialPositionType.ASSET -> "Asset"
+    FinancialPositionType.LIABILITY -> "Liability"
+    FinancialPositionType.EQUITY -> "Owner's Capital"
+    else -> type
 }
 
 @Composable
