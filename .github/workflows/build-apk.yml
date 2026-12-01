@@ -29,7 +29,6 @@ jobs:
       # every build uses the same signing certificate and can update the installed app.
       - name: Restore stable signing key
         if: ${{ env.ALAWALA_KEYSTORE_BASE64 != '' }}
-        env:
         run: |
           echo "$ALAWALA_KEYSTORE_BASE64" | base64 --decode > debug.keystore
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
