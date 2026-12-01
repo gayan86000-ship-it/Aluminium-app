@@ -101,7 +101,14 @@ fun FinancialStatementsScreen(
             "Other assets / liabilities" to "Not entered yet"
         )
     }
-    val report = ReportPdfSection(title, periodText, metrics, listOf("Item", "Amount"), listOf(2f, 1f), metrics)
+    val report = ReportPdfSection(
+        title = title,
+        dateRangeLabel = periodText,
+        summaryMetrics = metrics,
+        columnHeaders = listOf("Item", "Amount"),
+        columnWeights = listOf(2f, 1f),
+        rows = metrics
+    )
 
     Scaffold(
         topBar = {
