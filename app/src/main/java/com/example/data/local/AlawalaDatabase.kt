@@ -20,9 +20,10 @@ import kotlinx.coroutines.launch
         QuotationItemEntity::class,
         EmployeeEntity::class,
         AttendanceEntity::class,
-        FinanceTransactionEntity::class
+        FinanceTransactionEntity::class,
+        FinancialPositionItemEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -33,9 +34,17 @@ abstract class AlawalaDatabase : RoomDatabase() {
     abstract fun employeeDao(): EmployeeDao
     abstract fun attendanceDao(): AttendanceDao
     abstract fun financeDao(): FinanceDao
+    abstract fun financialPositionDao(): FinancialPositionDao
 
     companion object {
         const val DATABASE_NAME = "alawala_aluminium.db"
+
+        private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS financial_position_items (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL, amount REAL NOT NULL, asOfDateMillis INTEGER NOT NULL, notes TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_position_items_type_asOfDateMillis ON financial_position_items(type, asOfDateMillis)")
+            }
+        }
 
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
@@ -52,7 +61,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                // Future schema migrations should be added via addMigrations(...) to protect owner records.
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
             return instance
