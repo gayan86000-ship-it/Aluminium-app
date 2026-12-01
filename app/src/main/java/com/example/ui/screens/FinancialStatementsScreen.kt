@@ -95,26 +95,29 @@ fun FinancialStatementsScreen(
     val positionsAsOf = financialPositionItems.filter { it.asOfDateMillis <= endMillis }
     val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH }
     val firstCashDate = cashEntries.minOfOrNull { it.asOfDateMillis }
+    val trackingStartDate = firstCashDate ?: financeTransactions.minOfOrNull { it.transactionDateMillis }
     val openingCashBase = cashEntries.sumOf { it.amount }
-    val movementSinceOpening = if (firstCashDate == null) 0.0 else
-        financeTransactions.filter { it.transactionDateMillis in firstCashDate..endMillis }
+    val movementSinceOpening = if (trackingStartDate == null) 0.0 else
+        financeTransactions.filter { it.transactionDateMillis in trackingStartDate..endMillis }
             .sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
     val cashBalance = openingCashBase + movementSinceOpening
     val retainedEarnings = movementSinceOpening
     val otherAssets = positionsAsOf.filter { it.type == FinancialPositionType.ASSET }.sumOf { it.amount }
     val liabilities = positionsAsOf.filter { it.type == FinancialPositionType.LIABILITY }.sumOf { it.amount }
     val ownerCapital = positionsAsOf.filter { it.type == FinancialPositionType.EQUITY }.sumOf { it.amount }
-    val receivables = invoices.filter { it.invoice.remainingBalance > 0.01 }.sumOf { it.invoice.remainingBalance }
+    val receivables = invoices.filter {
+        it.invoice.invoiceDateMillis <= endMillis && it.invoice.remainingBalance > 0.01
+    }.sumOf { it.invoice.remainingBalance }
     val totalAssets = cashBalance + otherAssets + receivables
     val totalEquityAndLiabilities = liabilities + ownerCapital + retainedEarnings
     val difference = totalAssets - totalEquityAndLiabilities
 
-    val openingCash = if (firstCashDate == null) 0.0 else {
+    val openingCash = if (trackingStartDate == null) 0.0 else {
         val movementBetween = financeTransactions.filter {
-            if (firstCashDate < startMillis) it.transactionDateMillis in firstCashDate until startMillis
-            else it.transactionDateMillis in startMillis until firstCashDate
+            if (trackingStartDate < startMillis) it.transactionDateMillis in trackingStartDate until startMillis
+            else it.transactionDateMillis in startMillis until trackingStartDate
         }.sumOf { if (it.type == FinanceType.INCOME) it.amount else -it.amount }
-        if (firstCashDate < startMillis) openingCashBase + movementBetween
+        if (trackingStartDate < startMillis) openingCashBase + movementBetween
         else openingCashBase - movementBetween
     }
     val closingCash = openingCash + netMovement
