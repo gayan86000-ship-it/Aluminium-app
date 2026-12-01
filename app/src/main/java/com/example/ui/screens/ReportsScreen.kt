@@ -77,6 +77,7 @@ fun ReportsScreen(
     attendance: List<AttendanceEntity>,
     financeTransactions: List<FinanceTransactionEntity>,
     onExportPdf: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
+    onOpenFinancialStatements: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -126,6 +127,15 @@ fun ReportsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Button(
+                    onClick = onOpenFinancialStatements,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Financial Statements • Balance Sheet • Cash Flow")
+                }
+            }
+
             item {
                 Text("Select Report Type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
