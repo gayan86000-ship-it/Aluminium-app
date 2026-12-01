@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ALAWALA_KEYSTORE_BASE64: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,16 +28,15 @@ jobs:
       # Once ALAWALA_DEBUG_KEYSTORE_BASE64 is configured in repository Actions secrets,
       # every build uses the same signing certificate and can update the installed app.
       - name: Restore stable signing key
-        if: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.ALAWALA_KEYSTORE_BASE64 != '' }}
         env:
-          KEYSTORE_BASE64: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          echo "$ALAWALA_KEYSTORE_BASE64" | base64 --decode > debug.keystore
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
 
       # Temporary fallback so existing CI builds continue to work until the secret is configured.
       - name: Create temporary debug key (updates will not be compatible)
-        if: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 == '' }}
+        if: ${{ env.ALAWALA_KEYSTORE_BASE64 == '' }}
         run: |
           echo "::warning::ALAWALA_DEBUG_KEYSTORE_BASE64 is not configured. This APK will not update an APK signed by another key."
           keytool -genkeypair -v \
