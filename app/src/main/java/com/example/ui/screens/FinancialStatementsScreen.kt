@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ import java.time.format.DateTimeFormatter
 private enum class FinancialStatement { PROFIT_LOSS, CASH_FLOW, BALANCE_SHEET }
 private enum class FinancialPeriod { MONTHLY, YEARLY }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinancialStatementsScreen(
     profile: BusinessProfileEntity,
@@ -157,7 +159,7 @@ fun FinancialStatementsScreen(
         summaryMetrics = metrics,
         columnHeaders = listOf("Item", "Amount"),
         columnWeights = listOf(2f, 1f),
-        rows = metrics
+        rows = metrics.map { listOf(it.first, it.second) }
     )
 
     Scaffold(
