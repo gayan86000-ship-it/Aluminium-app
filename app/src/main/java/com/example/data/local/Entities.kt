@@ -347,7 +347,7 @@ data class SupplierEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "inventory_items", indices = [Index(value = ["sku"], unique = true)])
+@Entity(tableName = "inventory_items", indices = [Index("sku")])
 data class InventoryItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sku: String = "",
