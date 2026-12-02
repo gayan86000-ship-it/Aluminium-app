@@ -6,7 +6,7 @@ on:
     branches: [main, feature/google-drive-auto-backup]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -53,9 +53,21 @@ jobs:
         continue-on-error: true
         run: gradle --no-daemon :app:testDebugUnitTest
 
-      - name: Upload APK
+      - name: Prepare release APK
+        run: cp app/build/outputs/apk/debug/*.apk Alawala-Aluminium.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Alawala-Aluminium-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: Alawala-Aluminium.apk
           retention-days: 14
+
+      - name: Publish update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ github.run_number }}
+          name: Alawala Aluminium v${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: Alawala-Aluminium.apk
