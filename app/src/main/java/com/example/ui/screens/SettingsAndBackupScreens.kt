@@ -447,12 +447,12 @@ fun SettingsScreen(
                             Text("Download Cloud Data & Review Restore")
                         }
                         OutlinedButton(onClick = onCloudEmailBackup, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
-                            Text("Send Backup Email Now")
+                            Text("Email Saved Cloud Copy")
                         }
                         TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
                     }
                     Text(
-                        "Automatic email backups are scheduled on the cloud server. Sync Now uploads this phone's current database; restoring downloaded cloud data always asks for confirmation first.",
+                        "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
