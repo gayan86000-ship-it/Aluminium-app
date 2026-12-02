@@ -173,7 +173,7 @@ fun BusinessOperationsScreen(
                                 Text(p.customerName + " • " + p.location)
                                 Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
                                 Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
-                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.formError)
+                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                                 Row { TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
                             }
                         }
@@ -290,7 +290,7 @@ fun BusinessOperationsScreen(
                             OpsField(dueDate, { dueDate = it }, "Due date (YYYY-MM-DD)")
                         }
                     }
-                    formError?.let { Text(it, color = MaterialTheme.colorScheme.formError) }
+                    formError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
