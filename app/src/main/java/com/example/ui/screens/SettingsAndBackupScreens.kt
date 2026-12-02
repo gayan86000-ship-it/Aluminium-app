@@ -473,7 +473,7 @@ fun SettingsScreen(
                                 result.onSuccess { (latest, current, apk) ->
                                     if (latest > current && apk.isNotBlank()) {
                                         updateUrl = apk
-                                        updateMessage = "Version $latest is available. Tap Update to download and install it."
+                                        updateMessage = "Version $latest is available. Tap Update to download the APK, then open the downloaded file to install it."
                                     } else {
                                         updateMessage = "Your app is up to date (version $current)."
                                     }
