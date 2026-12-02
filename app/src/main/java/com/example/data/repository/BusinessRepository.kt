@@ -11,6 +11,15 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.SupplierEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.InventoryMovementType
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
