@@ -18,7 +18,8 @@ data class AppPreferencesState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val pinEnabled: Boolean = false,
     val pinHash: String = "",
-    val backendBaseUrl: String = "https://alawala-aluminium.gayan86000.workers.dev/",
+    val backendBaseUrl: String = "https://alawala-aluminium-api.gayan86000.workers.dev",
+    val cloudUsername: String = "",
     val lastSyncCheckMillis: Long = 0L,
     val lastBackupMillis: Long = 0L
 )
@@ -29,6 +30,7 @@ class PreferencesManager(private val context: Context) {
         val PIN_ENABLED = booleanPreferencesKey("pin_enabled")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val BACKEND_URL = stringPreferencesKey("backend_base_url")
+        val CLOUD_USERNAME = stringPreferencesKey("cloud_username")
         val LAST_SYNC_CHECK = longPreferencesKey("last_sync_check")
         val LAST_BACKUP = longPreferencesKey("last_backup")
     }
@@ -40,7 +42,8 @@ class PreferencesManager(private val context: Context) {
             themeMode = theme,
             pinEnabled = prefs[Keys.PIN_ENABLED] ?: false,
             pinHash = prefs[Keys.PIN_HASH] ?: "",
-            backendBaseUrl = prefs[Keys.BACKEND_URL] ?: "https://alawala-aluminium.gayan86000.workers.dev/",
+            backendBaseUrl = prefs[Keys.BACKEND_URL]?.let { saved -> if (saved.contains("alawala-aluminium.gayan86000.workers.dev")) "https://alawala-aluminium-api.gayan86000.workers.dev" else saved } ?: "https://alawala-aluminium-api.gayan86000.workers.dev",
+            cloudUsername = prefs[Keys.CLOUD_USERNAME] ?: "",
             lastSyncCheckMillis = prefs[Keys.LAST_SYNC_CHECK] ?: 0L,
             lastBackupMillis = prefs[Keys.LAST_BACKUP] ?: 0L
         )
@@ -73,6 +76,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setBackendUrl(url: String) {
         context.dataStore.edit { it[Keys.BACKEND_URL] = url.trim() }
+    }
+
+    suspend fun setCloudUsername(username: String) {
+        context.dataStore.edit { it[Keys.CLOUD_USERNAME] = username.trim() }
     }
 
     suspend fun updateLastSyncCheck(millis: Long) {

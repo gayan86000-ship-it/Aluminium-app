@@ -10,6 +10,14 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.SupplierEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.InvoicePaymentEntity
@@ -34,6 +42,10 @@ data class BackupVerificationResult(
     val employeeCount: Int = 0,
     val attendanceCount: Int = 0,
     val financeCount: Int = 0,
+    val inventoryCount: Int = 0,
+    val projectCount: Int = 0,
+    val supplierCount: Int = 0,
+    val reminderCount: Int = 0,
     val errorMessage: String? = null
 )
 
@@ -42,7 +54,7 @@ class BackupManager(
     private val db: AlawalaDatabase
 ) {
     companion object {
-        private const val FORMAT_VERSION = 1
+        private const val FORMAT_VERSION = 2
         private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
@@ -57,6 +69,15 @@ class BackupManager(
         val employees = db.employeeDao().getAllEmployees()
         val attendance = db.attendanceDao().getAllAttendance()
         val finance = db.financeDao().getAllTransactions()
+        val ops = db.businessOperationsDao()
+        val inventory = ops.getInventory()
+        val suppliers = ops.getSuppliers()
+        val projects = ops.getProjects()
+        val projectCosts = ops.getProjectCosts()
+        val purchases = ops.getPurchases()
+        val purchaseItems = ops.getPurchaseItems()
+        val inventoryMovements = ops.getInventoryMovements()
+        val reminders = ops.getReminders()
 
         val root = JSONObject().apply {
             put("appIdentifier", APP_IDENTIFIER)
@@ -275,6 +296,70 @@ class BackupManager(
                     })
                 }
             })
+
+            put("suppliers", JSONArray().apply {
+                suppliers.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("name", x.name); put("phone", x.phone); put("whatsapp", x.whatsapp)
+                    put("address", x.address); put("email", x.email); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("inventoryItems", JSONArray().apply {
+                inventory.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("sku", x.sku); put("name", x.name); put("category", x.category)
+                    put("unit", x.unit); put("quantityOnHand", x.quantityOnHand); put("reorderLevel", x.reorderLevel)
+                    put("averageCost", x.averageCost); put("salePrice", x.salePrice); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("projects", JSONArray().apply {
+                projects.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("projectCode", x.projectCode); put("name", x.name)
+                    put("customerId", x.customerId ?: JSONObject.NULL); put("customerName", x.customerName)
+                    put("location", x.location); put("startDateMillis", x.startDateMillis)
+                    put("dueDateMillis", x.dueDateMillis ?: JSONObject.NULL)
+                    put("completedDateMillis", x.completedDateMillis ?: JSONObject.NULL)
+                    put("status", x.status); put("quotedAmount", x.quotedAmount); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("projectCosts", JSONArray().apply {
+                projectCosts.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("projectId", x.projectId); put("category", x.category)
+                    put("description", x.description); put("amount", x.amount); put("quantity", x.quantity)
+                    put("unit", x.unit); put("costDateMillis", x.costDateMillis)
+                    put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL); put("notes", x.notes); put("createdAt", x.createdAt)
+                }) }
+            })
+            put("purchases", JSONArray().apply {
+                purchases.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName)
+                    put("referenceNumber", x.referenceNumber); put("purchaseDateMillis", x.purchaseDateMillis)
+                    put("subtotal", x.subtotal); put("discount", x.discount); put("totalAmount", x.totalAmount)
+                    put("paidAmount", x.paidAmount); put("paymentStatus", x.paymentStatus); put("notes", x.notes); put("createdAt", x.createdAt)
+                }) }
+            })
+            put("purchaseItems", JSONArray().apply {
+                purchaseItems.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("purchaseId", x.purchaseId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
+                    put("description", x.description); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
+                }) }
+            })
+            put("inventoryMovements", JSONArray().apply {
+                inventoryMovements.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("inventoryItemId", x.inventoryItemId); put("movementType", x.movementType)
+                    put("quantityChange", x.quantityChange); put("unitCost", x.unitCost); put("movementDateMillis", x.movementDateMillis)
+                    put("projectId", x.projectId ?: JSONObject.NULL); put("purchaseId", x.purchaseId ?: JSONObject.NULL); put("notes", x.notes)
+                }) }
+            })
+            put("businessReminders", JSONArray().apply {
+                reminders.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("title", x.title); put("description", x.description); put("reminderType", x.reminderType)
+                    put("dueAtMillis", x.dueAtMillis); put("relatedProjectId", x.relatedProjectId ?: JSONObject.NULL)
+                    put("relatedCustomerId", x.relatedCustomerId ?: JSONObject.NULL); put("isCompleted", x.isCompleted)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
         }
         root.toString(2)
     }
@@ -340,7 +425,11 @@ class BackupManager(
                 quotationCount = root.getJSONArray("quotations").length(),
                 employeeCount = root.getJSONArray("employees").length(),
                 attendanceCount = root.getJSONArray("attendance").length(),
-                financeCount = root.getJSONArray("financeTransactions").length()
+                financeCount = root.getJSONArray("financeTransactions").length(),
+                inventoryCount = root.optJSONArray("inventoryItems")?.length() ?: 0,
+                projectCount = root.optJSONArray("projects")?.length() ?: 0,
+                supplierCount = root.optJSONArray("suppliers")?.length() ?: 0,
+                reminderCount = root.optJSONArray("businessReminders")?.length() ?: 0
             )
         } catch (e: Exception) {
             BackupVerificationResult(
@@ -554,8 +643,38 @@ class BackupManager(
                     )
                 }
 
+
+                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders")
+                val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
+                    SupplierEntity(id=o.optLong("id"), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val inventory = parseArray(root.optJSONArray("inventoryItems") ?: JSONArray()) { o ->
+                    InventoryItemEntity(id=o.optLong("id"), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val projects = parseArray(root.optJSONArray("projects") ?: JSONArray()) { o ->
+                    ProjectEntity(id=o.optLong("id"), projectCode=o.optString("projectCode"), name=o.optString("name"), customerId=if(o.isNull("customerId")) null else o.optLong("customerId"), customerName=o.optString("customerName"), location=o.optString("location"), startDateMillis=o.optLong("startDateMillis"), dueDateMillis=if(o.isNull("dueDateMillis")) null else o.optLong("dueDateMillis"), completedDateMillis=if(o.isNull("completedDateMillis")) null else o.optLong("completedDateMillis"), status=o.optString("status", "PENDING"), quotedAmount=o.optDouble("quotedAmount", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val projectCosts = parseArray(root.optJSONArray("projectCosts") ?: JSONArray()) { o ->
+                    ProjectCostEntity(id=o.optLong("id"), projectId=o.optLong("projectId"), category=o.optString("category", "Other"), description=o.optString("description"), amount=o.optDouble("amount", 0.0), quantity=o.optDouble("quantity", 1.0), unit=o.optString("unit"), costDateMillis=o.optLong("costDateMillis"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                }
+                val purchases = parseArray(root.optJSONArray("purchases") ?: JSONArray()) { o ->
+                    PurchaseEntity(id=o.optLong("id"), supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"), referenceNumber=o.optString("referenceNumber"), purchaseDateMillis=o.optLong("purchaseDateMillis"), subtotal=o.optDouble("subtotal", 0.0), discount=o.optDouble("discount", 0.0), totalAmount=o.optDouble("totalAmount", 0.0), paidAmount=o.optDouble("paidAmount", 0.0), paymentStatus=o.optString("paymentStatus", "UNPAID"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                }
+                val purchaseItems = parseArray(root.optJSONArray("purchaseItems") ?: JSONArray()) { o ->
+                    PurchaseItemEntity(id=o.optLong("id"), purchaseId=o.optLong("purchaseId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), description=o.optString("description"), quantity=o.optDouble("quantity", 1.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0))
+                }
+                val movements = parseArray(root.optJSONArray("inventoryMovements") ?: JSONArray()) { o ->
+                    InventoryMovementEntity(id=o.optLong("id"), inventoryItemId=o.optLong("inventoryItemId"), movementType=o.optString("movementType"), quantityChange=o.optDouble("quantityChange", 0.0), unitCost=o.optDouble("unitCost", 0.0), movementDateMillis=o.optLong("movementDateMillis"), projectId=if(o.isNull("projectId")) null else o.optLong("projectId"), purchaseId=if(o.isNull("purchaseId")) null else o.optLong("purchaseId"), notes=o.optString("notes"))
+                }
+                val reminders = parseArray(root.optJSONArray("businessReminders") ?: JSONArray()) { o ->
+                    BusinessReminderEntity(id=o.optLong("id"), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+
                 db.withTransaction {
                     db.financeDao().deleteAll()
+                    if (hasOperationsData) {
+                        db.businessOperationsDao().deleteAllBusinessOperations()
+                    }
                     db.financialPositionDao().deleteAll()
                     db.attendanceDao().deleteAll()
                     db.employeeDao().deleteAll()
@@ -574,6 +693,16 @@ class BackupManager(
                     attendance.forEach { db.attendanceDao().insertAttendance(it) }
                     finance.forEach { db.financeDao().insertTransaction(it) }
                     financialPositionItems.forEach { db.financialPositionDao().insert(it) }
+                    if (hasOperationsData) {
+                        suppliers.forEach { db.businessOperationsDao().insertSupplier(it) }
+                        inventory.forEach { db.businessOperationsDao().insertInventoryItem(it) }
+                        projects.forEach { db.businessOperationsDao().insertProject(it) }
+                        projectCosts.forEach { db.businessOperationsDao().insertProjectCost(it) }
+                        purchases.forEach { db.businessOperationsDao().insertPurchase(it) }
+                        if (purchaseItems.isNotEmpty()) db.businessOperationsDao().insertPurchaseItems(purchaseItems)
+                        movements.forEach { db.businessOperationsDao().insertInventoryMovement(it) }
+                        reminders.forEach { db.businessOperationsDao().insertReminder(it) }
+                    }
                 }
                 verification
             }

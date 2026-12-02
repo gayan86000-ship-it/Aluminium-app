@@ -10,6 +10,14 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.SupplierEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.QuotationWithDetails
 import com.example.data.repository.MonthlyPayrollSummary
@@ -57,6 +65,22 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allQuotations: StateFlow<List<QuotationWithDetails>> = repository.allQuotations
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+
+    val allInventoryItems: StateFlow<List<InventoryItemEntity>> = repository.allInventoryItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allSuppliers: StateFlow<List<SupplierEntity>> = repository.allSuppliers
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allProjects: StateFlow<List<ProjectEntity>> = repository.allProjects
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allProjectCosts: StateFlow<List<ProjectCostEntity>> = repository.allProjectCosts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allPurchases: StateFlow<List<PurchaseEntity>> = repository.allPurchases
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allInventoryMovements: StateFlow<List<InventoryMovementEntity>> = repository.allInventoryMovements
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allBusinessReminders: StateFlow<List<BusinessReminderEntity>> = repository.allBusinessReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedYear = MutableStateFlow(LocalDate.now().year)
@@ -110,6 +134,60 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     fun observeEmployee(id: Long): Flow<EmployeeEntity?> = repository.observeEmployee(id)
     fun observeEmployeeAttendance(id: Long): Flow<List<AttendanceEntity>> =
         repository.observeEmployeeAttendance(id)
+
+
+    // --- Business operations ---
+    fun saveInventoryItem(item: InventoryItemEntity) {
+        viewModelScope.launch {
+            runCatching { repository.saveInventoryItem(item) }
+                .onSuccess { _message.value = "Stock item saved." }
+                .onFailure { _message.value = "Could not save stock item: " + it.message }
+        }
+    }
+    fun deleteInventoryItem(id: Long) {
+        viewModelScope.launch { runCatching { repository.deleteInventoryItem(id) }.onSuccess { _message.value = "Stock item deleted." }.onFailure { _message.value = "Could not delete stock item." } }
+    }
+    fun saveSupplier(item: SupplierEntity) {
+        viewModelScope.launch { runCatching { repository.saveSupplier(item) }.onSuccess { _message.value = "Supplier saved." }.onFailure { _message.value = "Could not save supplier." } }
+    }
+    fun deleteSupplier(id: Long) {
+        viewModelScope.launch { repository.deleteSupplier(id); _message.value = "Supplier deleted." }
+    }
+    fun saveProject(item: ProjectEntity) {
+        viewModelScope.launch { runCatching { repository.saveProject(item) }.onSuccess { _message.value = "Project saved." }.onFailure { _message.value = "Could not save project." } }
+    }
+    fun deleteProject(id: Long) {
+        viewModelScope.launch { repository.deleteProject(id); _message.value = "Project and its cost entries deleted." }
+    }
+    fun saveProjectCost(item: ProjectCostEntity) {
+        viewModelScope.launch { runCatching { repository.saveProjectCost(item) }.onSuccess { _message.value = "Project cost saved." }.onFailure { _message.value = "Could not save project cost." } }
+    }
+    fun deleteProjectCost(id: Long) {
+        viewModelScope.launch { repository.deleteProjectCost(id); _message.value = "Project cost deleted." }
+    }
+    fun savePurchase(purchase: PurchaseEntity, items: List<PurchaseItemEntity>) {
+        viewModelScope.launch {
+            repository.savePurchase(purchase, items)
+                .onSuccess { _message.value = "Purchase saved and linked stock quantities updated." }
+                .onFailure { _message.value = "Purchase failed: " + it.message }
+        }
+    }
+    fun recordInventoryMovement(item: InventoryMovementEntity, linkedCost: ProjectCostEntity? = null) {
+        viewModelScope.launch {
+            repository.recordInventoryMovement(item)
+                .onSuccess {
+                    if (linkedCost != null) repository.saveProjectCost(linkedCost)
+                    _message.value = if (linkedCost == null) "Stock movement recorded." else "Material usage and project cost recorded."
+                }
+                .onFailure { _message.value = it.message ?: "Stock movement failed." }
+        }
+    }
+    fun saveBusinessReminder(item: BusinessReminderEntity) {
+        viewModelScope.launch { runCatching { repository.saveBusinessReminder(item) }.onSuccess { _message.value = "Reminder saved." }.onFailure { _message.value = "Could not save reminder." } }
+    }
+    fun deleteBusinessReminder(id: Long) {
+        viewModelScope.launch { repository.deleteBusinessReminder(id); _message.value = "Reminder deleted." }
+    }
 
     // --- Customers ---
     fun saveCustomer(customer: CustomerEntity, onDone: (Long) -> Unit = {}) {

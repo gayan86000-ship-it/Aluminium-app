@@ -2,69 +2,135 @@ package com.example.data.sync
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-enum class SyncContractState {
-    PENDING_API_VERIFICATION
-}
+enum class SyncContractState { API_VERIFIED }
 
 data class SyncStatusReport(
-    val contractState: SyncContractState = SyncContractState.PENDING_API_VERIFICATION,
+    val contractState: SyncContractState = SyncContractState.API_VERIFIED,
     val baseUrl: String,
     val isServerReachable: Boolean? = null,
     val httpStatusCode: Int? = null,
     val statusMessage: String
 )
 
-/**
- * Offline-first synchronization gateway for the existing Cloudflare Worker + D1 backend.
- *
- * IMPORTANT SAFETY RULE:
- * The exact production API endpoints, authentication tokens, and D1 table contracts for
- * https://alawala-aluminium.gayan86000.workers.dev/ could not be verified from public sources.
- * Therefore, this gateway NEVER invents endpoints, NEVER writes/overwrites production D1 data,
- * and operates safely in read-only reachability check mode until the API contract is verified.
- */
+data class CloudflareLoginResult(val token: String, val username: String)
+
 class CloudflareSyncGateway {
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .build()
+
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    private fun cleanBaseUrl(baseUrl: String): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        require(clean.startsWith("https://")) { "Only HTTPS URLs are allowed for secure cloud sync." }
+        return clean
+    }
+
+    private fun request(
+        baseUrl: String,
+        path: String,
+        method: String = "GET",
+        body: JSONObject? = null,
+        token: String? = null
+    ): JSONObject {
+        val url = cleanBaseUrl(baseUrl) + path
+        val builder = Request.Builder().url(url).header("Accept", "application/json")
+        if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer " + token)
+        when (method) {
+            "GET" -> builder.get()
+            "POST" -> builder.post((body ?: JSONObject()).toString().toRequestBody(jsonType))
+            "PUT" -> builder.put((body ?: JSONObject()).toString().toRequestBody(jsonType))
+            else -> error("Unsupported cloud request method.")
+        }
+        client.newCall(builder.build()).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (!response.isSuccessful || parsed.optBoolean("ok", false).not()) {
+                val message = parsed.optString("error").ifBlank { "Cloud server returned HTTP " + response.code }
+                throw IllegalStateException(message)
+            }
+            return parsed
+        }
+    }
 
     suspend fun checkConnectivityReadOnly(baseUrl: String): SyncStatusReport =
         withContext(Dispatchers.IO) {
-            val cleanUrl = baseUrl.trim().ifBlank {
-                "https://alawala-aluminium.gayan86000.workers.dev/"
+            val clean = runCatching { cleanBaseUrl(baseUrl) }.getOrElse {
+                return@withContext SyncStatusReport(baseUrl = baseUrl, isServerReachable = false, statusMessage = it.message ?: "Invalid server URL.")
             }
-            if (!cleanUrl.startsWith("https://")) {
-                return@withContext SyncStatusReport(
-                    baseUrl = cleanUrl,
-                    isServerReachable = false,
-                    statusMessage = "Only HTTPS URLs are allowed for secure synchronization."
+            try {
+                val response = request(clean, "/health")
+                SyncStatusReport(
+                    baseUrl = clean,
+                    isServerReachable = response.optBoolean("ok", false),
+                    httpStatusCode = 200,
+                    statusMessage = if (response.optBoolean("ok", false)) "Cloud API and database are reachable." else "Cloud API responded, but database health check failed."
                 )
-            }
-            return@withContext try {
-                // Safe read-only HEAD request to verify HTTPS host availability without mutating data
-                val request = Request.Builder()
-                    .url(cleanUrl)
-                    .head()
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    SyncStatusReport(
-                        baseUrl = cleanUrl,
-                        isServerReachable = true,
-                        httpStatusCode = response.code,
-                        statusMessage = "HTTPS host responded (HTTP ${response.code}). Data sync remains safely paused pending verified Worker API contract."
-                    )
-                }
             } catch (e: Exception) {
                 SyncStatusReport(
-                    baseUrl = cleanUrl,
+                    baseUrl = clean,
                     isServerReachable = false,
-                    statusMessage = "Offline mode active: could not reach host (${e.javaClass.simpleName}). Local Room records remain safe."
+                    statusMessage = "Cloud API is unavailable: " + (e.message ?: e.javaClass.simpleName)
                 )
             }
+        }
+
+    suspend fun login(baseUrl: String, username: String, password: String): CloudflareLoginResult =
+        withContext(Dispatchers.IO) {
+            require(username.isNotBlank()) { "Enter your cloud account username." }
+            require(password.isNotBlank()) { "Enter your cloud account password." }
+            val response = request(
+                baseUrl,
+                "/login",
+                "POST",
+                JSONObject().put("username", username.trim()).put("password", password)
+            )
+            val token = response.optString("token")
+            require(token.isNotBlank()) { "Cloud login did not return a session token." }
+            CloudflareLoginResult(token, response.optString("username", username.trim()))
+        }
+
+    suspend fun uploadData(baseUrl: String, token: String, backupJson: String): String =
+        withContext(Dispatchers.IO) {
+            val current = request(baseUrl, "/data", "GET", token = token)
+            val existingData = current.optJSONObject("data") ?: JSONObject()
+            // Preserve the existing web app's settings/docs/inventory/payroll records.
+            // Android data is stored in a namespaced child key instead of replacing the shared JSON root.
+            val mergedData = JSONObject(existingData.toString())
+                .put("androidAppBackup", JSONObject(backupJson))
+            val response = request(baseUrl, "/data", "PUT", JSONObject().put("data", mergedData), token)
+            response.optString("savedAt")
+        }
+
+    suspend fun downloadData(baseUrl: String, token: String): String =
+        withContext(Dispatchers.IO) {
+            val response = request(baseUrl, "/data", "GET", token = token)
+            val cloudData = response.optJSONObject("data")
+                ?: throw IllegalStateException("There is no saved cloud backup for this account yet.")
+            val androidBackup = cloudData.optJSONObject("androidAppBackup")
+                ?: if (cloudData.optString("appIdentifier") == "AlawalaAluminiumBackup") cloudData else null
+            androidBackup?.toString()
+                ?: throw IllegalStateException("No Android app backup exists in the cloud account yet. Upload this phone's data first.")
+        }
+
+    suspend fun sendEmailBackup(baseUrl: String, token: String): String =
+        withContext(Dispatchers.IO) {
+            val response = request(baseUrl, "/backup", "POST", JSONObject(), token)
+            response.optString("message", "Email backup request accepted.")
+        }
+
+    suspend fun logout(baseUrl: String, token: String) =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/logout", "POST", JSONObject(), token)
         }
 }
