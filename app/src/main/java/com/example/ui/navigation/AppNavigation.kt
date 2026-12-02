@@ -56,6 +56,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.QuickAdvanceDialog
 import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.AccountsMenuScreen
+import com.example.ui.screens.FinancialPositionCategoryScreen
 import com.example.ui.screens.CustomerDetailScreen
 import com.example.ui.screens.CustomersScreen
 import com.example.ui.screens.DailyAttendanceScreen
@@ -82,6 +84,9 @@ object Routes {
     const val CUSTOMERS = "customers"
     const val PAYROLL = "payroll"
     const val FINANCE = "finance"
+    const val ACCOUNTS_MENU = "accounts_menu"
+    const val ACCOUNT_CATEGORY = "account_category/{category}"
+    fun accountCategory(category: String) = "account_category/$category"
     const val SETTINGS = "settings"
 
     const val INVOICE_EDITOR = "invoice_editor?invoiceId={invoiceId}&duplicateFromId={duplicateFromId}&fromQuoteId={fromQuoteId}&customerId={customerId}"
@@ -353,7 +358,30 @@ fun AppNavigation(
                                 currencyCode = profile.currencyCode,
                                 onSaveTransaction = { peopleFinanceViewModel.saveFinanceTransaction(it) },
                                 onDeleteTransaction = { peopleFinanceViewModel.deleteFinanceTransaction(it) },
-                                onOpenReports = { navController.navigate(Routes.REPORTS) }
+                                onOpenReports = { navController.navigate(Routes.REPORTS) },
+                                onOpenAccounts = { navController.navigate(Routes.ACCOUNTS_MENU) }
+                            )
+                        }
+
+                        composable(Routes.ACCOUNTS_MENU) {
+                            AccountsMenuScreen(
+                                onOpenCategory = { category -> navController.navigate(Routes.accountCategory(category)) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.ACCOUNT_CATEGORY,
+                            arguments = listOf(navArgument("category") { type = NavType.StringType })
+                        ) { entry ->
+                            val category = entry.arguments?.getString("category").orEmpty()
+                            FinancialPositionCategoryScreen(
+                                category = category,
+                                items = allFinancialPositionItems,
+                                currencyCode = profile.currencyCode,
+                                onSave = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDelete = peopleFinanceViewModel::deleteFinancialPositionItem,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
