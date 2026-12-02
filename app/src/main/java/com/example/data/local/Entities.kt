@@ -325,3 +325,144 @@ object FinancialPositionType {
     const val LIABILITY = "LIABILITY"
     const val EQUITY = "EQUITY"
 }
+
+
+// --- Business operations: inventory, projects, purchasing and reminders ---
+object InventoryMovementType {
+    const val PURCHASE = "PURCHASE"
+    const val USED = "USED"
+    const val ADJUSTMENT = "ADJUSTMENT"
+}
+
+@Entity(tableName = "suppliers")
+data class SupplierEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val phone: String = "",
+    val whatsapp: String = "",
+    val address: String = "",
+    val email: String = "",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "inventory_items", indices = [Index(value = ["sku"], unique = true)])
+data class InventoryItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sku: String = "",
+    val name: String,
+    val category: String = "General",
+    val unit: String = "pcs",
+    val quantityOnHand: Double = 0.0,
+    val reorderLevel: Double = 0.0,
+    val averageCost: Double = 0.0,
+    val salePrice: Double = 0.0,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "projects",
+    indices = [Index("customerId"), Index("status"), Index("dueDateMillis")]
+)
+data class ProjectEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val projectCode: String = "",
+    val name: String,
+    val customerId: Long? = null,
+    val customerName: String = "",
+    val location: String = "",
+    val startDateMillis: Long = System.currentTimeMillis(),
+    val dueDateMillis: Long? = null,
+    val completedDateMillis: Long? = null,
+    val status: String = "PENDING",
+    val quotedAmount: Double = 0.0,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "project_costs",
+    foreignKeys = [ForeignKey(entity = ProjectEntity::class, parentColumns = ["id"], childColumns = ["projectId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("projectId"), Index("costDateMillis")]
+)
+data class ProjectCostEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val projectId: Long,
+    val category: String = "Other",
+    val description: String,
+    val amount: Double,
+    val quantity: Double = 1.0,
+    val unit: String = "",
+    val costDateMillis: Long = System.currentTimeMillis(),
+    val inventoryItemId: Long? = null,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "purchases", indices = [Index("supplierId"), Index("purchaseDateMillis")])
+data class PurchaseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val supplierId: Long? = null,
+    val supplierName: String = "",
+    val referenceNumber: String = "",
+    val purchaseDateMillis: Long = System.currentTimeMillis(),
+    val subtotal: Double = 0.0,
+    val discount: Double = 0.0,
+    val totalAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val paymentStatus: String = "UNPAID",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "purchase_items",
+    foreignKeys = [ForeignKey(entity = PurchaseEntity::class, parentColumns = ["id"], childColumns = ["purchaseId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("purchaseId"), Index("inventoryItemId")]
+)
+data class PurchaseItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val inventoryItemId: Long? = null,
+    val description: String,
+    val quantity: Double = 1.0,
+    val unitCost: Double = 0.0,
+    val lineTotal: Double = 0.0
+)
+
+@Entity(
+    tableName = "inventory_movements",
+    indices = [Index("inventoryItemId"), Index("projectId"), Index("purchaseId"), Index("movementDateMillis")]
+)
+data class InventoryMovementEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val inventoryItemId: Long,
+    val movementType: String,
+    val quantityChange: Double,
+    val unitCost: Double = 0.0,
+    val movementDateMillis: Long = System.currentTimeMillis(),
+    val projectId: Long? = null,
+    val purchaseId: Long? = null,
+    val notes: String = ""
+)
+
+@Entity(
+    tableName = "business_reminders",
+    indices = [Index("dueAtMillis"), Index("isCompleted"), Index("relatedProjectId")]
+)
+data class BusinessReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String = "",
+    val reminderType: String = "GENERAL",
+    val dueAtMillis: Long,
+    val relatedProjectId: Long? = null,
+    val relatedCustomerId: Long? = null,
+    val isCompleted: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
