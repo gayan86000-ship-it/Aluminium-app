@@ -95,7 +95,7 @@ fun FinancialStatementsScreen(
     val expenses = transactions.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
     val netMovement = income - expenses
     val positionsAsOf = financialPositionItems.filter { it.asOfDateMillis <= endMillis }
-    val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH }
+    val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH || it.type == FinancialPositionType.BANK }
     val firstCashDate = cashEntries.minOfOrNull { it.asOfDateMillis }
     val trackingStartDate = firstCashDate ?: financeTransactions.minOfOrNull { it.transactionDateMillis }
     val openingCashBase = cashEntries.sumOf { it.amount }
@@ -349,7 +349,8 @@ fun FinancialStatementsScreen(
                         placeholder = {
                             Text(
                                 when (positionType) {
-                                    FinancialPositionType.CASH -> "e.g. Cash in Hand, Bank Account"
+                                    FinancialPositionType.CASH -> "e.g. Cash in Hand"
+                                    FinancialPositionType.BANK -> "e.g. Commercial Bank Account"
                                     FinancialPositionType.ASSET -> "e.g. Vehicle, Tools, Machinery, Stock"
                                     FinancialPositionType.LIABILITY -> "e.g. Bank Loan, Supplier Balance"
                                     FinancialPositionType.EQUITY -> "e.g. Opening Capital, Owner Investment"
@@ -387,7 +388,8 @@ fun FinancialStatementsScreen(
 }
 
 private fun positionTypeLabel(type: String): String = when (type) {
-    FinancialPositionType.CASH -> "Cash / Bank Opening Balance"
+    FinancialPositionType.CASH -> "Cash Opening Balance"
+    FinancialPositionType.BANK -> "Bank Opening Balance"
     FinancialPositionType.ASSET -> "Asset"
     FinancialPositionType.LIABILITY -> "Liability"
     FinancialPositionType.EQUITY -> "Owner's Capital"
