@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -430,6 +433,7 @@ fun SettingsScreen(
             var updateMessage by remember { mutableStateOf("Check for the newest Alawala Aluminium app version.") }
             var updateUrl by remember { mutableStateOf<String?>(null) }
             var checkingUpdate by remember { mutableStateOf(false) }
+            var downloadStarted by remember { mutableStateOf(false) }
             val updateScope = rememberCoroutineScope()
             val context = LocalContext.current
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -492,20 +496,38 @@ fun SettingsScreen(
                     updateUrl?.let { apkUrl ->
                         Button(
                             onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                runCatching {
+                                    val request = DownloadManager.Request(Uri.parse(apkUrl))
+                                        .setTitle("Alawala Aluminium update")
+                                        .setDescription("Downloading the latest app version")
+                                        .setMimeType("application/vnd.android.package-archive")
+                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                        .setAllowedOverMetered(true)
+                                        .setAllowedOverRoaming(false)
+                                        .setDestinationInExternalFilesDir(
+                                            context,
+                                            Environment.DIRECTORY_DOWNLOADS,
+                                            "Alawala-Aluminium-update.apk"
+                                        )
+                                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                    manager.enqueue(request)
+                                }.onSuccess {
+                                    downloadStarted = true
+                                    updateMessage = "Download started. When it finishes, tap the Alawala Aluminium download notification to install the update."
+                                }.onFailure {
+                                    updateMessage = "Could not start the download. Please try again or download the APK from the GitHub release page."
                                 }
-                                context.startActivity(intent)
                             },
+                            enabled = !downloadStarted,
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Update")
+                            Text(if (downloadStarted) "Download Started" else "Download Update")
                         }
                     }
                     Text(
-                        "Your invoices and customer records stay on the phone when you install an update. Android will ask you to confirm installation.",
+                        "Your invoices and customer records stay on the phone when you install an update. After downloading, tap the download notification and approve Android's installation prompt. If Android asks, allow installs from the app that opens the APK.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
