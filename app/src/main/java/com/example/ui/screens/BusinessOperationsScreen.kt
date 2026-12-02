@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -114,8 +115,8 @@ fun BusinessOperationsScreen(
             }
             TextButton(onClick = onBack) { Text("Back") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OperationsSection.entries.forEach { tab ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(OperationsSection.entries) { tab ->
                 FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab.label) })
             }
         }
