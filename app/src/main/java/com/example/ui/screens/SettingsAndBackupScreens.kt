@@ -431,7 +431,6 @@ fun SettingsScreen(
         // App update checker (release APKs are published by the GitHub Actions workflow)
         item {
             var updateMessage by remember { mutableStateOf("Check for the newest Alawala Aluminium app version.") }
-            var updateUrl by remember { mutableStateOf<String?>(null) }
             var checkingUpdate by remember { mutableStateOf(false) }
             var downloadStarted by remember { mutableStateOf(false) }
             val updateScope = rememberCoroutineScope()
@@ -447,7 +446,7 @@ fun SettingsScreen(
                     Button(
                         onClick = {
                             checkingUpdate = true
-                            updateUrl = null
+                            downloadStarted = false
                             updateScope.launch {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
@@ -476,8 +475,71 @@ fun SettingsScreen(
                                 checkingUpdate = false
                                 result.onSuccess { (latest, current, apk) ->
                                     if (latest > current && apk.isNotBlank()) {
-                                        updateUrl = apk
-                                        updateMessage = "Version $latest is available. Tap Update to download the APK, then open the downloaded file to install it."
+                                        updateMessage = "Version $latest found. Downloading automatically..."
+                                        runCatching {
+                                            val request = DownloadManager.Request(Uri.parse(apk))
+                                                .setTitle("Alawala Aluminium update")
+                                                .setDescription("Downloading version $latest")
+                                                .setMimeType("application/vnd.android.package-archive")
+                                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                                .setAllowedOverMetered(true)
+                                                .setAllowedOverRoaming(false)
+                                                .setDestinationInExternalFilesDir(
+                                                    context,
+                                                    Environment.DIRECTORY_DOWNLOADS,
+                                                    "Alawala-Aluminium-update.apk"
+                                                )
+                                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                            manager to manager.enqueue(request)
+                                        }.onSuccess { (manager, downloadId) ->
+                                            downloadStarted = true
+                                            updateMessage = "Downloading version $latest. The installer will open when the download finishes."
+                                            updateScope.launch {
+                                                var finished = false
+                                                while (!finished) {
+                                                    kotlinx.coroutines.delay(1000)
+                                                    val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
+                                                    cursor?.use {
+                                                        if (it.moveToFirst()) {
+                                                            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                                                                DownloadManager.STATUS_SUCCESSFUL -> {
+                                                                    finished = true
+                                                                    val apkUri = manager.getUriForDownloadedFile(downloadId)
+                                                                    if (apkUri != null) {
+                                                                        updateMessage = "Download complete. Opening Android installer..."
+                                                                        runCatching {
+                                                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                            }
+                                                                            context.startActivity(installIntent)
+                                                                        }.onFailure {
+                                                                            updateMessage = "Download complete. Tap the Alawala Aluminium download notification to install."
+                                                                        }
+                                                                    } else {
+                                                                        updateMessage = "Download finished, but the APK could not be opened. Tap its download notification."
+                                                                    }
+                                                                }
+                                                                DownloadManager.STATUS_FAILED -> {
+                                                                    finished = true
+                                                                    val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                                                                    updateMessage = "Download failed (code $reason). Please check your connection and try again."
+                                                                }
+                                                            }
+                                                        } else {
+                                                            finished = true
+                                                            updateMessage = "Download status unavailable. Check the download notification."
+                                                        }
+                                                    } ?: run {
+                                                        finished = true
+                                                        updateMessage = "Could not check download status. Tap the download notification when ready."
+                                                    }
+                                                }
+                                            }
+                                        }.onFailure {
+                                            updateMessage = "Could not start the update download. Please try again."
+                                        }
                                     } else {
                                         updateMessage = "Your app is up to date (version $current)."
                                     }
@@ -493,41 +555,8 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(if (checkingUpdate) "Checking..." else "Check for Updates")
                     }
-                    updateUrl?.let { apkUrl ->
-                        Button(
-                            onClick = {
-                                runCatching {
-                                    val request = DownloadManager.Request(Uri.parse(apkUrl))
-                                        .setTitle("Alawala Aluminium update")
-                                        .setDescription("Downloading the latest app version")
-                                        .setMimeType("application/vnd.android.package-archive")
-                                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                        .setAllowedOverMetered(true)
-                                        .setAllowedOverRoaming(false)
-                                        .setDestinationInExternalFilesDir(
-                                            context,
-                                            Environment.DIRECTORY_DOWNLOADS,
-                                            "Alawala-Aluminium-update.apk"
-                                        )
-                                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                                    manager.enqueue(request)
-                                }.onSuccess {
-                                    downloadStarted = true
-                                    updateMessage = "Download started. When it finishes, tap the Alawala Aluminium download notification to install the update."
-                                }.onFailure {
-                                    updateMessage = "Could not start the download. Please try again or download the APK from the GitHub release page."
-                                }
-                            },
-                            enabled = !downloadStarted,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (downloadStarted) "Download Started" else "Download Update")
-                        }
-                    }
                     Text(
-                        "Your invoices and customer records stay on the phone when you install an update. After downloading, tap the download notification and approve Android's installation prompt. If Android asks, allow installs from the app that opens the APK.",
+                        "Your invoices and customer records stay on the phone during updates. The APK downloads automatically; Android will ask you to approve installation. If prompted, allow installs from this app.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
