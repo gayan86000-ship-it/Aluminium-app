@@ -154,7 +154,7 @@ fun BusinessOperationsScreen(
                                 Text("SKU: " + item.sku.ifBlank { "Not set" } + " • " + item.category)
                                 Text("In stock: " + item.quantityOnHand + " " + item.unit + " • Reorder at: " + item.reorderLevel)
                                 Text("Cost: " + item.averageCost + " " + currencyCode + " • Sale: " + item.salePrice + " " + currencyCode)
-                                if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.formError)
+                                if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.error)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
                                     TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
@@ -302,9 +302,9 @@ fun BusinessOperationsScreen(
                                 onSaveInventory(InventoryItemEntity(sku = sku, name = name, category = category.ifBlank { "General" }, unit = unit.ifBlank { "pcs" }, quantityOnHand = quantity.toDoubleOrNull() ?: 0.0, reorderLevel = reorder.toDoubleOrNull() ?: 0.0, averageCost = costPrice.toDoubleOrNull() ?: 0.0, salePrice = salePrice.toDoubleOrNull() ?: 0.0))
                             }
                             "stockout" -> {
-                                val qty = quantity.toDoubleOrNull() ?: formError("Enter a valid quantity.")
+                                val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
                                 require(qty > 0.0) { "Quantity must be greater than zero." }
-                                val item = inventory.firstOrNull { it.id == inventoryId } ?: formError("Select a stock item.")
+                                val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
                                 onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = null, notes = description))
                             }
                             "project" -> {
@@ -317,17 +317,17 @@ fun BusinessOperationsScreen(
                                 onSaveSupplier(SupplierEntity(name = name, phone = phone, address = address, notes = description))
                             }
                             "purchase" -> {
-                                val qty = quantity.toDoubleOrNull() ?: formError("Enter quantity.")
-                                val unitCost = costPrice.toDoubleOrNull() ?: formError("Enter unit cost.")
+                                val qty = quantity.toDoubleOrNull() ?: error("Enter quantity.")
+                                val unitCost = costPrice.toDoubleOrNull() ?: error("Enter unit cost.")
                                 require(qty > 0.0 && unitCost >= 0.0) { "Enter valid quantity and cost." }
                                 val itemName = inventory.firstOrNull { it.id == inventoryId }?.name ?: description.ifBlank { "Materials" }
                                 val total = qty * unitCost
                                 onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
                             }
                             "cost" -> {
-                                val pid = projectId ?: formError("Choose a project.")
+                                val pid = projectId ?: error("Choose a project.")
                                 require(description.isNotBlank()) { "Enter a description." }
-                                val value = amount.toDoubleOrNull() ?: formError("Enter a valid amount.")
+                                val value = amount.toDoubleOrNull() ?: error("Enter a valid amount.")
                                 require(value >= 0.0) { "Amount cannot be negative." }
                                 onSaveCost(ProjectCostEntity(projectId = pid, category = category.ifBlank { "Other" }, description = description, amount = value))
                             }
