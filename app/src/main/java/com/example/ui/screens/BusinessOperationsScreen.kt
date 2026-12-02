@@ -58,7 +58,7 @@ fun BusinessOperationsScreen(
     currencyCode: String,
     onSaveInventory: (InventoryItemEntity) -> Unit,
     onDeleteInventory: (Long) -> Unit,
-    onRecordMovement: (InventoryMovementEntity) -> Unit,
+    onRecordMovement: (InventoryMovementEntity, ProjectCostEntity?) -> Unit,
     onSaveProject: (ProjectEntity) -> Unit,
     onDeleteProject: (Long) -> Unit,
     onSaveSupplier: (SupplierEntity) -> Unit,
@@ -239,6 +239,13 @@ fun BusinessOperationsScreen(
                             Text("Available: " + (inventory.firstOrNull { it.id == inventoryId }?.quantityOnHand ?: 0.0))
                             OpsField(quantity, { quantity = it }, "Quantity used", true)
                             OpsField(description, { description = it }, "Project / reason")
+                            Text("Link to project (optional)")
+                            var stockProjectMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { stockProjectMenu = true }) { Text(projects.firstOrNull { it.id == projectId }?.name ?: "No project selected") }
+                            DropdownMenu(expanded = stockProjectMenu, onDismissRequest = { stockProjectMenu = false }) {
+                                DropdownMenuItem(text = { Text("No project") }, onClick = { projectId = null; stockProjectMenu = false })
+                                projects.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { projectId = p.id; stockProjectMenu = false }) }
+                            }
                         }
                         "project" -> {
                             OpsField(name, { name = it }, "Project name")
@@ -305,7 +312,10 @@ fun BusinessOperationsScreen(
                                 val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
                                 require(qty > 0.0) { "Quantity must be greater than zero." }
                                 val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
-                                onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = null, notes = description))
+                                val linkedCost = projectId?.let { pid ->
+                                    ProjectCostEntity(projectId = pid, category = "Material", description = item.name + " used" + if (description.isBlank()) "" else " — " + description, amount = qty * item.averageCost, quantity = qty, unit = item.unit, inventoryItemId = item.id)
+                                }
+                                onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = projectId, notes = description), linkedCost)
                             }
                             "project" -> {
                                 require(name.isNotBlank()) { "Enter project name." }
