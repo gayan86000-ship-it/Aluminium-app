@@ -1,0 +1,357 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.local.BusinessReminderEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.InventoryMovementType
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.SupplierEntity
+import java.time.LocalDate
+
+private enum class OperationsSection(val label: String) {
+    STOCK("Stock"), PROJECTS("Projects"), SUPPLIERS("Suppliers"),
+    PURCHASES("Purchases"), JOB_COSTS("Job Costs"), REMINDERS("Reminders")
+}
+
+@Composable
+fun BusinessOperationsScreen(
+    inventory: List<InventoryItemEntity>,
+    projects: List<ProjectEntity>,
+    suppliers: List<SupplierEntity>,
+    purchases: List<PurchaseEntity>,
+    costs: List<ProjectCostEntity>,
+    reminders: List<BusinessReminderEntity>,
+    currencyCode: String,
+    onSaveInventory: (InventoryItemEntity) -> Unit,
+    onDeleteInventory: (Long) -> Unit,
+    onRecordMovement: (InventoryMovementEntity) -> Unit,
+    onSaveProject: (ProjectEntity) -> Unit,
+    onDeleteProject: (Long) -> Unit,
+    onSaveSupplier: (SupplierEntity) -> Unit,
+    onDeleteSupplier: (Long) -> Unit,
+    onSavePurchase: (PurchaseEntity, List<PurchaseItemEntity>) -> Unit,
+    onSaveCost: (ProjectCostEntity) -> Unit,
+    onDeleteCost: (Long) -> Unit,
+    onSaveReminder: (BusinessReminderEntity) -> Unit,
+    onDeleteReminder: (Long) -> Unit,
+    onBack: () -> Unit
+) {
+    var section by remember { mutableStateOf(OperationsSection.STOCK) }
+    var dialog by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var sku by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("pcs") }
+    var quantity by remember { mutableStateOf("") }
+    var reorder by remember { mutableStateOf("0") }
+    var costPrice by remember { mutableStateOf("") }
+    var salePrice by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var customerName by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var quotedAmount by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf(LocalDate.now().plusDays(7).toString()) }
+    var description by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var supplierId by remember { mutableStateOf<Long?>(null) }
+    var inventoryId by remember { mutableStateOf<Long?>(null) }
+    var projectId by remember { mutableStateOf<Long?>(null) }
+    var selectedReminder by remember { mutableStateOf<BusinessReminderEntity?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun resetForm(type: String) {
+        dialog = type
+        name = ""; sku = ""; category = ""; unit = "pcs"; quantity = ""
+        reorder = "0"; costPrice = ""; salePrice = ""; phone = ""; address = ""
+        customerName = ""; location = ""; quotedAmount = ""
+        dueDate = LocalDate.now().plusDays(7).toString()
+        description = ""; amount = ""; supplierId = null; inventoryId = null
+        projectId = projects.firstOrNull()?.id; selectedReminder = null; error = null
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("Business Management", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Stock • Projects • Purchases • Reminders", style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onBack) { Text("Back") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OperationsSection.entries.forEach { tab ->
+                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab.label) })
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(when (section) {
+                OperationsSection.STOCK -> "Inventory items"
+                OperationsSection.PROJECTS -> "Customer projects"
+                OperationsSection.SUPPLIERS -> "Suppliers"
+                OperationsSection.PURCHASES -> "Purchase history"
+                OperationsSection.JOB_COSTS -> "Project costs and profit"
+                OperationsSection.REMINDERS -> "Work calendar and reminders"
+            }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Button(onClick = {
+                resetForm(when(section) {
+                    OperationsSection.STOCK -> "stock"
+                    OperationsSection.PROJECTS -> "project"
+                    OperationsSection.SUPPLIERS -> "supplier"
+                    OperationsSection.PURCHASES -> "purchase"
+                    OperationsSection.JOB_COSTS -> "cost"
+                    OperationsSection.REMINDERS -> "reminder"
+                })
+            }) { Text("Add") }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (section) {
+                OperationsSection.STOCK -> {
+                    if (inventory.isEmpty()) item { EmptyOperationsCard("No stock items yet. Add aluminium, glass, accessories and other materials.") }
+                    items(inventory, key = { it.id }) { item ->
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(item.name, fontWeight = FontWeight.Bold)
+                                Text("SKU: " + item.sku.ifBlank { "Not set" } + " • " + item.category)
+                                Text("In stock: " + item.quantityOnHand + " " + item.unit + " • Reorder at: " + item.reorderLevel)
+                                Text("Cost: " + item.averageCost + " " + currencyCode + " • Sale: " + item.salePrice + " " + currencyCode)
+                                if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.error)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
+                                    TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
+                                }
+                            }
+                        }
+                    }
+                }
+                OperationsSection.PROJECTS -> {
+                    if (projects.isEmpty()) item { EmptyOperationsCard("Create a project for each customer job.") }
+                    items(projects, key = { it.id }) { p ->
+                        val spent = costs.filter { it.projectId == p.id }.sumOf { it.amount }
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(p.name, fontWeight = FontWeight.Bold)
+                                Text(p.customerName + " • " + p.location)
+                                Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
+                                Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
+                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                Row { TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
+                            }
+                        }
+                    }
+                }
+                OperationsSection.SUPPLIERS -> {
+                    if (suppliers.isEmpty()) item { EmptyOperationsCard("Save supplier contact details here.") }
+                    items(suppliers, key = { it.id }) { s ->
+                        Card { Column(Modifier.padding(12.dp)) { Text(s.name, fontWeight = FontWeight.Bold); Text(s.phone); Text(s.address); TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") } } }
+                    }
+                }
+                OperationsSection.PURCHASES -> {
+                    if (purchases.isEmpty()) item { EmptyOperationsCard("Record material purchases. Linked stock quantities increase automatically.") }
+                    items(purchases, key = { it.id }) { p ->
+                        Card { Column(Modifier.padding(12.dp)) { Text(p.referenceNumber.ifBlank { "Purchase #" + p.id }, fontWeight = FontWeight.Bold); Text(p.supplierName + " • " + p.totalAmount + " " + currencyCode); Text("Paid: " + p.paidAmount + " • " + p.paymentStatus); Text(p.notes) } }
+                    }
+                }
+                OperationsSection.JOB_COSTS -> {
+                    if (costs.isEmpty()) item { EmptyOperationsCard("Add material, labour, transport and other costs to each project.") }
+                    items(costs, key = { it.id }) { c ->
+                        val projectName = projects.firstOrNull { it.id == c.projectId }?.name ?: "Project"
+                        Card { Column(Modifier.padding(12.dp)) { Text(projectName, fontWeight = FontWeight.Bold); Text(c.category + " • " + c.description); Text(c.amount.toString() + " " + currencyCode); TextButton(onClick = { onDeleteCost(c.id) }) { Text("Delete") } } }
+                    }
+                }
+                OperationsSection.REMINDERS -> {
+                    if (reminders.isEmpty()) item { EmptyOperationsCard("Add follow-ups, site visits, payment due dates and job deadlines.") }
+                    items(reminders, key = { it.id }) { r ->
+                        Card { Column(Modifier.padding(12.dp)) {
+                            Text(r.title, fontWeight = FontWeight.Bold)
+                            Text(java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(r.dueAtMillis)))
+                            Text(r.description)
+                            Row { TextButton(onClick = { onSaveReminder(r.copy(isCompleted = !r.isCompleted)) }) { Text(if (r.isCompleted) "Mark Pending" else "Mark Done") }; TextButton(onClick = { onDeleteReminder(r.id) }) { Text("Delete") } }
+                        } }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dialog.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { dialog = "" },
+            title = { Text(when(dialog) {
+                "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"
+                "project" -> "New Project"; "supplier" -> "New Supplier"
+                "purchase" -> "Record Purchase"; "cost" -> "Add Project Cost"
+                else -> "Add Reminder"
+            }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (dialog) {
+                        "stock" -> {
+                            OpsField(name, { name = it }, "Item name")
+                            OpsField(sku, { sku = it }, "SKU / code")
+                            OpsField(category, { category = it }, "Category (Aluminium, Glass, Hardware...)")
+                            OpsField(unit, { unit = it }, "Unit (pcs, ft, m², kg)")
+                            OpsField(quantity, { quantity = it }, "Opening quantity", true)
+                            OpsField(reorder, { reorder = it }, "Reorder level", true)
+                            OpsField(costPrice, { costPrice = it }, "Average cost", true)
+                            OpsField(salePrice, { salePrice = it }, "Selling price", true)
+                        }
+                        "stockout" -> {
+                            Text("Available: " + (inventory.firstOrNull { it.id == inventoryId }?.quantityOnHand ?: 0.0))
+                            OpsField(quantity, { quantity = it }, "Quantity used", true)
+                            OpsField(description, { description = it }, "Project / reason")
+                        }
+                        "project" -> {
+                            OpsField(name, { name = it }, "Project name")
+                            OpsField(customerName, { customerName = it }, "Customer name")
+                            OpsField(phone, { phone = it }, "Customer phone")
+                            OpsField(location, { location = it }, "Site location")
+                            OpsField(quotedAmount, { quotedAmount = it }, "Quoted amount", true)
+                            OpsField(dueDate, { dueDate = it }, "Due date (YYYY-MM-DD)")
+                        }
+                        "supplier" -> {
+                            OpsField(name, { name = it }, "Supplier / company name")
+                            OpsField(phone, { phone = it }, "Phone / WhatsApp")
+                            OpsField(address, { address = it }, "Address")
+                            OpsField(description, { description = it }, "Email / notes")
+                        }
+                        "purchase" -> {
+                            OpsField(name, { name = it }, "Purchase reference")
+                            OpsField(description, { description = it }, "Description")
+                            OpsField(quantity, { quantity = it }, "Quantity", true)
+                            OpsField(costPrice, { costPrice = it }, "Unit cost", true)
+                            OpsField(amount, { amount = it }, "Amount paid", true)
+                            Text("Supplier")
+                            var supplierMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { supplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
+                            DropdownMenu(expanded = supplierMenu, onDismissRequest = { supplierMenu = false }) {
+                                suppliers.forEach { s -> DropdownMenuItem(text = { Text(s.name) }, onClick = { supplierId = s.id; supplierMenu = false }) }
+                            }
+                            Text("Stock item (optional)")
+                            var stockMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { stockMenu = true }) { Text(inventory.firstOrNull { it.id == inventoryId }?.name ?: "Choose stock item") }
+                            DropdownMenu(expanded = stockMenu, onDismissRequest = { stockMenu = false }) {
+                                inventory.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { inventoryId = item.id; stockMenu = false }) }
+                            }
+                        }
+                        "cost" -> {
+                            Text("Project")
+                            var projectMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { projectMenu = true }) { Text(projects.firstOrNull { it.id == projectId }?.name ?: "Choose project") }
+                            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                                projects.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { projectId = p.id; projectMenu = false }) }
+                            }
+                            OpsField(category, { category = it }, "Cost category (Material, Labour, Transport...)")
+                            OpsField(description, { description = it }, "Description")
+                            OpsField(amount, { amount = it }, "Cost amount", true)
+                        }
+                        "reminder" -> {
+                            OpsField(name, { name = it }, "Reminder title")
+                            OpsField(description, { description = it }, "Details")
+                            OpsField(dueDate, { dueDate = it }, "Due date (YYYY-MM-DD)")
+                        }
+                    }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    try {
+                        when (dialog) {
+                            "stock" -> {
+                                require(name.isNotBlank()) { "Enter item name." }
+                                onSaveInventory(InventoryItemEntity(sku = sku, name = name, category = category.ifBlank { "General" }, unit = unit.ifBlank { "pcs" }, quantityOnHand = quantity.toDoubleOrNull() ?: 0.0, reorderLevel = reorder.toDoubleOrNull() ?: 0.0, averageCost = costPrice.toDoubleOrNull() ?: 0.0, salePrice = salePrice.toDoubleOrNull() ?: 0.0))
+                            }
+                            "stockout" -> {
+                                val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
+                                require(qty > 0.0) { "Quantity must be greater than zero." }
+                                val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
+                                onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = null, notes = description))
+                            }
+                            "project" -> {
+                                require(name.isNotBlank()) { "Enter project name." }
+                                val due = runCatching { LocalDate.parse(dueDate).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+                                onSaveProject(ProjectEntity(name = name, customerName = customerName, location = location, quotedAmount = quotedAmount.toDoubleOrNull() ?: 0.0, dueDateMillis = due, notes = if (phone.isBlank()) "" else "Customer phone: " + phone))
+                            }
+                            "supplier" -> {
+                                require(name.isNotBlank()) { "Enter supplier name." }
+                                onSaveSupplier(SupplierEntity(name = name, phone = phone, address = address, notes = description))
+                            }
+                            "purchase" -> {
+                                val qty = quantity.toDoubleOrNull() ?: error("Enter quantity.")
+                                val unitCost = costPrice.toDoubleOrNull() ?: error("Enter unit cost.")
+                                require(qty > 0.0 && unitCost >= 0.0) { "Enter valid quantity and cost." }
+                                val itemName = inventory.firstOrNull { it.id == inventoryId }?.name ?: description.ifBlank { "Materials" }
+                                val total = qty * unitCost
+                                onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
+                            }
+                            "cost" -> {
+                                val pid = projectId ?: error("Choose a project.")
+                                require(description.isNotBlank()) { "Enter a description." }
+                                val value = amount.toDoubleOrNull() ?: error("Enter a valid amount.")
+                                require(value >= 0.0) { "Amount cannot be negative." }
+                                onSaveCost(ProjectCostEntity(projectId = pid, category = category.ifBlank { "Other" }, description = description, amount = value))
+                            }
+                            "reminder" -> {
+                                require(name.isNotBlank()) { "Enter reminder title." }
+                                val due = LocalDate.parse(dueDate).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                                onSaveReminder(BusinessReminderEntity(title = name, description = description, dueAtMillis = due))
+                            }
+                        }
+                        dialog = ""
+                    } catch (e: Exception) { error = e.message ?: "Please check the details." }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun OpsField(value: String, onValueChange: (String) -> Unit, label: String, numeric: Boolean = false) {
+    OutlinedTextField(value = value, onValueChange = onValueChange, label = { Text(label) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+}
+
+@Composable
+private fun EmptyOperationsCard(message: String) {
+    Card { Text(message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
