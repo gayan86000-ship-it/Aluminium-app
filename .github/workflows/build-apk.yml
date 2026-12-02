@@ -50,7 +50,6 @@ jobs:
         run: gradle --no-daemon -PappVersionCode=${{ github.run_number }} :app:assembleDebug
 
       - name: Run tests
-        continue-on-error: true
         run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Prepare release APK
