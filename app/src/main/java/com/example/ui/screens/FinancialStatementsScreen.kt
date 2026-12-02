@@ -94,6 +94,18 @@ fun FinancialStatementsScreen(
     val income = transactions.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }
     val expenses = transactions.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
     val netMovement = income - expenses
+    val incomeByCategory = transactions
+        .filter { it.type == FinanceType.INCOME }
+        .groupBy { it.category.ifBlank { "Uncategorized" } }
+        .mapValues { (_, entries) -> entries.sumOf { it.amount } }
+        .toList()
+        .sortedByDescending { it.second }
+    val expensesByCategory = transactions
+        .filter { it.type == FinanceType.EXPENSE }
+        .groupBy { it.category.ifBlank { "Uncategorized" } }
+        .mapValues { (_, entries) -> entries.sumOf { it.amount } }
+        .toList()
+        .sortedByDescending { it.second }
     val positionsAsOf = financialPositionItems.filter { it.asOfDateMillis <= endMillis }
     val cashEntries = positionsAsOf.filter { it.type == FinancialPositionType.CASH || it.type == FinancialPositionType.BANK }
     val firstCashDate = cashEntries.minOfOrNull { it.asOfDateMillis }
@@ -153,13 +165,28 @@ fun FinancialStatementsScreen(
             "Assets less liabilities and equity" to Formatters.formatCurrency(difference, profile.currencyCode)
         )
     }
+    val profitLossRows = buildList {
+        add(listOf("INCOME BY CATEGORY", ""))
+        incomeByCategory.forEach { (category, amount) ->
+            add(listOf(category, Formatters.formatCurrency(amount, profile.currencyCode)))
+        }
+        if (incomeByCategory.isEmpty()) add(listOf("No income recorded", Formatters.formatCurrency(0.0, profile.currencyCode)))
+        add(listOf("TOTAL INCOME", Formatters.formatCurrency(income, profile.currencyCode)))
+        add(listOf("EXPENSES BY CATEGORY", ""))
+        expensesByCategory.forEach { (category, amount) ->
+            add(listOf(category, Formatters.formatCurrency(amount, profile.currencyCode)))
+        }
+        if (expensesByCategory.isEmpty()) add(listOf("No expenses recorded", Formatters.formatCurrency(0.0, profile.currencyCode)))
+        add(listOf("TOTAL EXPENSES", Formatters.formatCurrency(expenses, profile.currencyCode)))
+        add(listOf("NET PROFIT / (LOSS)", Formatters.formatCurrency(netMovement, profile.currencyCode)))
+    }
     val report = ReportPdfSection(
         title = title,
         dateRangeLabel = periodText,
         summaryMetrics = metrics,
         columnHeaders = listOf("Item", "Amount"),
         columnWeights = listOf(2f, 1f),
-        rows = metrics.map { listOf(it.first, it.second) }
+        rows = if (statement == FinancialStatement.PROFIT_LOSS) profitLossRows else metrics.map { listOf(it.first, it.second) }
     )
 
     Scaffold(
@@ -251,7 +278,25 @@ fun FinancialStatementsScreen(
                                 MetricLine("Income", income, profile.currencyCode)
                                 MetricLine("Expenses", expenses, profile.currencyCode)
                                 MetricLine("Net Profit / (Loss)", netMovement, profile.currencyCode, true)
-                                Text("Based on income and expense transactions recorded in the app. This is not a tax or audited statement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                HorizontalDivider()
+                                Text("Income by category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                if (incomeByCategory.isEmpty()) {
+                                    Text("No income recorded for this period.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    incomeByCategory.forEach { (category, amount) ->
+                                        MetricLine(category, amount, profile.currencyCode)
+                                    }
+                                }
+                                HorizontalDivider()
+                                Text("Expenses by category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                if (expensesByCategory.isEmpty()) {
+                                    Text("No expenses recorded for this period.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    expensesByCategory.forEach { (category, amount) ->
+                                        MetricLine(category, amount, profile.currencyCode)
+                                    }
+                                }
+                                Text("Based on recorded income and expense transactions. This is a management report, not a tax or audited statement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             FinancialStatement.CASH_FLOW -> {
                                 MetricLine("Opening cash / bank", openingCash, profile.currencyCode)
