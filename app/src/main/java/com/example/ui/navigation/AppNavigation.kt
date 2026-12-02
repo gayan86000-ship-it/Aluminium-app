@@ -159,6 +159,8 @@ fun AppNavigation(
     val dashboardState by mainViewModel.dashboardState.collectAsStateWithLifecycle()
     val syncReport by mainViewModel.syncReport.collectAsStateWithLifecycle()
     val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
+    val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
+    val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
     val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
@@ -429,6 +431,8 @@ fun AppNavigation(
                                 preferences = preferences,
                                 syncReport = syncReport,
                                 isCheckingSync = isCheckingSync,
+                                cloudConnected = cloudConnected,
+                                isCloudBusy = isCloudBusy,
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
@@ -437,6 +441,11 @@ fun AppNavigation(
                                 onDisableAppPin = mainViewModel::disableAppPin,
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
                                 onCheckConnectivity = mainViewModel::checkBackendConnectivity,
+                                onCloudLogin = mainViewModel::loginCloudAccount,
+                                onCloudUpload = mainViewModel::uploadCloudBackup,
+                                onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
+                                onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
+                                onCloudLogout = mainViewModel::logoutCloudAccount,
                                 onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) }
                             )
                         }
