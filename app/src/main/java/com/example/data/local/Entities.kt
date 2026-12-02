@@ -320,6 +320,7 @@ data class FinancialPositionItemEntity(
 
 object FinancialPositionType {
     const val CASH = "CASH"
+    const val BANK = "BANK"
     const val ASSET = "ASSET"
     const val LIABILITY = "LIABILITY"
     const val EQUITY = "EQUITY"
