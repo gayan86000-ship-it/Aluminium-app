@@ -203,6 +203,43 @@ fun FinancialStatementsScreen(
                     }
                 }
             }
+            if (statement == FinancialStatement.BALANCE_SHEET) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Balance Sheet Entries",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Enter the business assets, cash and bank balances, loans or other liabilities, and owner's capital here. These entries will be included in the Balance Sheet totals.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Button(
+                                onClick = {
+                                    editingPosition = null
+                                    positionType = FinancialPositionType.ASSET
+                                    positionName = ""
+                                    positionAmount = ""
+                                    positionNotes = ""
+                                    showPositionDialog = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null)
+                                Spacer(Modifier.height(4.dp))
+                                Text("Add Asset / Bank / Loan / Capital")
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,7 +342,23 @@ fun FinancialStatementsScreen(
                         FilterChip(positionType == FinancialPositionType.LIABILITY, { positionType = FinancialPositionType.LIABILITY }, label = { Text("Liability") })
                         FilterChip(positionType == FinancialPositionType.EQUITY, { positionType = FinancialPositionType.EQUITY }, label = { Text("Owner Capital") })
                     }
-                    OutlinedTextField(value = positionName, onValueChange = { positionName = it }, label = { Text("Name / Description") }, singleLine = true)
+                    OutlinedTextField(
+                        value = positionName,
+                        onValueChange = { positionName = it },
+                        label = { Text("Name / Description") },
+                        placeholder = {
+                            Text(
+                                when (positionType) {
+                                    FinancialPositionType.CASH -> "e.g. Cash in Hand, Bank Account"
+                                    FinancialPositionType.ASSET -> "e.g. Vehicle, Tools, Machinery, Stock"
+                                    FinancialPositionType.LIABILITY -> "e.g. Bank Loan, Supplier Balance"
+                                    FinancialPositionType.EQUITY -> "e.g. Opening Capital, Owner Investment"
+                                    else -> "Enter a name"
+                                }
+                            )
+                        },
+                        singleLine = true
+                    )
                     OutlinedTextField(value = positionAmount, onValueChange = { positionAmount = it }, label = { Text("Amount (" + profile.currencyCode + ")") }, singleLine = true)
                     OutlinedTextField(value = positionNotes, onValueChange = { positionNotes = it }, label = { Text("Notes (optional)") })
                 }
