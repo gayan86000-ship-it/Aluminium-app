@@ -368,4 +368,34 @@ interface BusinessOperationsDao {
     suspend fun updateReminder(item: BusinessReminderEntity)
     @Query("DELETE FROM business_reminders WHERE id = :id")
     suspend fun deleteReminder(id: Long)
+
+    @Query("DELETE FROM purchase_items")
+    suspend fun deleteAllPurchaseItems()
+    @Query("DELETE FROM inventory_movements")
+    suspend fun deleteAllInventoryMovements()
+    @Query("DELETE FROM project_costs")
+    suspend fun deleteAllProjectCosts()
+    @Query("DELETE FROM business_reminders")
+    suspend fun deleteAllReminders()
+    @Query("DELETE FROM purchases")
+    suspend fun deleteAllPurchases()
+    @Query("DELETE FROM projects")
+    suspend fun deleteAllProjects()
+    @Query("DELETE FROM inventory_items")
+    suspend fun deleteAllInventoryItems()
+    @Query("DELETE FROM suppliers")
+    suspend fun deleteAllSuppliers()
+
+    @Transaction
+    suspend fun deleteAllBusinessOperations() {
+        deleteAllPurchaseItems()
+        deleteAllInventoryMovements()
+        deleteAllProjectCosts()
+        deleteAllReminders()
+        deleteAllPurchases()
+        deleteAllProjects()
+        deleteAllInventoryItems()
+        deleteAllSuppliers()
+    }
+
 }
