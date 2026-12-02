@@ -635,8 +635,38 @@ class BackupManager(
                     )
                 }
 
+
+                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders")
+                val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
+                    SupplierEntity(id=o.optLong("id"), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val inventory = parseArray(root.optJSONArray("inventoryItems") ?: JSONArray()) { o ->
+                    InventoryItemEntity(id=o.optLong("id"), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val projects = parseArray(root.optJSONArray("projects") ?: JSONArray()) { o ->
+                    ProjectEntity(id=o.optLong("id"), projectCode=o.optString("projectCode"), name=o.optString("name"), customerId=if(o.isNull("customerId")) null else o.optLong("customerId"), customerName=o.optString("customerName"), location=o.optString("location"), startDateMillis=o.optLong("startDateMillis"), dueDateMillis=if(o.isNull("dueDateMillis")) null else o.optLong("dueDateMillis"), completedDateMillis=if(o.isNull("completedDateMillis")) null else o.optLong("completedDateMillis"), status=o.optString("status", "PENDING"), quotedAmount=o.optDouble("quotedAmount", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val projectCosts = parseArray(root.optJSONArray("projectCosts") ?: JSONArray()) { o ->
+                    ProjectCostEntity(id=o.optLong("id"), projectId=o.optLong("projectId"), category=o.optString("category", "Other"), description=o.optString("description"), amount=o.optDouble("amount", 0.0), quantity=o.optDouble("quantity", 1.0), unit=o.optString("unit"), costDateMillis=o.optLong("costDateMillis"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                }
+                val purchases = parseArray(root.optJSONArray("purchases") ?: JSONArray()) { o ->
+                    PurchaseEntity(id=o.optLong("id"), supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"), referenceNumber=o.optString("referenceNumber"), purchaseDateMillis=o.optLong("purchaseDateMillis"), subtotal=o.optDouble("subtotal", 0.0), discount=o.optDouble("discount", 0.0), totalAmount=o.optDouble("totalAmount", 0.0), paidAmount=o.optDouble("paidAmount", 0.0), paymentStatus=o.optString("paymentStatus", "UNPAID"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                }
+                val purchaseItems = parseArray(root.optJSONArray("purchaseItems") ?: JSONArray()) { o ->
+                    PurchaseItemEntity(id=o.optLong("id"), purchaseId=o.optLong("purchaseId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), description=o.optString("description"), quantity=o.optDouble("quantity", 1.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0))
+                }
+                val movements = parseArray(root.optJSONArray("inventoryMovements") ?: JSONArray()) { o ->
+                    InventoryMovementEntity(id=o.optLong("id"), inventoryItemId=o.optLong("inventoryItemId"), movementType=o.optString("movementType"), quantityChange=o.optDouble("quantityChange", 0.0), unitCost=o.optDouble("unitCost", 0.0), movementDateMillis=o.optLong("movementDateMillis"), projectId=if(o.isNull("projectId")) null else o.optLong("projectId"), purchaseId=if(o.isNull("purchaseId")) null else o.optLong("purchaseId"), notes=o.optString("notes"))
+                }
+                val reminders = parseArray(root.optJSONArray("businessReminders") ?: JSONArray()) { o ->
+                    BusinessReminderEntity(id=o.optLong("id"), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+
                 db.withTransaction {
                     db.financeDao().deleteAll()
+                    if (hasOperationsData) {
+                        db.businessOperationsDao().deleteAllBusinessOperations()
+                    }
                     db.financialPositionDao().deleteAll()
                     db.attendanceDao().deleteAll()
                     db.employeeDao().deleteAll()
@@ -655,6 +685,16 @@ class BackupManager(
                     attendance.forEach { db.attendanceDao().insertAttendance(it) }
                     finance.forEach { db.financeDao().insertTransaction(it) }
                     financialPositionItems.forEach { db.financialPositionDao().insert(it) }
+                    if (hasOperationsData) {
+                        suppliers.forEach { db.businessOperationsDao().insertSupplier(it) }
+                        inventory.forEach { db.businessOperationsDao().insertInventoryItem(it) }
+                        projects.forEach { db.businessOperationsDao().insertProject(it) }
+                        projectCosts.forEach { db.businessOperationsDao().insertProjectCost(it) }
+                        purchases.forEach { db.businessOperationsDao().insertPurchase(it) }
+                        if (purchaseItems.isNotEmpty()) db.businessOperationsDao().insertPurchaseItems(purchaseItems)
+                        movements.forEach { db.businessOperationsDao().insertInventoryMovement(it) }
+                        reminders.forEach { db.businessOperationsDao().insertReminder(it) }
+                    }
                 }
                 verification
             }
