@@ -810,6 +810,12 @@ fun BackupRestoreScreen(
                     Text("• Employees: ${result.employeeCount}")
                     Text("• Attendance Records: ${result.attendanceCount}")
                     Text("• Finance Transactions: ${result.financeCount}")
+                    if (result.inventoryCount + result.projectCount + result.supplierCount + result.reminderCount > 0) {
+                        Text("• Stock Items: ${result.inventoryCount}")
+                        Text("• Projects: ${result.projectCount}")
+                        Text("• Suppliers: ${result.supplierCount}")
+                        Text("• Reminders: ${result.reminderCount}")
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         "Restoring will replace your current local database records with this backup. Do you want to proceed?",
