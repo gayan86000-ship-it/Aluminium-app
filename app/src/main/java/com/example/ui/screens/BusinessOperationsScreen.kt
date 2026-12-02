@@ -93,7 +93,7 @@ fun BusinessOperationsScreen(
     var projectId by remember { mutableStateOf<Long?>(null) }
     var selectedReminder by remember { mutableStateOf<BusinessReminderEntity?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     fun resetForm(type: String) {
         dialog = type
@@ -102,7 +102,7 @@ fun BusinessOperationsScreen(
         customerName = ""; location = ""; quotedAmount = ""
         dueDate = LocalDate.now().plusDays(7).toString()
         description = ""; amount = ""; supplierId = null; inventoryId = null
-        projectId = projects.firstOrNull()?.id; selectedReminder = null; error = null
+        projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,7 +154,7 @@ fun BusinessOperationsScreen(
                                 Text("SKU: " + item.sku.ifBlank { "Not set" } + " • " + item.category)
                                 Text("In stock: " + item.quantityOnHand + " " + item.unit + " • Reorder at: " + item.reorderLevel)
                                 Text("Cost: " + item.averageCost + " " + currencyCode + " • Sale: " + item.salePrice + " " + currencyCode)
-                                if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.error)
+                                if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.formError)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
                                     TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
@@ -173,7 +173,7 @@ fun BusinessOperationsScreen(
                                 Text(p.customerName + " • " + p.location)
                                 Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
                                 Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
-                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.formError)
                                 Row { TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
                             }
                         }
@@ -290,7 +290,7 @@ fun BusinessOperationsScreen(
                             OpsField(dueDate, { dueDate = it }, "Due date (YYYY-MM-DD)")
                         }
                     }
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    formError?.let { Text(it, color = MaterialTheme.colorScheme.formError) }
                 }
             },
             confirmButton = {
@@ -302,9 +302,9 @@ fun BusinessOperationsScreen(
                                 onSaveInventory(InventoryItemEntity(sku = sku, name = name, category = category.ifBlank { "General" }, unit = unit.ifBlank { "pcs" }, quantityOnHand = quantity.toDoubleOrNull() ?: 0.0, reorderLevel = reorder.toDoubleOrNull() ?: 0.0, averageCost = costPrice.toDoubleOrNull() ?: 0.0, salePrice = salePrice.toDoubleOrNull() ?: 0.0))
                             }
                             "stockout" -> {
-                                val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
+                                val qty = quantity.toDoubleOrNull() ?: formError("Enter a valid quantity.")
                                 require(qty > 0.0) { "Quantity must be greater than zero." }
-                                val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
+                                val item = inventory.firstOrNull { it.id == inventoryId } ?: formError("Select a stock item.")
                                 onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = null, notes = description))
                             }
                             "project" -> {
@@ -317,17 +317,17 @@ fun BusinessOperationsScreen(
                                 onSaveSupplier(SupplierEntity(name = name, phone = phone, address = address, notes = description))
                             }
                             "purchase" -> {
-                                val qty = quantity.toDoubleOrNull() ?: error("Enter quantity.")
-                                val unitCost = costPrice.toDoubleOrNull() ?: error("Enter unit cost.")
+                                val qty = quantity.toDoubleOrNull() ?: formError("Enter quantity.")
+                                val unitCost = costPrice.toDoubleOrNull() ?: formError("Enter unit cost.")
                                 require(qty > 0.0 && unitCost >= 0.0) { "Enter valid quantity and cost." }
                                 val itemName = inventory.firstOrNull { it.id == inventoryId }?.name ?: description.ifBlank { "Materials" }
                                 val total = qty * unitCost
                                 onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
                             }
                             "cost" -> {
-                                val pid = projectId ?: error("Choose a project.")
+                                val pid = projectId ?: formError("Choose a project.")
                                 require(description.isNotBlank()) { "Enter a description." }
-                                val value = amount.toDoubleOrNull() ?: error("Enter a valid amount.")
+                                val value = amount.toDoubleOrNull() ?: formError("Enter a valid amount.")
                                 require(value >= 0.0) { "Amount cannot be negative." }
                                 onSaveCost(ProjectCostEntity(projectId = pid, category = category.ifBlank { "Other" }, description = description, amount = value))
                             }
@@ -338,7 +338,7 @@ fun BusinessOperationsScreen(
                             }
                         }
                         dialog = ""
-                    } catch (e: Exception) { error = e.message ?: "Please check the details." }
+                    } catch (e: Exception) { formError = e.message ?: "Please check the details." }
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Cancel") } }
