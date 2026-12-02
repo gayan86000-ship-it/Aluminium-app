@@ -10,6 +10,7 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
@@ -67,6 +68,7 @@ class BusinessRepository(
     private val employeeDao = db.employeeDao()
     private val attendanceDao = db.attendanceDao()
     private val financeDao = db.financeDao()
+    private val financialPositionDao = db.financialPositionDao()
 
     // --- Business Profile ---
     val businessProfile: Flow<BusinessProfileEntity> = profileDao.observeProfile()
@@ -662,6 +664,22 @@ class BusinessRepository(
             attendanceDao.deleteAttendanceById(attendanceId)
         }
     }
+
+    // --- Balance sheet position records ---
+    val allFinancialPositionItems: Flow<List<FinancialPositionItemEntity>> = financialPositionDao.observeAll()
+
+    suspend fun saveFinancialPositionItem(item: FinancialPositionItemEntity): Result<Long> = runCatching {
+        require(item.type in setOf("CASH", "ASSET", "LIABILITY", "EQUITY")) { "Invalid balance sheet category." }
+        require(item.name.isNotBlank()) { "Enter a name or description." }
+        require(item.amount > 0.0) { "Amount must be greater than zero." }
+        val prepared = item.copy(name = item.name.trim(), amount = Formatters.roundCurrency(item.amount), notes = item.notes.trim(), updatedAt = System.currentTimeMillis())
+        if (prepared.id == 0L) financialPositionDao.insert(prepared) else {
+            financialPositionDao.update(prepared)
+            prepared.id
+        }
+    }
+
+    suspend fun deleteFinancialPositionItem(id: Long) { financialPositionDao.deleteById(id) }
 
     // --- Finance (Income & Expenses) ---
     val allFinanceTransactions: Flow<List<FinanceTransactionEntity>> =

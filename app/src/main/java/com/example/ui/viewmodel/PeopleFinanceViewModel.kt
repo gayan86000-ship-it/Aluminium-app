@@ -9,6 +9,7 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.QuotationWithDetails
 import com.example.data.repository.MonthlyPayrollSummary
@@ -44,6 +45,9 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
 
     val allAttendance: StateFlow<List<AttendanceEntity>> = repository.allAttendance
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allFinancialPositionItems: StateFlow<List<FinancialPositionItemEntity>> =
+        repository.allFinancialPositionItems.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allFinanceTransactions: StateFlow<List<FinanceTransactionEntity>> =
         repository.allFinanceTransactions
@@ -233,6 +237,19 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
             repository.deleteFinanceTransaction(tx)
             _message.value = "Transaction deleted."
         }
+    }
+
+    fun saveFinancialPositionItem(item: FinancialPositionItemEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveFinancialPositionItem(item).onSuccess {
+                _message.value = "Balance sheet record saved."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Unable to save balance sheet record." }
+        }
+    }
+
+    fun deleteFinancialPositionItem(id: Long) {
+        viewModelScope.launch { repository.deleteFinancialPositionItem(id); _message.value = "Balance sheet record deleted." }
     }
 
     // --- Reports PDF Export ---

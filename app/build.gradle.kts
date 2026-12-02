@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.alawalaaluminium.mzkqrw"
+    applicationId = "com.aistudio.alawalaaluminium.mzkqrw.migrated"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = providers.gradleProperty("appVersionCode").orElse("1").get().toInt()
+    versionName = "1.0.${providers.gradleProperty("appVersionCode").orElse("1").get()}"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

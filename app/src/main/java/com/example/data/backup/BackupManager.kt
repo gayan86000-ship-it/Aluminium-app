@@ -9,6 +9,7 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.InvoicePaymentEntity
@@ -234,6 +235,20 @@ class BackupManager(
                         put("notes", a.notes)
                         put("createdAt", a.createdAt)
                         put("updatedAt", a.updatedAt)
+                    })
+                }
+            })
+
+            put("financialPositionItems", JSONArray().apply {
+                db.financialPositionDao().getAll().forEach { item ->
+                    put(JSONObject().apply {
+                        put("id", item.id)
+                        put("type", item.type)
+                        put("name", item.name)
+                        put("amount", item.amount)
+                        put("asOfDateMillis", item.asOfDateMillis)
+                        put("notes", item.notes)
+                        put("updatedAt", item.updatedAt)
                     })
                 }
             })
@@ -506,6 +521,18 @@ class BackupManager(
                     )
                 }
 
+                val financialPositionItems = parseArray(root.optJSONArray("financialPositionItems") ?: JSONArray()) { o ->
+                    FinancialPositionItemEntity(
+                        id = o.optLong("id", 0L),
+                        type = o.getString("type"),
+                        name = o.getString("name"),
+                        amount = o.optDouble("amount", 0.0),
+                        asOfDateMillis = o.optLong("asOfDateMillis", System.currentTimeMillis()),
+                        notes = o.optString("notes"),
+                        updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
+                    )
+                }
+
                 val finance = parseArray(root.getJSONArray("financeTransactions")) { o ->
                     FinanceTransactionEntity(
                         id = o.getLong("id"),
@@ -529,6 +556,7 @@ class BackupManager(
 
                 db.withTransaction {
                     db.financeDao().deleteAll()
+                    db.financialPositionDao().deleteAll()
                     db.attendanceDao().deleteAll()
                     db.employeeDao().deleteAll()
                     db.quotationDao().deleteAllQuotations()
@@ -545,6 +573,7 @@ class BackupManager(
                     employees.forEach { db.employeeDao().insertEmployee(it) }
                     attendance.forEach { db.attendanceDao().insertAttendance(it) }
                     finance.forEach { db.financeDao().insertTransaction(it) }
+                    financialPositionItems.forEach { db.financialPositionDao().insert(it) }
                 }
                 verification
             }

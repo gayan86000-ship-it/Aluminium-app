@@ -305,3 +305,23 @@ data class FinanceTransactionEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val syncStatus: String = SyncStatus.LOCAL_PENDING
 )
+
+/** Opening balances and balance-sheet position entries. */
+@Entity(tableName = "financial_position_items", indices = [Index(value = ["type", "asOfDateMillis"])])
+data class FinancialPositionItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val name: String,
+    val amount: Double,
+    val asOfDateMillis: Long = System.currentTimeMillis(),
+    val notes: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+object FinancialPositionType {
+    const val CASH = "CASH"
+    const val BANK = "BANK"
+    const val ASSET = "ASSET"
+    const val LIABILITY = "LIABILITY"
+    const val EQUITY = "EQUITY"
+}

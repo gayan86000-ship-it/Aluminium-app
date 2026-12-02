@@ -1,17 +1,18 @@
-
 name: Build Alawala Aluminium APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/google-drive-auto-backup]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ALAWALA_KEYSTORE_BASE64: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +25,19 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Create debug key
+      # Once ALAWALA_DEBUG_KEYSTORE_BASE64 is configured in repository Actions secrets,
+      # every build uses the same signing certificate and can update the installed app.
+      - name: Restore stable signing key
+        if: ${{ env.ALAWALA_KEYSTORE_BASE64 != '' }}
         run: |
+          echo "$ALAWALA_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey
+
+      # Temporary fallback so existing CI builds continue to work until the secret is configured.
+      - name: Create temporary debug key (updates will not be compatible)
+        if: ${{ env.ALAWALA_KEYSTORE_BASE64 == '' }}
+        run: |
+          echo "::warning::ALAWALA_DEBUG_KEYSTORE_BASE64 is not configured. This APK will not update an APK signed by another key."
           keytool -genkeypair -v \
             -keystore debug.keystore \
             -storepass android \
@@ -35,16 +47,26 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000
 
       - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon -PappVersionCode=${{ github.run_number }} :app:assembleDebug
 
       - name: Run tests
-        continue-on-error: true
         run: gradle --no-daemon :app:testDebugUnitTest
 
-      - name: Upload APK
+      - name: Prepare release APK
+        run: cp app/build/outputs/apk/debug/*.apk Alawala-Aluminium.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Alawala-Aluminium-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: Alawala-Aluminium.apk
           retention-days: 14
-          
+
+      - name: Publish update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ github.run_number }}
+          name: Alawala Aluminium v${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: Alawala-Aluminium.apk

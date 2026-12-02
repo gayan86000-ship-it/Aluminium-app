@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class AlawalaBusinessLogicTest {
 
     private lateinit var context: Context

@@ -56,6 +56,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.QuickAdvanceDialog
 import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.AccountsMenuScreen
+import com.example.ui.screens.FinancialPositionCategoryScreen
 import com.example.ui.screens.CustomerDetailScreen
 import com.example.ui.screens.CustomersScreen
 import com.example.ui.screens.DailyAttendanceScreen
@@ -63,6 +65,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DocumentsHistoryScreen
 import com.example.ui.screens.EmployeeDetailScreen
 import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.FinancialStatementsScreen
 import com.example.ui.screens.InvoiceEditorScreen
 import com.example.ui.screens.InvoicePreviewScreen
 import com.example.ui.screens.MonthlyPayrollReportScreen
@@ -81,6 +84,9 @@ object Routes {
     const val CUSTOMERS = "customers"
     const val PAYROLL = "payroll"
     const val FINANCE = "finance"
+    const val ACCOUNTS_MENU = "accounts_menu"
+    const val ACCOUNT_CATEGORY = "account_category/{category}"
+    fun accountCategory(category: String) = "account_category/$category"
     const val SETTINGS = "settings"
 
     const val INVOICE_EDITOR = "invoice_editor?invoiceId={invoiceId}&duplicateFromId={duplicateFromId}&fromQuoteId={fromQuoteId}&customerId={customerId}"
@@ -92,6 +98,7 @@ object Routes {
     const val DAILY_ATTENDANCE = "daily_attendance?attendanceId={attendanceId}"
     const val MONTHLY_PAYROLL = "monthly_payroll"
     const val REPORTS = "reports"
+    const val FINANCIAL_STATEMENTS = "financial_statements"
     const val BACKUP_RESTORE = "backup_restore"
 
     fun invoiceEditor(
@@ -180,6 +187,7 @@ fun AppNavigation(
     val allEmployees by peopleFinanceViewModel.allEmployees.collectAsStateWithLifecycle()
     val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
     val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
+    val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
     val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
     val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
 
@@ -350,7 +358,30 @@ fun AppNavigation(
                                 currencyCode = profile.currencyCode,
                                 onSaveTransaction = { peopleFinanceViewModel.saveFinanceTransaction(it) },
                                 onDeleteTransaction = { peopleFinanceViewModel.deleteFinanceTransaction(it) },
-                                onOpenReports = { navController.navigate(Routes.REPORTS) }
+                                onOpenReports = { navController.navigate(Routes.REPORTS) },
+                                onOpenAccounts = { navController.navigate(Routes.ACCOUNTS_MENU) }
+                            )
+                        }
+
+                        composable(Routes.ACCOUNTS_MENU) {
+                            AccountsMenuScreen(
+                                onOpenCategory = { category -> navController.navigate(Routes.accountCategory(category)) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.ACCOUNT_CATEGORY,
+                            arguments = listOf(navArgument("category") { type = NavType.StringType })
+                        ) { entry ->
+                            val category = entry.arguments?.getString("category").orEmpty()
+                            FinancialPositionCategoryScreen(
+                                category = category,
+                                items = allFinancialPositionItems,
+                                currencyCode = profile.currencyCode,
+                                onSave = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDelete = peopleFinanceViewModel::deleteFinancialPositionItem,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -590,6 +621,21 @@ fun AppNavigation(
                                 quotations = allQuotations,
                                 attendance = allAttendance,
                                 financeTransactions = allFinance,
+                                onExportPdf = peopleFinanceViewModel::exportReportPdf,
+                                onOpenFinancialStatements = { navController.navigate(Routes.FINANCIAL_STATEMENTS) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.FINANCIAL_STATEMENTS) {
+                            FinancialStatementsScreen(
+                                profile = profile,
+                                invoices = allInvoices,
+                                attendance = allAttendance,
+                                financeTransactions = allFinance,
+                                financialPositionItems = allFinancialPositionItems,
+                                onSavePositionItem = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDeletePositionItem = peopleFinanceViewModel::deleteFinancialPositionItem,
                                 onExportPdf = peopleFinanceViewModel::exportReportPdf,
                                 onBack = { navController.popBackStack() }
                             )
