@@ -102,20 +102,25 @@ class CloudflareSyncGateway {
 
     suspend fun uploadData(baseUrl: String, token: String, backupJson: String): String =
         withContext(Dispatchers.IO) {
-            val data = JSONObject(backupJson)
-            val response = request(baseUrl, "/data", "PUT", JSONObject().put("data", data), token)
+            val current = request(baseUrl, "/data", "GET", token = token)
+            val existingData = current.optJSONObject("data") ?: JSONObject()
+            // Preserve the existing web app's settings/docs/inventory/payroll records.
+            // Android data is stored in a namespaced child key instead of replacing the shared JSON root.
+            val mergedData = JSONObject(existingData.toString())
+                .put("androidAppBackup", JSONObject(backupJson))
+            val response = request(baseUrl, "/data", "PUT", JSONObject().put("data", mergedData), token)
             response.optString("savedAt")
         }
 
     suspend fun downloadData(baseUrl: String, token: String): String =
         withContext(Dispatchers.IO) {
             val response = request(baseUrl, "/data", "GET", token = token)
-            val data = response.opt("data")
-            if (data == null || data == JSONObject.NULL) {
-                throw IllegalStateException("There is no saved cloud backup for this account yet.")
-            }
-            (data as? JSONObject)?.toString()
-                ?: throw IllegalStateException("Cloud backup data has an unsupported format.")
+            val cloudData = response.optJSONObject("data")
+                ?: throw IllegalStateException("There is no saved cloud backup for this account yet.")
+            val androidBackup = cloudData.optJSONObject("androidAppBackup")
+                ?: if (cloudData.optString("appIdentifier") == "AlawalaAluminiumBackup") cloudData else null
+            androidBackup?.toString()
+                ?: throw IllegalStateException("No Android app backup exists in the cloud account yet. Upload this phone's data first.")
         }
 
     suspend fun sendEmailBackup(baseUrl: String, token: String): String =
