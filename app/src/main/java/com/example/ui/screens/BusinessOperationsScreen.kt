@@ -85,6 +85,7 @@ fun BusinessOperationsScreen(
     var customerName by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     var quotedAmount by remember { mutableStateOf("") }
+    var projectStatus by remember { mutableStateOf("PENDING") }
     var dueDate by remember { mutableStateOf(LocalDate.now().plusDays(7).toString()) }
     var description by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -99,7 +100,7 @@ fun BusinessOperationsScreen(
         dialog = type
         name = ""; sku = ""; category = ""; unit = "pcs"; quantity = ""
         reorder = "0"; costPrice = ""; salePrice = ""; phone = ""; address = ""
-        customerName = ""; location = ""; quotedAmount = ""
+        customerName = ""; location = ""; quotedAmount = ""; projectStatus = "PENDING"
         dueDate = LocalDate.now().plusDays(7).toString()
         description = ""; amount = ""; supplierId = null; inventoryId = null
         projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
@@ -174,7 +175,7 @@ fun BusinessOperationsScreen(
                                 Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
                                 Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
                                 Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                Row { TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
+                                Row { TextButton(onClick = { onSaveProject(p.copy(status = when (p.status) { "PENDING" -> "STARTED"; "STARTED" -> "IN_PROGRESS"; "IN_PROGRESS" -> "COMPLETED"; else -> "PENDING" })) }) { Text("Next Status") }; TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
                             }
                         }
                     }
@@ -254,6 +255,14 @@ fun BusinessOperationsScreen(
                             OpsField(location, { location = it }, "Site location")
                             OpsField(quotedAmount, { quotedAmount = it }, "Quoted amount", true)
                             OpsField(dueDate, { dueDate = it }, "Due date (YYYY-MM-DD)")
+                            Text("Status: " + projectStatus)
+                            var statusMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { statusMenu = true }) { Text("Choose project status") }
+                            DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                                listOf("PENDING", "STARTED", "IN_PROGRESS", "COMPLETED").forEach { status ->
+                                    DropdownMenuItem(text = { Text(status.replace("_", " ")) }, onClick = { projectStatus = status; statusMenu = false })
+                                }
+                            }
                         }
                         "supplier" -> {
                             OpsField(name, { name = it }, "Supplier / company name")
@@ -320,7 +329,7 @@ fun BusinessOperationsScreen(
                             "project" -> {
                                 require(name.isNotBlank()) { "Enter project name." }
                                 val due = runCatching { LocalDate.parse(dueDate).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
-                                onSaveProject(ProjectEntity(name = name, customerName = customerName, location = location, quotedAmount = quotedAmount.toDoubleOrNull() ?: 0.0, dueDateMillis = due, notes = if (phone.isBlank()) "" else "Customer phone: " + phone))
+                                onSaveProject(ProjectEntity(name = name, customerName = customerName, location = location, quotedAmount = quotedAmount.toDoubleOrNull() ?: 0.0, dueDateMillis = due, status = projectStatus, notes = if (phone.isBlank()) "" else "Customer phone: " + phone))
                             }
                             "supplier" -> {
                                 require(name.isNotBlank()) { "Enter supplier name." }
