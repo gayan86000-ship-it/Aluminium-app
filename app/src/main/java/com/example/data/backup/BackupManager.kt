@@ -42,6 +42,10 @@ data class BackupVerificationResult(
     val employeeCount: Int = 0,
     val attendanceCount: Int = 0,
     val financeCount: Int = 0,
+    val inventoryCount: Int = 0,
+    val projectCount: Int = 0,
+    val supplierCount: Int = 0,
+    val reminderCount: Int = 0,
     val errorMessage: String? = null
 )
 
@@ -421,7 +425,11 @@ class BackupManager(
                 quotationCount = root.getJSONArray("quotations").length(),
                 employeeCount = root.getJSONArray("employees").length(),
                 attendanceCount = root.getJSONArray("attendance").length(),
-                financeCount = root.getJSONArray("financeTransactions").length()
+                financeCount = root.getJSONArray("financeTransactions").length(),
+                inventoryCount = root.optJSONArray("inventoryItems")?.length() ?: 0,
+                projectCount = root.optJSONArray("projects")?.length() ?: 0,
+                supplierCount = root.optJSONArray("suppliers")?.length() ?: 0,
+                reminderCount = root.optJSONArray("businessReminders")?.length() ?: 0
             )
         } catch (e: Exception) {
             BackupVerificationResult(
