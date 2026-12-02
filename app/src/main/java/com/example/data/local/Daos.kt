@@ -275,3 +275,97 @@ interface FinancialPositionDao {
     @Query("DELETE FROM financial_position_items")
     suspend fun deleteAll()
 }
+
+
+@Dao
+interface BusinessOperationsDao {
+    @Query("SELECT * FROM inventory_items ORDER BY name COLLATE NOCASE")
+    fun observeInventory(): Flow<List<InventoryItemEntity>>
+    @Query("SELECT * FROM inventory_items ORDER BY id")
+    suspend fun getInventory(): List<InventoryItemEntity>
+    @Query("SELECT * FROM inventory_items WHERE id = :id")
+    suspend fun getInventoryItem(id: Long): InventoryItemEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInventoryItem(item: InventoryItemEntity): Long
+    @Update
+    suspend fun updateInventoryItem(item: InventoryItemEntity)
+    @Query("DELETE FROM inventory_items WHERE id = :id")
+    suspend fun deleteInventoryItem(id: Long)
+
+    @Query("SELECT * FROM suppliers ORDER BY name COLLATE NOCASE")
+    fun observeSuppliers(): Flow<List<SupplierEntity>>
+    @Query("SELECT * FROM suppliers ORDER BY id")
+    suspend fun getSuppliers(): List<SupplierEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSupplier(item: SupplierEntity): Long
+    @Update
+    suspend fun updateSupplier(item: SupplierEntity)
+    @Query("DELETE FROM suppliers WHERE id = :id")
+    suspend fun deleteSupplier(id: Long)
+
+    @Query("SELECT * FROM projects ORDER BY updatedAt DESC, id DESC")
+    fun observeProjects(): Flow<List<ProjectEntity>>
+    @Query("SELECT * FROM projects ORDER BY id")
+    suspend fun getProjects(): List<ProjectEntity>
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun getProject(id: Long): ProjectEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProject(item: ProjectEntity): Long
+    @Update
+    suspend fun updateProject(item: ProjectEntity)
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun deleteProject(id: Long)
+
+    @Query("SELECT * FROM project_costs ORDER BY costDateMillis DESC, id DESC")
+    fun observeProjectCosts(): Flow<List<ProjectCostEntity>>
+    @Query("SELECT * FROM project_costs ORDER BY id")
+    suspend fun getProjectCosts(): List<ProjectCostEntity>
+    @Query("SELECT * FROM project_costs WHERE projectId = :projectId ORDER BY costDateMillis DESC")
+    fun observeCostsForProject(projectId: Long): Flow<List<ProjectCostEntity>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProjectCost(item: ProjectCostEntity): Long
+    @Update
+    suspend fun updateProjectCost(item: ProjectCostEntity)
+    @Query("DELETE FROM project_costs WHERE id = :id")
+    suspend fun deleteProjectCost(id: Long)
+
+    @Query("SELECT * FROM purchases ORDER BY purchaseDateMillis DESC, id DESC")
+    fun observePurchases(): Flow<List<PurchaseEntity>>
+    @Query("SELECT * FROM purchases ORDER BY id")
+    suspend fun getPurchases(): List<PurchaseEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPurchase(item: PurchaseEntity): Long
+    @Update
+    suspend fun updatePurchase(item: PurchaseEntity)
+    @Query("DELETE FROM purchases WHERE id = :id")
+    suspend fun deletePurchase(id: Long)
+
+    @Query("SELECT * FROM purchase_items ORDER BY purchaseId, id")
+    suspend fun getPurchaseItems(): List<PurchaseItemEntity>
+    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId ORDER BY id")
+    suspend fun getItemsForPurchase(purchaseId: Long): List<PurchaseItemEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPurchaseItems(items: List<PurchaseItemEntity>)
+    @Query("DELETE FROM purchase_items WHERE purchaseId = :purchaseId")
+    suspend fun deletePurchaseItems(purchaseId: Long)
+
+    @Query("SELECT * FROM inventory_movements ORDER BY movementDateMillis DESC, id DESC")
+    fun observeInventoryMovements(): Flow<List<InventoryMovementEntity>>
+    @Query("SELECT * FROM inventory_movements ORDER BY id")
+    suspend fun getInventoryMovements(): List<InventoryMovementEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInventoryMovement(item: InventoryMovementEntity): Long
+    @Query("DELETE FROM inventory_movements WHERE id = :id")
+    suspend fun deleteInventoryMovement(id: Long)
+
+    @Query("SELECT * FROM business_reminders ORDER BY isCompleted ASC, dueAtMillis ASC")
+    fun observeReminders(): Flow<List<BusinessReminderEntity>>
+    @Query("SELECT * FROM business_reminders ORDER BY id")
+    suspend fun getReminders(): List<BusinessReminderEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReminder(item: BusinessReminderEntity): Long
+    @Update
+    suspend fun updateReminder(item: BusinessReminderEntity)
+    @Query("DELETE FROM business_reminders WHERE id = :id")
+    suspend fun deleteReminder(id: Long)
+}
