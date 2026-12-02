@@ -3,7 +3,7 @@ name: Build Alawala Aluminium APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/google-drive-auto-backup]
+    branches: [main, feature/google-drive-auto-backup, feature/business-management-suite]
 
 permissions:
   contents: write
