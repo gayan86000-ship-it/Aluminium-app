@@ -10,6 +10,14 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.SupplierEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.InvoicePaymentEntity
@@ -42,7 +50,7 @@ class BackupManager(
     private val db: AlawalaDatabase
 ) {
     companion object {
-        private const val FORMAT_VERSION = 1
+        private const val FORMAT_VERSION = 2
         private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
@@ -57,6 +65,15 @@ class BackupManager(
         val employees = db.employeeDao().getAllEmployees()
         val attendance = db.attendanceDao().getAllAttendance()
         val finance = db.financeDao().getAllTransactions()
+        val ops = db.businessOperationsDao()
+        val inventory = ops.getInventory()
+        val suppliers = ops.getSuppliers()
+        val projects = ops.getProjects()
+        val projectCosts = ops.getProjectCosts()
+        val purchases = ops.getPurchases()
+        val purchaseItems = ops.getPurchaseItems()
+        val inventoryMovements = ops.getInventoryMovements()
+        val reminders = ops.getReminders()
 
         val root = JSONObject().apply {
             put("appIdentifier", APP_IDENTIFIER)
@@ -274,6 +291,70 @@ class BackupManager(
                         put("updatedAt", f.updatedAt)
                     })
                 }
+            })
+
+            put("suppliers", JSONArray().apply {
+                suppliers.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("name", x.name); put("phone", x.phone); put("whatsapp", x.whatsapp)
+                    put("address", x.address); put("email", x.email); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("inventoryItems", JSONArray().apply {
+                inventory.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("sku", x.sku); put("name", x.name); put("category", x.category)
+                    put("unit", x.unit); put("quantityOnHand", x.quantityOnHand); put("reorderLevel", x.reorderLevel)
+                    put("averageCost", x.averageCost); put("salePrice", x.salePrice); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("projects", JSONArray().apply {
+                projects.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("projectCode", x.projectCode); put("name", x.name)
+                    put("customerId", x.customerId ?: JSONObject.NULL); put("customerName", x.customerName)
+                    put("location", x.location); put("startDateMillis", x.startDateMillis)
+                    put("dueDateMillis", x.dueDateMillis ?: JSONObject.NULL)
+                    put("completedDateMillis", x.completedDateMillis ?: JSONObject.NULL)
+                    put("status", x.status); put("quotedAmount", x.quotedAmount); put("notes", x.notes)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("projectCosts", JSONArray().apply {
+                projectCosts.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("projectId", x.projectId); put("category", x.category)
+                    put("description", x.description); put("amount", x.amount); put("quantity", x.quantity)
+                    put("unit", x.unit); put("costDateMillis", x.costDateMillis)
+                    put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL); put("notes", x.notes); put("createdAt", x.createdAt)
+                }) }
+            })
+            put("purchases", JSONArray().apply {
+                purchases.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName)
+                    put("referenceNumber", x.referenceNumber); put("purchaseDateMillis", x.purchaseDateMillis)
+                    put("subtotal", x.subtotal); put("discount", x.discount); put("totalAmount", x.totalAmount)
+                    put("paidAmount", x.paidAmount); put("paymentStatus", x.paymentStatus); put("notes", x.notes); put("createdAt", x.createdAt)
+                }) }
+            })
+            put("purchaseItems", JSONArray().apply {
+                purchaseItems.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("purchaseId", x.purchaseId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
+                    put("description", x.description); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
+                }) }
+            })
+            put("inventoryMovements", JSONArray().apply {
+                inventoryMovements.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("inventoryItemId", x.inventoryItemId); put("movementType", x.movementType)
+                    put("quantityChange", x.quantityChange); put("unitCost", x.unitCost); put("movementDateMillis", x.movementDateMillis)
+                    put("projectId", x.projectId ?: JSONObject.NULL); put("purchaseId", x.purchaseId ?: JSONObject.NULL); put("notes", x.notes)
+                }) }
+            })
+            put("businessReminders", JSONArray().apply {
+                reminders.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("title", x.title); put("description", x.description); put("reminderType", x.reminderType)
+                    put("dueAtMillis", x.dueAtMillis); put("relatedProjectId", x.relatedProjectId ?: JSONObject.NULL)
+                    put("relatedCustomerId", x.relatedCustomerId ?: JSONObject.NULL); put("isCompleted", x.isCompleted)
+                    put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
             })
         }
         root.toString(2)
