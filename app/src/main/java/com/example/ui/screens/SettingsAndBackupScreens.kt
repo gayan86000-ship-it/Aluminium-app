@@ -1,6 +1,15 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -412,6 +421,94 @@ fun SettingsScreen(
                             Text("Check Host")
                         }
                     }
+                }
+            }
+        }
+
+        // App update checker (release APKs are published by the GitHub Actions workflow)
+        item {
+            var updateMessage by remember { mutableStateOf("Check whether a newer version is available.") }
+            var updateUrl by remember { mutableStateOf<String?>(null) }
+            var checkingUpdate by remember { mutableStateOf(false) }
+            val updateScope = rememberCoroutineScope()
+            val context = LocalContext.current
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("App Updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(updateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (checkingUpdate) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = {
+                            checkingUpdate = true
+                            updateUrl = null
+                            updateScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val connection = URL("https://api.github.com/repos/gayan86000-ship-it/Aluminium-app/releases/latest").openConnection()
+                                        connection.connectTimeout = 12000
+                                        connection.readTimeout = 12000
+                                        connection.setRequestProperty("Accept", "application/vnd.github+json")
+                                        val json = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
+                                        val tag = json.optString("tag_name")
+                                        val latest = tag.removePrefix("app-v").toLongOrNull()
+                                            ?: error("Release version information is invalid.")
+                                        val current = if (Build.VERSION.SDK_INT >= 28) {
+                                            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+                                        } else {
+                                            @Suppress("DEPRECATION")
+                                            context.packageManager.getPackageInfo(context.packageName, 0).versionCode.toLong()
+                                        }
+                                        val apk = json.optJSONArray("assets")?.let { assets ->
+                                            (0 until assets.length()).map { assets.getJSONObject(it) }
+                                                .firstOrNull { it.optString("name") == "Alawala-Aluminium.apk" }
+                                                ?.optString("browser_download_url")
+                                        }.orEmpty()
+                                        Triple(latest, current, apk)
+                                    }
+                                }
+                                checkingUpdate = false
+                                result.onSuccess { (latest, current, apk) ->
+                                    if (latest > current && apk.isNotBlank()) {
+                                        updateUrl = apk
+                                        updateMessage = "Version $latest is available. Tap Update to download and install it."
+                                    } else {
+                                        updateMessage = "Your app is up to date (version $current)."
+                                    }
+                                }.onFailure {
+                                    updateMessage = "Could not check for updates. Please check your internet connection and try again."
+                                }
+                            }
+                        },
+                        enabled = !checkingUpdate,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (checkingUpdate) "Checking..." else "Check for Updates")
+                    }
+                    updateUrl?.let { apkUrl ->
+                        Button(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Update")
+                        }
+                    }
+                    Text(
+                        "Your invoices and customer records stay on the phone when you install an update. Android will ask you to confirm installation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
