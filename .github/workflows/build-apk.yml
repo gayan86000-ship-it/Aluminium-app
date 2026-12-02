@@ -49,8 +49,20 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon -PappVersionCode=${{ github.run_number }} :app:assembleDebug
 
-      - name: Run tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Run tests (retry transient dependency/network failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Running unit tests (attempt $attempt of 3)"
+            if gradle --no-daemon :app:testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Unit tests failed; retrying in 20 seconds in case of a transient Maven/network issue."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Prepare release APK
         run: cp app/build/outputs/apk/debug/*.apk Alawala-Aluminium.apk
