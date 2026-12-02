@@ -427,7 +427,7 @@ fun SettingsScreen(
 
         // App update checker (release APKs are published by the GitHub Actions workflow)
         item {
-            var updateMessage by remember { mutableStateOf("Check whether a newer version is available.") }
+            var updateMessage by remember { mutableStateOf("Check for the newest Alawala Aluminium app version.") }
             var updateUrl by remember { mutableStateOf<String?>(null) }
             var checkingUpdate by remember { mutableStateOf(false) }
             val updateScope = rememberCoroutineScope()
