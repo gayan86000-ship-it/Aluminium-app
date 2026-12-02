@@ -732,7 +732,7 @@ fun BackupRestoreScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Manual Database Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Export all invoices, quotations, customers, employees, attendance, payroll, expenses, and business settings into a verified JSON backup file.",
+                            "Export invoices, quotations, customers, employees, payroll, finance, stock, projects, suppliers, purchases, material movements, reminders, and business settings into a verified JSON backup file.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
