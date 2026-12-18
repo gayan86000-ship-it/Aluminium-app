@@ -382,9 +382,6 @@ fun InvoiceEditorScreen(
                     }
                 }
             }
-                    }
-                }
-            }
 
             // Items Header
             item {
