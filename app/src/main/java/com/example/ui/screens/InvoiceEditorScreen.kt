@@ -296,7 +296,7 @@ fun InvoiceEditorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("02  Customer & Project Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("02  Customer Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (customers.isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { showCustomerPicker = true }) {
@@ -349,6 +349,15 @@ fun InvoiceEditorScreen(
                             maxLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                }
+            }
+
+            // Project details are kept separate from customer contact details.
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("03  Project Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = projectName,
                             onValueChange = { projectName = it },
@@ -373,6 +382,9 @@ fun InvoiceEditorScreen(
                     }
                 }
             }
+                    }
+                }
+            }
 
             // Items Header
             item {
@@ -381,7 +393,7 @@ fun InvoiceEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("03  Items & Services (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("04  Items & Services (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedButton(
                         onClick = { lineItems.add(EditableLineItem()) },
                         modifier = Modifier.testTag("add_invoice_item_btn")
@@ -454,7 +466,7 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("04  Payments & Total", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("05  Payments & Total", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = discountText,
@@ -512,7 +524,7 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("05  Notes & Signatures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("06  Notes & Signatures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
@@ -607,7 +619,7 @@ fun InvoiceEditorScreen(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("06  Save & Preview Invoice")
+                    Text("07  Save & Preview Invoice")
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }
