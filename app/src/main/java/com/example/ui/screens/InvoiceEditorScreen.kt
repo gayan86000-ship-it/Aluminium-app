@@ -266,7 +266,7 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Invoice Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("01  Invoice Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = invoiceNumber,
                             onValueChange = {
@@ -296,7 +296,7 @@ fun InvoiceEditorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Customer & Project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("02  Customer & Project Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (customers.isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { showCustomerPicker = true }) {
@@ -381,7 +381,7 @@ fun InvoiceEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Items & Service Locations (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("03  Items & Services (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedButton(
                         onClick = { lineItems.add(EditableLineItem()) },
                         modifier = Modifier.testTag("add_invoice_item_btn")
@@ -450,11 +450,11 @@ fun InvoiceEditorScreen(
                 }
             }
 
-            // Totals, Advance, Notes, Signatures
+            // Payment details and calculated totals
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Payments & Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("04  Payments & Total", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = discountText,
@@ -512,6 +512,7 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("05  Notes & Signatures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
@@ -606,7 +607,7 @@ fun InvoiceEditorScreen(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save & Preview Invoice")
+                    Text("06  Save & Preview Invoice")
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }
