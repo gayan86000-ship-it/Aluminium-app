@@ -33,6 +33,7 @@ import com.example.data.local.SyncStatus
 import com.example.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import java.util.Calendar
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -194,7 +195,16 @@ class BusinessRepository(
             val remaining = maxOf(0.0, Formatters.roundCurrency(netTotal - totalPaid))
             val status = calculatePaymentStatus(netTotal, totalPaid, remaining, normalizedItems.isNotEmpty())
 
+            val assignedInvoiceNumber = if (invoice.id == 0L && invoice.invoiceNumber.isBlank()) {
+                val highest = invoiceDao.getAllInvoices().mapNotNull {
+                    Regex("(\\d+)$").find(it.invoiceNumber)?.groupValues?.get(1)?.toLongOrNull()
+                }.maxOrNull() ?: 0L
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                "INV-$year-${(highest + 1L).toString().padStart(4, '0')}"
+            } else invoice.invoiceNumber
+
             val preparedInvoice = invoice.copy(
+                invoiceNumber = assignedInvoiceNumber,
                 subtotal = subtotal,
                 discount = discount,
                 advancePayment = advance,
@@ -385,7 +395,16 @@ class BusinessRepository(
             val discount = maxOf(0.0, Formatters.roundCurrency(quotation.discount))
             val grandTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
 
+            val assignedQuotationNumber = if (quotation.id == 0L && quotation.quotationNumber.isBlank()) {
+                val highest = quotationDao.getAllQuotations().mapNotNull {
+                    Regex("(\\d+)$").find(it.quotationNumber)?.groupValues?.get(1)?.toLongOrNull()
+                }.maxOrNull() ?: 0L
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                "QTN-$year-${(highest + 1L).toString().padStart(4, '0')}"
+            } else quotation.quotationNumber
+
             val prepared = quotation.copy(
+                quotationNumber = assignedQuotationNumber,
                 subtotal = subtotal,
                 discount = discount,
                 grandTotal = grandTotal,
