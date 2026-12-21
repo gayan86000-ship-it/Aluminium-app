@@ -211,13 +211,11 @@ fun QuotationEditorScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Quotation Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
-                            value = quotationNumber,
-                            onValueChange = {
-                                quotationNumber = it
-                                validationError = null
-                            },
-                            label = { Text("Quotation Number (Manual Entry) *") },
-                            placeholder = { Text("e.g. QTN-204") },
+                            value = quotationNumber.ifBlank { "Generated automatically when saved" },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Quotation Number (Automatic)") },
+                            placeholder = { Text("QTN-2026-0001") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("quotation_number_input")
                         )
@@ -461,7 +459,6 @@ fun QuotationEditorScreen(
                                 Formatters.parseNonNegativeDouble(it.unitPriceText) == null
                         }
                         when {
-                            quotationNumber.isBlank() -> validationError = "Please enter a Quotation Number manually."
                             customerName.isBlank() -> validationError = "Customer Name is required."
                             validItems.isEmpty() -> validationError = "Add at least one item description."
                             hasInvalidNumbers -> validationError = "Quantities and unit prices cannot be negative or invalid."
