@@ -268,13 +268,11 @@ fun InvoiceEditorScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("01  Invoice Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
-                            value = invoiceNumber,
-                            onValueChange = {
-                                invoiceNumber = it
-                                validationError = null
-                            },
-                            label = { Text("Invoice Number (Manual Entry) *") },
-                            placeholder = { Text("e.g. INV-1045") },
+                            value = invoiceNumber.ifBlank { "Generated automatically when saved" },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Invoice Number (Automatic)") },
+                            placeholder = { Text("INV-2026-0001") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("invoice_number_input")
                         )
@@ -566,7 +564,6 @@ fun InvoiceEditorScreen(
                                 Formatters.parseNonNegativeDouble(it.unitPriceText) == null
                         }
                         when {
-                            invoiceNumber.isBlank() -> validationError = "Please enter an Invoice Number manually."
                             customerName.isBlank() -> validationError = "Customer Name is required."
                             validItems.isEmpty() -> validationError = "Add at least one item description."
                             hasInvalidNumbers -> validationError = "Quantities and unit prices cannot be negative or invalid."
