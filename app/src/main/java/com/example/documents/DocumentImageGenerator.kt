@@ -11,7 +11,6 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import com.example.R
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.PaymentStatus
@@ -461,7 +460,7 @@ class DocumentImageGenerator(private val context: Context) {
         if (!logoPath.isNullOrBlank() && File(logoPath).exists()) {
             BitmapFactory.decodeFile(logoPath)?.let { return it }
         }
-        return BitmapFactory.decodeResource(context.resources, R.drawable.app_icon_foreground_1796110059677)
+        return null
     }
 
     private fun fillPaint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
