@@ -252,6 +252,12 @@ interface AttendanceDao {
 
 @Dao
 interface FinanceDao {
+    @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId ORDER BY transactionDateMillis DESC, id DESC")
+    fun observeTransactionsForBusiness(businessId: Int): Flow<List<FinanceTransactionEntity>>
+
+    @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId ORDER BY id ASC")
+    suspend fun getTransactionsForBusiness(businessId: Int): List<FinanceTransactionEntity>
+
     @Query("SELECT * FROM finance_transactions ORDER BY transactionDateMillis DESC, id DESC")
     fun observeAllTransactions(): Flow<List<FinanceTransactionEntity>>
 
@@ -294,6 +300,12 @@ interface FinanceDao {
 
 @Dao
 interface FinancialPositionDao {
+    @Query("SELECT * FROM financial_position_items WHERE businessId = :businessId ORDER BY asOfDateMillis DESC, id DESC")
+    fun observeForBusiness(businessId: Int): Flow<List<FinancialPositionItemEntity>>
+
+    @Query("SELECT * FROM financial_position_items WHERE businessId = :businessId ORDER BY id ASC")
+    suspend fun getForBusiness(businessId: Int): List<FinancialPositionItemEntity>
+
     @Query("SELECT * FROM financial_position_items ORDER BY asOfDateMillis DESC, id DESC")
     fun observeAll(): Flow<List<FinancialPositionItemEntity>>
     @Query("SELECT * FROM financial_position_items ORDER BY id ASC")
@@ -323,6 +335,11 @@ interface BusinessOperationsDao {
     suspend fun updateInventoryItem(item: InventoryItemEntity)
     @Query("DELETE FROM inventory_items WHERE id = :id")
     suspend fun deleteInventoryItem(id: Long)
+
+    @Query("SELECT * FROM suppliers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE")
+    fun observeSuppliersForBusiness(businessId: Int): Flow<List<SupplierEntity>>
+    @Query("SELECT * FROM suppliers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE")
+    suspend fun getSuppliersForBusiness(businessId: Int): List<SupplierEntity>
 
     @Query("SELECT * FROM suppliers ORDER BY name COLLATE NOCASE")
     fun observeSuppliers(): Flow<List<SupplierEntity>>
