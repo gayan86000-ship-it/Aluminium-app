@@ -178,6 +178,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unitText = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -208,6 +209,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unitText = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
