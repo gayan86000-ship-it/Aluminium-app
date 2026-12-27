@@ -66,6 +66,8 @@ class DocumentImageGenerator(private val context: Context) {
             val labelText = buildString {
                 if (item.locationLabel.isNotBlank()) append("[${item.locationLabel}] ")
                 append(item.description.ifBlank { "-" })
+                if (item.unit.isNotBlank()) append("  •  Unit: ${item.unit}")
+                if (item.unit.isNotBlank()) append("  •  Unit: ${item.unit}")
             }
             val descLayout = buildStaticLayout(labelText, textPaint(22f, COLOR_TEXT), 520)
             val rowH = maxOf(descLayout.height.toFloat(), 32f) + 28f
