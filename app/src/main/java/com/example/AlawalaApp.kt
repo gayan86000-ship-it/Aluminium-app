@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 class AppContainer(application: Application) {
     val database: AlawalaDatabase by lazy { AlawalaDatabase.create(application) }
     val preferencesManager: PreferencesManager by lazy { PreferencesManager(application) }
-    val repository: BusinessRepository by lazy { BusinessRepository(application, database) }
+    val repository: BusinessRepository by lazy { BusinessRepository(application, database, preferencesManager) }
     val businessManagementRepository: BusinessManagementRepository by lazy { BusinessManagementRepository(database, preferencesManager) }
     val pdfGenerator: PdfDocumentGenerator by lazy { PdfDocumentGenerator(application) }
     val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
