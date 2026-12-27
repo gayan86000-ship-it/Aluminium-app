@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -401,58 +403,62 @@ fun InvoiceEditorScreen(
             }
 
             itemsIndexed(lineItems) { index, item ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Item #${index + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            if (lineItems.size > 1) {
-                                IconButton(onClick = { lineItems.removeAt(index) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                        OutlinedTextField(
-                            value = item.locationLabel,
-                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
-                            label = { Text("Area / Location (e.g. Ground Floor Kitchen)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedTextField(
                             value = item.description,
                             onValueChange = { lineItems[index] = item.copy(description = it) },
-                            label = { Text("Item / Service Description *") },
-                            maxLines = 3,
-                            modifier = Modifier.fillMaxWidth().testTag("invoice_item_desc_$index")
+                            label = { Text("Item / Service *") },
+                            singleLine = true,
+                            modifier = Modifier.width(170.dp).testTag("invoice_item_desc_$index")
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = item.qtyText,
-                                onValueChange = { lineItems[index] = item.copy(qtyText = it) },
-                                label = { Text("Qty") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f).testTag("invoice_item_qty_$index")
-                            )
-                            OutlinedTextField(
-                                value = item.unitPriceText,
-                                onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
-                                label = { Text("Unit Price (LKR)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1.6f).testTag("invoice_item_price_$index")
+                        OutlinedTextField(
+                            value = item.locationLabel,
+                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
+                            label = { Text("Area / Location") },
+                            singleLine = true,
+                            modifier = Modifier.width(145.dp)
+                        )
+                        OutlinedTextField(
+                            value = item.qtyText,
+                            onValueChange = { lineItems[index] = item.copy(qtyText = it) },
+                            label = { Text("Qty") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(82.dp).testTag("invoice_item_qty_$index")
+                        )
+                        OutlinedTextField(
+                            value = item.unitPriceText,
+                            onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
+                            label = { Text("Unit Price") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(118.dp).testTag("invoice_item_price_$index")
+                        )
+                        Column(modifier = Modifier.width(125.dp)) {
+                            Text("Line Total", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = Formatters.formatCurrency(item.lineTotal, currencyCode),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
-                        Text(
-                            text = "Line Total: ${Formatters.formatCurrency(item.lineTotal, currencyCode)}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        if (lineItems.size > 1) {
+                            IconButton(onClick = { lineItems.removeAt(index) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }
