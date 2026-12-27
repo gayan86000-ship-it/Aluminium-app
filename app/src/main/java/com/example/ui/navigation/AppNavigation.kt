@@ -155,6 +155,7 @@ fun AppNavigation(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val profile by mainViewModel.businessProfile.collectAsStateWithLifecycle()
+    val businesses by mainViewModel.businesses.collectAsStateWithLifecycle()
     val preferences by mainViewModel.preferences.collectAsStateWithLifecycle()
     val dashboardState by mainViewModel.dashboardState.collectAsStateWithLifecycle()
     val syncReport by mainViewModel.syncReport.collectAsStateWithLifecycle()
@@ -428,6 +429,10 @@ fun AppNavigation(
                         composable(Routes.SETTINGS) {
                             SettingsScreen(
                                 profile = profile,
+                                businesses = businesses,
+                                activeBusinessId = preferences.activeBusinessId,
+                                onSwitchBusiness = mainViewModel::switchBusiness,
+                                onCreateBusiness = mainViewModel::createBusiness,
                                 preferences = preferences,
                                 syncReport = syncReport,
                                 isCheckingSync = isCheckingSync,
