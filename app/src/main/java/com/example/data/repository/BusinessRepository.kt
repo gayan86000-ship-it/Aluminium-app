@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.Calendar
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -139,9 +140,9 @@ class BusinessRepository(
     }
 
     // --- Customers ---
-    val allCustomers: Flow<List<CustomerEntity>> = customerDao.observeAllCustomers()
+    val allCustomers: Flow<List<CustomerEntity>> = preferences.preferencesFlow.flatMapLatest { customerDao.observeCustomersForBusiness(it.activeBusinessId) }
 
-    fun observeCustomer(id: Long): Flow<CustomerEntity?> = customerDao.observeCustomerById(id)
+    fun observeCustomer(id: Long): Flow<CustomerEntity?> = preferences.preferencesFlow.flatMapLatest { customerDao.observeCustomerByBusiness(id, it.activeBusinessId) }
 
     suspend fun saveCustomer(customer: CustomerEntity): Long {
         val now = System.currentTimeMillis()
@@ -166,14 +167,14 @@ class BusinessRepository(
     }
 
     // --- Invoices ---
-    val allInvoices: Flow<List<InvoiceWithDetails>> = invoiceDao.observeAllInvoicesWithDetails()
+    val allInvoices: Flow<List<InvoiceWithDetails>> = preferences.preferencesFlow.flatMapLatest { invoiceDao.observeInvoicesForBusiness(it.activeBusinessId) }
 
-    fun observeInvoice(id: Long): Flow<InvoiceWithDetails?> = invoiceDao.observeInvoiceWithDetails(id)
+    fun observeInvoice(id: Long): Flow<InvoiceWithDetails?> = preferences.preferencesFlow.flatMapLatest { invoiceDao.observeInvoiceForBusiness(id, it.activeBusinessId) }
 
     fun observeCustomerInvoices(customerId: Long): Flow<List<InvoiceWithDetails>> =
-        invoiceDao.observeInvoicesForCustomer(customerId)
+        preferences.preferencesFlow.flatMapLatest { invoiceDao.observeInvoicesForCustomerAndBusiness(customerId, it.activeBusinessId) }
 
-    suspend fun getInvoice(id: Long): InvoiceWithDetails? = invoiceDao.getInvoiceWithDetails(id)
+    suspend fun getInvoice(id: Long): InvoiceWithDetails? = invoiceDao.getInvoiceForBusiness(id, preferences.preferencesFlow.first().activeBusinessId)
 
     suspend fun saveInvoice(
         invoice: InvoiceEntity,
@@ -181,6 +182,7 @@ class BusinessRepository(
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
+            val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
             val normalizedItems = items.mapIndexed { idx, item ->
                 val qty = maxOf(0.0, item.quantity)
                 val price = maxOf(0.0, item.unitPrice)
@@ -207,14 +209,16 @@ class BusinessRepository(
             val status = calculatePaymentStatus(netTotal, totalPaid, remaining, normalizedItems.isNotEmpty())
 
             val assignedInvoiceNumber = if (invoice.id == 0L && invoice.invoiceNumber.isBlank()) {
-                val highest = invoiceDao.getAllInvoices().mapNotNull {
+                val year = Formatters.epochMillisToLocalDate(invoice.invoiceDateMillis).year
+                val prefix = "INV-$year-"
+                val highest = invoiceDao.getInvoicesForBusiness(activeBusinessId).filter { it.invoiceNumber.startsWith(prefix) }.mapNotNull {
                     Regex("(\\d+)$").find(it.invoiceNumber)?.groupValues?.get(1)?.toLongOrNull()
                 }.maxOrNull() ?: 0L
-                val year = Calendar.getInstance().get(Calendar.YEAR)
                 "INV-$year-${(highest + 1L).toString().padStart(4, '0')}"
             } else invoice.invoiceNumber
 
             val preparedInvoice = invoice.copy(
+                businessId = activeBusinessId,
                 invoiceNumber = assignedInvoiceNumber,
                 subtotal = subtotal,
                 discount = discount,
@@ -259,6 +263,7 @@ class BusinessRepository(
         if (invoice.advancePayment > 0.0) {
             val tx = FinanceTransactionEntity(
                 id = existingTx?.id ?: 0L,
+                businessId = invoice.businessId,
                 type = FinanceType.INCOME,
                 category = "Invoice Advance",
                 transactionDateMillis = invoice.invoiceDateMillis,
@@ -373,16 +378,16 @@ class BusinessRepository(
     }
 
     // --- Quotations ---
-    val allQuotations: Flow<List<QuotationWithDetails>> = quotationDao.observeAllQuotationsWithDetails()
+    val allQuotations: Flow<List<QuotationWithDetails>> = preferences.preferencesFlow.flatMapLatest { quotationDao.observeQuotationsForBusiness(it.activeBusinessId) }
 
     fun observeQuotation(id: Long): Flow<QuotationWithDetails?> =
-        quotationDao.observeQuotationWithDetails(id)
+        preferences.preferencesFlow.flatMapLatest { quotationDao.observeQuotationForBusiness(id, it.activeBusinessId) }
 
     fun observeCustomerQuotations(customerId: Long): Flow<List<QuotationWithDetails>> =
-        quotationDao.observeQuotationsForCustomer(customerId)
+        preferences.preferencesFlow.flatMapLatest { quotationDao.observeQuotationsForCustomerAndBusiness(customerId, it.activeBusinessId) }
 
     suspend fun getQuotation(id: Long): QuotationWithDetails? =
-        quotationDao.getQuotationWithDetails(id)
+        quotationDao.getQuotationForBusiness(id, preferences.preferencesFlow.first().activeBusinessId)
 
     suspend fun saveQuotation(
         quotation: QuotationEntity,
@@ -406,15 +411,18 @@ class BusinessRepository(
             val discount = maxOf(0.0, Formatters.roundCurrency(quotation.discount))
             val grandTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
 
+            val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
             val assignedQuotationNumber = if (quotation.id == 0L && quotation.quotationNumber.isBlank()) {
-                val highest = quotationDao.getAllQuotations().mapNotNull {
+                val year = Formatters.epochMillisToLocalDate(quotation.quotationDateMillis).year
+                val prefix = "QTN-$year-"
+                val highest = quotationDao.getQuotationsForBusiness(activeBusinessId).filter { it.quotationNumber.startsWith(prefix) }.mapNotNull {
                     Regex("(\\d+)$").find(it.quotationNumber)?.groupValues?.get(1)?.toLongOrNull()
                 }.maxOrNull() ?: 0L
-                val year = Calendar.getInstance().get(Calendar.YEAR)
                 "QTN-$year-${(highest + 1L).toString().padStart(4, '0')}"
             } else quotation.quotationNumber
 
             val prepared = quotation.copy(
+                businessId = activeBusinessId,
                 quotationNumber = assignedQuotationNumber,
                 subtotal = subtotal,
                 discount = discount,
@@ -706,13 +714,13 @@ class BusinessRepository(
     }
 
     // --- Balance sheet position records ---
-    val allFinancialPositionItems: Flow<List<FinancialPositionItemEntity>> = financialPositionDao.observeAll()
+    val allFinancialPositionItems: Flow<List<FinancialPositionItemEntity>> = preferences.preferencesFlow.flatMapLatest { financialPositionDao.observeForBusiness(it.activeBusinessId) }
 
     suspend fun saveFinancialPositionItem(item: FinancialPositionItemEntity): Result<Long> = runCatching {
         require(item.type in setOf("CASH", "ASSET", "LIABILITY", "EQUITY")) { "Invalid balance sheet category." }
         require(item.name.isNotBlank()) { "Enter a name or description." }
         require(item.amount > 0.0) { "Amount must be greater than zero." }
-        val prepared = item.copy(name = item.name.trim(), amount = Formatters.roundCurrency(item.amount), notes = item.notes.trim(), updatedAt = System.currentTimeMillis())
+        val prepared = item.copy(businessId = preferences.preferencesFlow.first().activeBusinessId, name = item.name.trim(), amount = Formatters.roundCurrency(item.amount), notes = item.notes.trim(), updatedAt = System.currentTimeMillis())
         if (prepared.id == 0L) financialPositionDao.insert(prepared) else {
             financialPositionDao.update(prepared)
             prepared.id
@@ -723,7 +731,7 @@ class BusinessRepository(
 
     // --- Finance (Income & Expenses) ---
     val allFinanceTransactions: Flow<List<FinanceTransactionEntity>> =
-        financeDao.observeAllTransactions()
+        preferences.preferencesFlow.flatMapLatest { financeDao.observeTransactionsForBusiness(it.activeBusinessId) }
 
     suspend fun saveFinanceTransaction(tx: FinanceTransactionEntity): Result<Long> = runCatching {
         require(tx.amount > 0.0) { "Amount must be greater than zero" }
@@ -731,6 +739,7 @@ class BusinessRepository(
         val localDate = Formatters.epochMillisToLocalDate(tx.transactionDateMillis)
         val now = System.currentTimeMillis()
         val prepared = tx.copy(
+            businessId = preferences.preferencesFlow.first().activeBusinessId,
             year = localDate.year,
             month = localDate.monthValue,
             amount = Formatters.roundCurrency(tx.amount),
