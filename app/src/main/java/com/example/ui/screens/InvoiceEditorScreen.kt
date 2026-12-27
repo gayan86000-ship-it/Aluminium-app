@@ -66,6 +66,7 @@ data class EditableLineItem(
     val locationLabel: String = "",
     val description: String = "",
     val qtyText: String = "1",
+    val unitText: String = "",
     val unitPriceText: String = ""
 ) {
     val qty: Double get() = Formatters.parseNonNegativeDouble(qtyText) ?: 0.0
@@ -143,6 +144,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unitText = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -418,16 +420,16 @@ fun InvoiceEditorScreen(
                         OutlinedTextField(
                             value = item.description,
                             onValueChange = { lineItems[index] = item.copy(description = it) },
-                            label = { Text("Item / Service *") },
+                            label = { Text("Item") },
                             singleLine = true,
-                            modifier = Modifier.width(170.dp).testTag("invoice_item_desc_$index")
+                            modifier = Modifier.width(132.dp).testTag("invoice_item_desc_$index")
                         )
                         OutlinedTextField(
                             value = item.locationLabel,
                             onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
-                            label = { Text("Area / Location") },
+                            label = { Text("Area") },
                             singleLine = true,
-                            modifier = Modifier.width(145.dp)
+                            modifier = Modifier.width(88.dp)
                         )
                         OutlinedTextField(
                             value = item.qtyText,
@@ -435,17 +437,24 @@ fun InvoiceEditorScreen(
                             label = { Text("Qty") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.width(82.dp).testTag("invoice_item_qty_$index")
+                            modifier = Modifier.width(64.dp).testTag("invoice_item_qty_$index")
+                        )
+                        OutlinedTextField(
+                            value = item.unitText,
+                            onValueChange = { lineItems[index] = item.copy(unitText = it) },
+                            label = { Text("Unit") },
+                            singleLine = true,
+                            modifier = Modifier.width(72.dp).testTag("invoice_item_unit_$index")
                         )
                         OutlinedTextField(
                             value = item.unitPriceText,
                             onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
-                            label = { Text("Unit Price") },
+                            label = { Text("Price") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.width(118.dp).testTag("invoice_item_price_$index")
+                            modifier = Modifier.width(92.dp).testTag("invoice_item_price_$index")
                         )
-                        Column(modifier = Modifier.width(125.dp)) {
+                        Column(modifier = Modifier.width(112.dp)) {
                             Text("Line Total", style = MaterialTheme.typography.labelSmall)
                             Text(
                                 text = Formatters.formatCurrency(item.lineTotal, currencyCode),
@@ -601,6 +610,7 @@ fun InvoiceEditorScreen(
                                         locationLabel = li.locationLabel.trim(),
                                         description = li.description.trim(),
                                         quantity = li.qty,
+                                        unit = li.unitText.trim(),
                                         unitPrice = li.unitPrice,
                                         lineTotal = li.lineTotal,
                                         sortOrder = idx
