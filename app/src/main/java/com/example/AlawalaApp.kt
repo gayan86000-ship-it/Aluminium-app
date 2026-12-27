@@ -22,7 +22,7 @@ class AppContainer(application: Application) {
     val businessManagementRepository: BusinessManagementRepository by lazy { BusinessManagementRepository(database, preferencesManager) }
     val pdfGenerator: PdfDocumentGenerator by lazy { PdfDocumentGenerator(application) }
     val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
-    val backupManager: BackupManager by lazy { BackupManager(application, database) }
+    val backupManager: BackupManager by lazy { BackupManager(application, database, preferencesManager) }
     val syncGateway: CloudflareSyncGateway by lazy { CloudflareSyncGateway() }
     val cloudSessionStore: CloudSyncSessionStore by lazy { CloudSyncSessionStore(application) }
 }
