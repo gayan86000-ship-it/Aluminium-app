@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.example.data.local.AlawalaDatabase
+import com.example.data.local.PreferencesManager
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
@@ -51,7 +52,8 @@ data class BackupVerificationResult(
 
 class BackupManager(
     private val context: Context,
-    private val db: AlawalaDatabase
+    private val db: AlawalaDatabase,
+    private val preferences: PreferencesManager
 ) {
     companion object {
         private const val FORMAT_VERSION = 3
@@ -742,6 +744,7 @@ class BackupManager(
                         reminders.forEach { db.businessOperationsDao().insertReminder(it) }
                     }
                 }
+                preferences.setActiveBusinessId(1)
                 verification
             }
         }
