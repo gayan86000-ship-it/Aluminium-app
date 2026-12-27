@@ -13,6 +13,7 @@ import com.example.data.local.FinanceType
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.PaymentStatus
+import com.example.data.local.PreferencesManager
 import com.example.data.local.QuotationEntity
 import com.example.data.local.QuotationItemEntity
 import com.example.data.repository.BusinessRepository
@@ -48,7 +49,8 @@ class AlawalaBusinessLogicTest {
         db = Room.inMemoryDatabaseBuilder(context, AlawalaDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = BusinessRepository(context, db)
+        val preferences = PreferencesManager(context)
+        repository = BusinessRepository(context, db, preferences)
     }
 
     @After
@@ -326,7 +328,7 @@ class AlawalaBusinessLogicTest {
         )
         repository.saveCustomer(CustomerEntity(name = "Backup Client", phone = "0770001111"))
 
-        val backupManager = BackupManager(context, db)
+        val backupManager = BackupManager(context, db, PreferencesManager(context))
         val json = backupManager.createBackupJsonString()
         val verification = backupManager.verifyBackupJson(json)
         assertTrue(verification.isValid)
