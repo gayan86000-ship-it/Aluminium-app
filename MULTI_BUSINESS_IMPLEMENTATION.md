@@ -1,15 +1,19 @@
 # Multi-Business Implementation Scope
 
-Status: design checkpoint; not yet enabled in the installed application.
+Status: implementation in progress on `feature/complete-business-isolation`; do not install until all modules and migration tests pass.
 
 ## User-approved scope
 Each business must have isolated:
 - Invoices and quotations
 - Customers and suppliers
+- Employees and employee details
+- Attendance and OT
+- Payroll, advances and employee payments
 - Finance and expenses
-- Reports and backups
-
-Employee, attendance, payroll, inventory, purchasing, projects and reminders are explicitly out of scope for this phase.
+- Inventory and stock movements
+- Purchasing and suppliers
+- Projects and project costs
+- Reports, assets and backups
 
 ## Data isolation rules
 1. Every business has a stable immutable business ID. Business name is editable and must never be used as a data key.
@@ -22,8 +26,8 @@ Employee, attendance, payroll, inventory, purchasing, projects and reminders are
 
 ## Required implementation sequence
 1. Add a multi-business profile registry and active-business preference.
-2. Add business ownership columns to the in-scope data tables and migrate all existing rows to business ID 1.
-3. Scope DAO queries and repository operations by business ID, including customer-linked document views and finance/report totals.
+2. Add business ownership columns to every business-owned table and migrate all existing rows to business ID 1.
+3. Scope DAO queries and repository operations by business ID, including customer-linked document views, employee/payroll records, inventory, purchases, projects, finance and report totals.
 4. Add business create/edit/switch UI, including business name, logo, phone, WhatsApp and email.
 5. Update invoice/quotation number allocation to use a transactional per-business/per-year counter.
 6. Upgrade backup format to export/import every business and only its own records; retain compatibility with existing backup format.
