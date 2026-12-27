@@ -5,6 +5,7 @@ import com.example.data.backup.BackupManager
 import com.example.data.local.AlawalaDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.repository.BusinessRepository
+import com.example.data.repository.BusinessManagementRepository
 import com.example.data.sync.CloudflareSyncGateway
 import com.example.data.sync.CloudSyncSessionStore
 import com.example.documents.DocumentImageGenerator
@@ -18,6 +19,7 @@ class AppContainer(application: Application) {
     val database: AlawalaDatabase by lazy { AlawalaDatabase.create(application) }
     val preferencesManager: PreferencesManager by lazy { PreferencesManager(application) }
     val repository: BusinessRepository by lazy { BusinessRepository(application, database) }
+    val businessManagementRepository: BusinessManagementRepository by lazy { BusinessManagementRepository(database, preferencesManager) }
     val pdfGenerator: PdfDocumentGenerator by lazy { PdfDocumentGenerator(application) }
     val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
     val backupManager: BackupManager by lazy { BackupManager(application, database) }
