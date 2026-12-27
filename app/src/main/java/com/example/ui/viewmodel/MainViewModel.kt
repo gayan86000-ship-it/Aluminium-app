@@ -73,8 +73,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val prefs = container.preferencesManager
     private val cloudSessionStore = container.cloudSessionStore
 
-    val businessProfile: StateFlow<BusinessProfileEntity> = repository.businessProfile
+    val businessProfile: StateFlow<BusinessProfileEntity> = container.businessManagementRepository.observeActiveBusiness()
+        .map { it ?: BusinessProfileEntity() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BusinessProfileEntity())
+
+    val businesses: StateFlow<List<BusinessProfileEntity>> = container.businessManagementRepository.observeBusinesses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val preferences: StateFlow<AppPreferencesState> = prefs.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferencesState())
@@ -231,8 +235,30 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveBusinessProfile(profile: BusinessProfileEntity) {
         viewModelScope.launch {
-            repository.saveBusinessProfile(profile)
-            _statusMessage.value = "Business profile saved."
+            runCatching { container.businessManagementRepository.updateBusiness(profile) }
+                .onSuccess { _statusMessage.value = "Business profile saved." }
+                .onFailure { _statusMessage.value = "Could not save business: ${it.message}" }
+        }
+    }
+
+    fun createBusiness(name: String, phone: String, whatsapp: String, email: String, address: String) {
+        viewModelScope.launch {
+            runCatching {
+                val created = container.businessManagementRepository.createBusiness(name, phone, whatsapp, email, address)
+                container.businessManagementRepository.switchBusiness(created.id)
+            }.onSuccess {
+                _statusMessage.value = "New business created and selected."
+            }.onFailure {
+                _statusMessage.value = "Could not create business: ${it.message}"
+            }
+        }
+    }
+
+    fun switchBusiness(businessId: Int) {
+        viewModelScope.launch {
+            runCatching { container.businessManagementRepository.switchBusiness(businessId) }
+                .onSuccess { _statusMessage.value = "Business changed." }
+                .onFailure { _statusMessage.value = "Could not change business: ${it.message}" }
         }
     }
 
