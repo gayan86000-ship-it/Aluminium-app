@@ -2,7 +2,7 @@ name: Multi-business branch validation
 
 on:
   push:
-    branches: [feature/multi-business-system]
+    branches: [feature/multi-business-system, feature/complete-business-isolation]
   workflow_dispatch:
 
 concurrency:
