@@ -121,7 +121,6 @@ abstract class AlawalaDatabase : RoomDatabase() {
                     }
                 })
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
             return instance
         }
