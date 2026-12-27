@@ -480,10 +480,28 @@ class BackupManager(
                     logoPath = existingLogo,
                     updatedAt = p.optLong("updatedAt", System.currentTimeMillis())
                 )
+                val profiles = if (root.has("businessProfiles")) {
+                    parseArray(root.getJSONArray("businessProfiles")) { b ->
+                        val businessId = b.optInt("id", 1)
+                        BusinessProfileEntity(
+                            id = businessId,
+                            businessName = b.optString("businessName", "Business"),
+                            phone = b.optString("phone"), whatsapp = b.optString("whatsapp"),
+                            email = b.optString("email"), registrationNumber = b.optString("registrationNumber"),
+                            address = b.optString("address"), services = b.optString("services"),
+                            currencyCode = b.optString("currencyCode", "LKR"),
+                            bankName = b.optString("bankName"), accountName = b.optString("accountName"),
+                            accountNumber = b.optString("accountNumber"), bankBranch = b.optString("bankBranch"),
+                            logoPath = if (businessId == 1) existingLogo else null,
+                            updatedAt = b.optLong("updatedAt", System.currentTimeMillis())
+                        )
+                    }
+                } else listOf(profile)
 
                 val customers = parseArray(root.getJSONArray("customers")) { o ->
                     CustomerEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         name = o.getString("name"),
                         phone = o.optString("phone"),
                         whatsapp = o.optString("whatsapp"),
@@ -497,6 +515,7 @@ class BackupManager(
                 val invoices = parseArray(root.getJSONArray("invoices")) { o ->
                     InvoiceEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         invoiceNumber = o.getString("invoiceNumber"),
                         invoiceDateMillis = o.getLong("invoiceDateMillis"),
                         customerId = if (o.isNull("customerId")) null else o.getLong("customerId"),
@@ -549,6 +568,7 @@ class BackupManager(
                 val quotations = parseArray(root.getJSONArray("quotations")) { o ->
                     QuotationEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         quotationNumber = o.getString("quotationNumber"),
                         quotationDateMillis = o.getLong("quotationDateMillis"),
                         customerId = if (o.isNull("customerId")) null else o.getLong("customerId"),
@@ -628,6 +648,7 @@ class BackupManager(
                 val financialPositionItems = parseArray(root.optJSONArray("financialPositionItems") ?: JSONArray()) { o ->
                     FinancialPositionItemEntity(
                         id = o.optLong("id", 0L),
+                        businessId = o.optInt("businessId", 1),
                         type = o.getString("type"),
                         name = o.getString("name"),
                         amount = o.optDouble("amount", 0.0),
@@ -640,6 +661,7 @@ class BackupManager(
                 val finance = parseArray(root.getJSONArray("financeTransactions")) { o ->
                     FinanceTransactionEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         type = o.getString("type"),
                         category = o.getString("category"),
                         transactionDateMillis = o.getLong("transactionDateMillis"),
@@ -661,7 +683,7 @@ class BackupManager(
 
                 val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders")
                 val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
-                    SupplierEntity(id=o.optLong("id"), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                    SupplierEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val inventory = parseArray(root.optJSONArray("inventoryItems") ?: JSONArray()) { o ->
                     InventoryItemEntity(id=o.optLong("id"), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
@@ -697,7 +719,8 @@ class BackupManager(
                     db.invoiceDao().deleteAllInvoices()
                     db.customerDao().deleteAll()
 
-                    db.businessProfileDao().upsertProfile(profile)
+                    db.businessProfileDao().deleteAllProfiles()
+                    profiles.forEach { db.businessProfileDao().upsertProfile(it) }
                     customers.forEach { db.customerDao().insertCustomer(it) }
                     invoices.forEach { db.invoiceDao().insertInvoice(it) }
                     if (invoiceItems.isNotEmpty()) db.invoiceDao().insertItems(invoiceItems)
