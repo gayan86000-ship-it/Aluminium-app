@@ -226,7 +226,8 @@ class DocumentImageGenerator(private val context: Context) {
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
         val safeNum = inv.invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${inv.id}" }
-        val outFile = File(dir, "Alawala_Invoice_$safeNum.jpg")
+        val businessPrefix = profile.businessName.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Business" }
+        val outFile = File(dir, "${businessPrefix}_Invoice_$safeNum.jpg")
         FileOutputStream(outFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         bitmap.recycle()
         logo?.recycle()
@@ -380,7 +381,8 @@ class DocumentImageGenerator(private val context: Context) {
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
         val safeNum = q.quotationNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${q.id}" }
-        val outFile = File(dir, "Alawala_Quotation_$safeNum.jpg")
+        val businessPrefix = profile.businessName.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Business" }
+        val outFile = File(dir, "${businessPrefix}_Quotation_$safeNum.jpg")
         FileOutputStream(outFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         bitmap.recycle()
         logo?.recycle()
@@ -424,12 +426,14 @@ class DocumentImageGenerator(private val context: Context) {
             138f,
             textPaint(20f, Color.parseColor("#CBD5E1"))
         )
-        canvas.drawText(
-            "Gypsum Ceiling • Pantry Cupboards • Aluminium • Glass • i Panel • Interior",
-            textX,
-            168f,
-            textPaint(17f, COLOR_GOLD, bold = true)
-        )
+        if (profile.services.isNotBlank()) {
+            canvas.drawText(
+                profile.services.take(85),
+                textX,
+                168f,
+                textPaint(17f, COLOR_GOLD, bold = true)
+            )
+        }
 
         val badgePaint = textPaint(26f, COLOR_NAVY, bold = true)
         val badgeW = maxOf(190f, badgePaint.measureText(badgeText) + 48f)
