@@ -344,6 +344,9 @@ interface BusinessOperationsDao {
     @Query("SELECT * FROM suppliers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE")
     suspend fun getSuppliersForBusiness(businessId: Int): List<SupplierEntity>
 
+    @Query("SELECT * FROM suppliers WHERE id = :id AND businessId = :businessId")
+    suspend fun getSupplierForBusiness(id: Long, businessId: Int): SupplierEntity?
+
     @Query("SELECT * FROM suppliers ORDER BY id")
     suspend fun getSuppliers(): List<SupplierEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
