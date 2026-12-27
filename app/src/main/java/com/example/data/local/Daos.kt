@@ -47,11 +47,11 @@ interface CustomerDao {
     @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
     suspend fun getAllCustomers(): List<CustomerEntity>
 
-    @Query("SELECT * FROM customers WHERE id = :id")
-    fun observeCustomerById(id: Long): Flow<CustomerEntity?>
+    @Query("SELECT * FROM customers WHERE id = :id AND businessId = :businessId")
+    fun observeCustomerByBusiness(id: Long, businessId: Int): Flow<CustomerEntity?>
 
-    @Query("SELECT * FROM customers WHERE id = :id")
-    suspend fun getCustomerById(id: Long): CustomerEntity?
+    @Query("SELECT * FROM customers WHERE id = :id AND businessId = :businessId")
+    suspend fun getCustomerByBusiness(id: Long, businessId: Int): CustomerEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCustomer(customer: CustomerEntity): Long
@@ -83,16 +83,16 @@ interface InvoiceDao {
     fun observeAllInvoicesWithDetails(): Flow<List<InvoiceWithDetails>>
 
     @Transaction
-    @Query("SELECT * FROM invoices WHERE id = :id")
-    fun observeInvoiceWithDetails(id: Long): Flow<InvoiceWithDetails?>
+    @Query("SELECT * FROM invoices WHERE id = :id AND businessId = :businessId")
+    fun observeInvoiceForBusiness(id: Long, businessId: Int): Flow<InvoiceWithDetails?>
 
     @Transaction
-    @Query("SELECT * FROM invoices WHERE id = :id")
-    suspend fun getInvoiceWithDetails(id: Long): InvoiceWithDetails?
+    @Query("SELECT * FROM invoices WHERE id = :id AND businessId = :businessId")
+    suspend fun getInvoiceForBusiness(id: Long, businessId: Int): InvoiceWithDetails?
 
     @Transaction
-    @Query("SELECT * FROM invoices WHERE customerId = :customerId ORDER BY invoiceDateMillis DESC")
-    fun observeInvoicesForCustomer(customerId: Long): Flow<List<InvoiceWithDetails>>
+    @Query("SELECT * FROM invoices WHERE customerId = :customerId AND businessId = :businessId ORDER BY invoiceDateMillis DESC")
+    fun observeInvoicesForCustomerAndBusiness(customerId: Long, businessId: Int): Flow<List<InvoiceWithDetails>>
 
     @Query("SELECT * FROM invoices ORDER BY id ASC")
     suspend fun getAllInvoices(): List<InvoiceEntity>
@@ -148,16 +148,16 @@ interface QuotationDao {
     fun observeAllQuotationsWithDetails(): Flow<List<QuotationWithDetails>>
 
     @Transaction
-    @Query("SELECT * FROM quotations WHERE id = :id")
-    fun observeQuotationWithDetails(id: Long): Flow<QuotationWithDetails?>
+    @Query("SELECT * FROM quotations WHERE id = :id AND businessId = :businessId")
+    fun observeQuotationForBusiness(id: Long, businessId: Int): Flow<QuotationWithDetails?>
 
     @Transaction
-    @Query("SELECT * FROM quotations WHERE id = :id")
-    suspend fun getQuotationWithDetails(id: Long): QuotationWithDetails?
+    @Query("SELECT * FROM quotations WHERE id = :id AND businessId = :businessId")
+    suspend fun getQuotationForBusiness(id: Long, businessId: Int): QuotationWithDetails?
 
     @Transaction
-    @Query("SELECT * FROM quotations WHERE customerId = :customerId ORDER BY quotationDateMillis DESC")
-    fun observeQuotationsForCustomer(customerId: Long): Flow<List<QuotationWithDetails>>
+    @Query("SELECT * FROM quotations WHERE customerId = :customerId AND businessId = :businessId ORDER BY quotationDateMillis DESC")
+    fun observeQuotationsForCustomerAndBusiness(customerId: Long, businessId: Int): Flow<List<QuotationWithDetails>>
 
     @Query("SELECT * FROM quotations ORDER BY id ASC")
     suspend fun getAllQuotations(): List<QuotationEntity>
