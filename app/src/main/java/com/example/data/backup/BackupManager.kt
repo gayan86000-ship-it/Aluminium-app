@@ -54,12 +54,13 @@ class BackupManager(
     private val db: AlawalaDatabase
 ) {
     companion object {
-        private const val FORMAT_VERSION = 2
+        private const val FORMAT_VERSION = 3
         private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
     suspend fun createBackupJsonString(): String = withContext(Dispatchers.IO) {
-        val profile = db.businessProfileDao().getProfile() ?: BusinessProfileEntity()
+        val profiles = db.businessProfileDao().getAllProfiles().ifEmpty { listOf(BusinessProfileEntity()) }
+        val profile = profiles.firstOrNull { it.id == 1 } ?: profiles.first()
         val customers = db.customerDao().getAllCustomers()
         val invoices = db.invoiceDao().getAllInvoices()
         val invoiceItems = db.invoiceDao().getAllInvoiceItems()
@@ -84,6 +85,15 @@ class BackupManager(
             put("formatVersion", FORMAT_VERSION)
             put("exportedAt", System.currentTimeMillis())
 
+            put("businessProfiles", JSONArray().apply {
+                profiles.forEach { b -> put(JSONObject().apply {
+                    put("id", b.id); put("businessName", b.businessName); put("phone", b.phone)
+                    put("whatsapp", b.whatsapp); put("email", b.email); put("registrationNumber", b.registrationNumber)
+                    put("address", b.address); put("services", b.services); put("currencyCode", b.currencyCode)
+                    put("bankName", b.bankName); put("accountName", b.accountName); put("accountNumber", b.accountNumber)
+                    put("bankBranch", b.bankBranch); put("logoPath", b.logoPath); put("updatedAt", b.updatedAt)
+                }) }
+            })
             put("businessProfile", JSONObject().apply {
                 put("businessName", profile.businessName)
                 put("phone", profile.phone)
@@ -104,6 +114,7 @@ class BackupManager(
                 customers.forEach { c ->
                     put(JSONObject().apply {
                         put("id", c.id)
+                        put("businessId", c.businessId)
                         put("name", c.name)
                         put("phone", c.phone)
                         put("whatsapp", c.whatsapp)
@@ -119,6 +130,7 @@ class BackupManager(
                 invoices.forEach { i ->
                     put(JSONObject().apply {
                         put("id", i.id)
+                        put("businessId", i.businessId)
                         put("invoiceNumber", i.invoiceNumber)
                         put("invoiceDateMillis", i.invoiceDateMillis)
                         put("customerId", i.customerId ?: JSONObject.NULL)
@@ -177,6 +189,7 @@ class BackupManager(
                 quotations.forEach { q ->
                     put(JSONObject().apply {
                         put("id", q.id)
+                        put("businessId", q.businessId)
                         put("quotationNumber", q.quotationNumber)
                         put("quotationDateMillis", q.quotationDateMillis)
                         put("customerId", q.customerId ?: JSONObject.NULL)
@@ -264,6 +277,7 @@ class BackupManager(
                 db.financialPositionDao().getAll().forEach { item ->
                     put(JSONObject().apply {
                         put("id", item.id)
+                        put("businessId", item.businessId)
                         put("type", item.type)
                         put("name", item.name)
                         put("amount", item.amount)
@@ -278,6 +292,7 @@ class BackupManager(
                 finance.forEach { f ->
                     put(JSONObject().apply {
                         put("id", f.id)
+                        put("businessId", f.businessId)
                         put("type", f.type)
                         put("category", f.category)
                         put("transactionDateMillis", f.transactionDateMillis)
@@ -299,7 +314,7 @@ class BackupManager(
 
             put("suppliers", JSONArray().apply {
                 suppliers.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("name", x.name); put("phone", x.phone); put("whatsapp", x.whatsapp)
+                    put("id", x.id); put("businessId", x.businessId); put("name", x.name); put("phone", x.phone); put("whatsapp", x.whatsapp)
                     put("address", x.address); put("email", x.email); put("notes", x.notes)
                     put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
                 }) }
