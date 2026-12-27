@@ -166,6 +166,7 @@ class BackupManager(
                         put("locationLabel", item.locationLabel)
                         put("description", item.description)
                         put("quantity", item.quantity)
+                        put("unit", item.unit)
                         put("unitPrice", item.unitPrice)
                         put("lineTotal", item.lineTotal)
                         put("sortOrder", item.sortOrder)
