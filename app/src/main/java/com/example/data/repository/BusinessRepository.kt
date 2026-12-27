@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.example.data.local.AlawalaDatabase
+import com.example.data.local.PreferencesManager
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.AttendanceStatus
 import com.example.data.local.BusinessProfileEntity
@@ -35,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import java.util.Calendar
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -69,7 +72,8 @@ data class MonthlyPayrollSummary(
 
 class BusinessRepository(
     private val context: Context,
-    private val db: AlawalaDatabase
+    private val db: AlawalaDatabase,
+    private val preferences: PreferencesManager
 ) {
     private val profileDao = db.businessProfileDao()
     private val customerDao = db.customerDao()
@@ -82,8 +86,14 @@ class BusinessRepository(
     private val operationsDao = db.businessOperationsDao()
 
     // --- Business Profile ---
-    val businessProfile: Flow<BusinessProfileEntity> = profileDao.observeProfile()
-        .map { it ?: BusinessProfileEntity() }
+    val businessProfile: Flow<BusinessProfileEntity> = combine(
+        profileDao.observeAllProfiles(),
+        preferences.preferencesFlow
+    ) { profiles, settings ->
+        profiles.firstOrNull { it.id == settings.activeBusinessId }
+            ?: profiles.firstOrNull { it.id == 1 }
+            ?: BusinessProfileEntity()
+    }
 
     suspend fun ensureBusinessProfileSeeded() {
         if (profileDao.getProfile() == null) {
@@ -92,21 +102,21 @@ class BusinessRepository(
     }
 
     suspend fun saveBusinessProfile(profile: BusinessProfileEntity) {
-        profileDao.upsertProfile(profile.copy(id = 1, updatedAt = System.currentTimeMillis()))
+        profileDao.upsertProfile(profile.copy(updatedAt = System.currentTimeMillis()))
     }
 
     suspend fun saveLogoFromUri(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val logoFile = File(context.filesDir, "alawala_business_logo.png")
+            val businessId = preferences.preferencesFlow.first().activeBusinessId
+            val logoFile = File(context.filesDir, "business_logo_$businessId.png")
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(logoFile).use { output ->
                     input.copyTo(output)
                 }
             } ?: error("Unable to read selected image")
-            val current = profileDao.getProfile() ?: BusinessProfileEntity()
+            val current = profileDao.getProfileById(businessId) ?: BusinessProfileEntity(id = businessId)
             profileDao.upsertProfile(
                 current.copy(
-                    id = 1,
                     logoPath = logoFile.absolutePath,
                     updatedAt = System.currentTimeMillis()
                 )
@@ -117,12 +127,13 @@ class BusinessRepository(
 
     suspend fun removeBusinessLogo() {
         withContext(Dispatchers.IO) {
-            val current = profileDao.getProfile() ?: BusinessProfileEntity()
+            val businessId = preferences.preferencesFlow.first().activeBusinessId
+            val current = profileDao.getProfileById(businessId) ?: BusinessProfileEntity(id = businessId)
             current.logoPath?.let { path ->
                 runCatching { File(path).delete() }
             }
             profileDao.upsertProfile(
-                current.copy(id = 1, logoPath = null, updatedAt = System.currentTimeMillis())
+                current.copy(logoPath = null, updatedAt = System.currentTimeMillis())
             )
         }
     }
