@@ -185,6 +185,10 @@ class BusinessRepository(
         return db.withTransaction {
             val now = System.currentTimeMillis()
             val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
+            if (invoice.id > 0L) {
+                invoiceDao.getInvoiceForBusiness(invoice.id, activeBusinessId)
+                    ?: error("Invoice not found for the active business")
+            }
             val normalizedItems = items.mapIndexed { idx, item ->
                 val qty = maxOf(0.0, item.quantity)
                 val price = maxOf(0.0, item.unitPrice)
@@ -245,7 +249,7 @@ class BusinessRepository(
 
             // Sync source quotation link if created from a quotation
             invoice.sourceQuotationId?.let { quoteId ->
-                quotationDao.getQuotationWithDetails(quoteId)?.quotation?.let { q ->
+                quotationDao.getQuotationForBusiness(quoteId, activeBusinessId)?.quotation?.let { q ->
                     if (q.convertedInvoiceId != savedId) {
                         quotationDao.updateQuotation(q.copy(convertedInvoiceId = savedId, updatedAt = now))
                     }
@@ -300,7 +304,7 @@ class BusinessRepository(
     ): Result<Unit> = runCatching {
         require(amount > 0.0) { "Payment amount must be greater than zero" }
         db.withTransaction {
-            val details = invoiceDao.getInvoiceWithDetails(invoiceId)
+            val details = getInvoice(invoiceId)
                 ?: error("Invoice not found")
             val paymentId = invoiceDao.insertPayment(
                 InvoicePaymentEntity(
@@ -343,7 +347,7 @@ class BusinessRepository(
     }
 
     private suspend fun recalculateInvoiceBalances(invoiceId: Long) {
-        val details = invoiceDao.getInvoiceWithDetails(invoiceId) ?: return
+        val details = getInvoice(invoiceId) ?: return
         val inv = details.invoice
         val previousPayments = Formatters.roundCurrency(details.payments.sumOf { it.amount })
         val netTotal = maxOf(0.0, Formatters.roundCurrency(inv.subtotal - inv.discount))
