@@ -11,6 +11,18 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BusinessProfileDao {
+    @Query("SELECT * FROM business_profile ORDER BY id ASC")
+    fun observeAllProfiles(): Flow<List<BusinessProfileEntity>>
+
+    @Query("SELECT * FROM business_profile ORDER BY id ASC")
+    suspend fun getAllProfiles(): List<BusinessProfileEntity>
+
+    @Query("SELECT COALESCE(MAX(id), 0) + 1 FROM business_profile")
+    suspend fun nextProfileId(): Int
+
+    @Query("SELECT * FROM business_profile WHERE id = :businessId")
+    suspend fun getProfileById(businessId: Int): BusinessProfileEntity?
+
     @Query("SELECT * FROM business_profile WHERE id = 1")
     fun observeProfile(): Flow<BusinessProfileEntity?>
 
@@ -23,6 +35,12 @@ interface BusinessProfileDao {
 
 @Dao
 interface CustomerDao {
+    @Query("SELECT * FROM customers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE ASC")
+    fun observeCustomersForBusiness(businessId: Int): Flow<List<CustomerEntity>>
+
+    @Query("SELECT * FROM customers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getCustomersForBusiness(businessId: Int): List<CustomerEntity>
+
     @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
     fun observeAllCustomers(): Flow<List<CustomerEntity>>
 
@@ -53,6 +71,13 @@ interface CustomerDao {
 
 @Dao
 interface InvoiceDao {
+    @Transaction
+    @Query("SELECT * FROM invoices WHERE businessId = :businessId ORDER BY invoiceDateMillis DESC, id DESC")
+    fun observeInvoicesForBusiness(businessId: Int): Flow<List<InvoiceWithDetails>>
+
+    @Query("SELECT * FROM invoices WHERE businessId = :businessId ORDER BY invoiceDateMillis DESC, id DESC")
+    suspend fun getInvoicesForBusiness(businessId: Int): List<InvoiceEntity>
+
     @Transaction
     @Query("SELECT * FROM invoices ORDER BY invoiceDateMillis DESC, id DESC")
     fun observeAllInvoicesWithDetails(): Flow<List<InvoiceWithDetails>>
@@ -111,6 +136,13 @@ interface InvoiceDao {
 
 @Dao
 interface QuotationDao {
+    @Transaction
+    @Query("SELECT * FROM quotations WHERE businessId = :businessId ORDER BY quotationDateMillis DESC, id DESC")
+    fun observeQuotationsForBusiness(businessId: Int): Flow<List<QuotationWithDetails>>
+
+    @Query("SELECT * FROM quotations WHERE businessId = :businessId ORDER BY quotationDateMillis DESC, id DESC")
+    suspend fun getQuotationsForBusiness(businessId: Int): List<QuotationEntity>
+
     @Transaction
     @Query("SELECT * FROM quotations ORDER BY quotationDateMillis DESC, id DESC")
     fun observeAllQuotationsWithDetails(): Flow<List<QuotationWithDetails>>
