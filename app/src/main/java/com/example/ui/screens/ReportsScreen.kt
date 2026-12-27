@@ -50,6 +50,7 @@ import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.PaymentStatus
 import com.example.data.local.QuotationWithDetails
 import com.example.documents.ReportPdfSection
+import com.example.documents.ReportImageGenerator
 import com.example.documents.ShareHelper
 import com.example.ui.components.AppDatePickerField
 import com.example.ui.components.EmptyStateCard
