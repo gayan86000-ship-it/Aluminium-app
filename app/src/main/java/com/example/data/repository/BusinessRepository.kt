@@ -157,15 +157,21 @@ class BusinessRepository(
                 )
             )
         } else {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            customerDao.getCustomerByBusiness(customer.id, activeId)
+                ?: error("Customer not found for the active business")
             customerDao.updateCustomer(
-                customer.copy(updatedAt = now, syncStatus = SyncStatus.LOCAL_PENDING)
+                customer.copy(businessId = activeId, updatedAt = now, syncStatus = SyncStatus.LOCAL_PENDING)
             )
             customer.id
         }
     }
 
     suspend fun deleteCustomer(customerId: Long) {
-        customerDao.deleteCustomerById(customerId)
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (customerDao.getCustomerByBusiness(customerId, activeId) != null) {
+            customerDao.deleteCustomerById(customerId)
+        }
     }
 
     // --- Invoices ---
@@ -367,8 +373,11 @@ class BusinessRepository(
 
     suspend fun deleteInvoice(invoiceId: Long) {
         db.withTransaction {
-            financeDao.deleteAutoLinkedByInvoiceId(invoiceId)
-            invoiceDao.deleteInvoiceById(invoiceId)
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            if (invoiceDao.getInvoiceForBusiness(invoiceId, activeId) != null) {
+                financeDao.deleteAutoLinkedByInvoiceId(invoiceId)
+                invoiceDao.deleteInvoiceById(invoiceId)
+            }
         }
     }
 
@@ -402,6 +411,11 @@ class BusinessRepository(
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
+            val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
+            if (quotation.id > 0L) {
+                quotationDao.getQuotationForBusiness(quotation.id, activeBusinessId)
+                    ?: error("Quotation not found for the active business")
+            }
             val normalizedItems = items.mapIndexed { idx, item ->
                 val qty = maxOf(0.0, item.quantity)
                 val price = maxOf(0.0, item.unitPrice)
@@ -418,7 +432,6 @@ class BusinessRepository(
             val discount = maxOf(0.0, Formatters.roundCurrency(quotation.discount))
             val grandTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
 
-            val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
             val assignedQuotationNumber = if (quotation.id == 0L && quotation.quotationNumber.isBlank()) {
                 val year = Formatters.epochMillisToLocalDate(quotation.quotationDateMillis).year
                 val prefix = "QTN-$year-"
@@ -453,7 +466,10 @@ class BusinessRepository(
     }
 
     suspend fun deleteQuotation(quotationId: Long) {
-        quotationDao.deleteQuotationById(quotationId)
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (quotationDao.getQuotationForBusiness(quotationId, activeId) != null) {
+            quotationDao.deleteQuotationById(quotationId)
+        }
     }
 
     // --- Employees ---
@@ -792,7 +808,10 @@ class BusinessRepository(
         else { operationsDao.updateSupplier(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis())); item.id }
     }
 
-    suspend fun deleteSupplier(id: Long) = operationsDao.deleteSupplier(id)
+    suspend fun deleteSupplier(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (operationsDao.getSupplierForBusiness(id, activeId) != null) operationsDao.deleteSupplier(id)
+    }
 
     suspend fun saveProject(item: ProjectEntity): Long =
         if (item.id == 0L) operationsDao.insertProject(item)
