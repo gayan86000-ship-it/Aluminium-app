@@ -149,6 +149,7 @@ class BusinessRepository(
         return if (customer.id == 0L) {
             customerDao.insertCustomer(
                 customer.copy(
+                    businessId = preferences.preferencesFlow.first().activeBusinessId,
                     createdAt = now,
                     updatedAt = now,
                     syncStatus = SyncStatus.LOCAL_PENDING
@@ -315,6 +316,7 @@ class BusinessRepository(
             financeDao.insertTransaction(
                 FinanceTransactionEntity(
                     type = FinanceType.INCOME,
+                    businessId = details.invoice.businessId,
                     category = "Invoice Payment",
                     transactionDateMillis = paymentDateMillis,
                     year = localDate.year,
@@ -766,7 +768,7 @@ class BusinessRepository(
 
     // --- Inventory, projects, suppliers, purchases and reminders ---
     val allInventoryItems: Flow<List<InventoryItemEntity>> = operationsDao.observeInventory()
-    val allSuppliers: Flow<List<SupplierEntity>> = operationsDao.observeSuppliers()
+    val allSuppliers: Flow<List<SupplierEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeSuppliersForBusiness(it.activeBusinessId) }
     val allProjects: Flow<List<ProjectEntity>> = operationsDao.observeProjects()
     val allProjectCosts: Flow<List<ProjectCostEntity>> = operationsDao.observeProjectCosts()
     val allPurchases: Flow<List<PurchaseEntity>> = operationsDao.observePurchases()
@@ -779,9 +781,11 @@ class BusinessRepository(
 
     suspend fun deleteInventoryItem(id: Long) = operationsDao.deleteInventoryItem(id)
 
-    suspend fun saveSupplier(item: SupplierEntity): Long =
-        if (item.id == 0L) operationsDao.insertSupplier(item)
-        else { operationsDao.updateSupplier(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+    suspend fun saveSupplier(item: SupplierEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        return if (item.id == 0L) operationsDao.insertSupplier(item.copy(businessId = activeId))
+        else { operationsDao.updateSupplier(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis())); item.id }
+    }
 
     suspend fun deleteSupplier(id: Long) = operationsDao.deleteSupplier(id)
 
