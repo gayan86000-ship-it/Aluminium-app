@@ -346,9 +346,14 @@ class BusinessRepository(
 
     suspend fun deleteInvoicePayment(invoiceId: Long, paymentId: Long) {
         db.withTransaction {
-            invoiceDao.deletePaymentById(paymentId)
-            financeDao.deleteAutoLinkedByPaymentId(paymentId)
-            recalculateInvoiceBalances(invoiceId)
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            val details = invoiceDao.getInvoiceForBusiness(invoiceId, activeId)
+                ?: error("Invoice not found for the active business")
+            if (details.payments.any { it.id == paymentId }) {
+                invoiceDao.deletePaymentById(paymentId)
+                financeDao.deleteAutoLinkedByPaymentId(paymentId)
+                recalculateInvoiceBalances(invoiceId)
+            }
         }
     }
 
@@ -743,14 +748,20 @@ class BusinessRepository(
         require(item.type in setOf("CASH", "ASSET", "LIABILITY", "EQUITY")) { "Invalid balance sheet category." }
         require(item.name.isNotBlank()) { "Enter a name or description." }
         require(item.amount > 0.0) { "Amount must be greater than zero." }
-        val prepared = item.copy(businessId = preferences.preferencesFlow.first().activeBusinessId, name = item.name.trim(), amount = Formatters.roundCurrency(item.amount), notes = item.notes.trim(), updatedAt = System.currentTimeMillis())
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val prepared = item.copy(businessId = activeId, name = item.name.trim(), amount = Formatters.roundCurrency(item.amount), notes = item.notes.trim(), updatedAt = System.currentTimeMillis())
         if (prepared.id == 0L) financialPositionDao.insert(prepared) else {
+            financialPositionDao.getItemForBusiness(prepared.id, activeId)
+                ?: error("Financial record not found for the active business")
             financialPositionDao.update(prepared)
             prepared.id
         }
     }
 
-    suspend fun deleteFinancialPositionItem(id: Long) { financialPositionDao.deleteById(id) }
+    suspend fun deleteFinancialPositionItem(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (financialPositionDao.getItemForBusiness(id, activeId) != null) financialPositionDao.deleteById(id)
+    }
 
     // --- Finance (Income & Expenses) ---
     val allFinanceTransactions: Flow<List<FinanceTransactionEntity>> =
@@ -759,10 +770,15 @@ class BusinessRepository(
     suspend fun saveFinanceTransaction(tx: FinanceTransactionEntity): Result<Long> = runCatching {
         require(tx.amount > 0.0) { "Amount must be greater than zero" }
         require(tx.description.isNotBlank()) { "Description is required" }
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (tx.id > 0L) {
+            financeDao.getTransactionForBusiness(tx.id, activeId)
+                ?: error("Finance record not found for the active business")
+        }
         val localDate = Formatters.epochMillisToLocalDate(tx.transactionDateMillis)
         val now = System.currentTimeMillis()
         val prepared = tx.copy(
-            businessId = preferences.preferencesFlow.first().activeBusinessId,
+            businessId = activeId,
             year = localDate.year,
             month = localDate.monthValue,
             amount = Formatters.roundCurrency(tx.amount),
@@ -783,7 +799,10 @@ class BusinessRepository(
     }
 
     suspend fun deleteFinanceTransaction(tx: FinanceTransactionEntity) {
-        financeDao.deleteTransactionById(tx.id)
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        if (financeDao.getTransactionForBusiness(tx.id, activeId) != null) {
+            financeDao.deleteTransactionById(tx.id)
+        }
     }
 
 
@@ -805,7 +824,12 @@ class BusinessRepository(
     suspend fun saveSupplier(item: SupplierEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         return if (item.id == 0L) operationsDao.insertSupplier(item.copy(businessId = activeId))
-        else { operationsDao.updateSupplier(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis())); item.id }
+        else {
+            operationsDao.getSupplierForBusiness(item.id, activeId)
+                ?: error("Supplier not found for the active business")
+            operationsDao.updateSupplier(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            item.id
+        }
     }
 
     suspend fun deleteSupplier(id: Long) {
