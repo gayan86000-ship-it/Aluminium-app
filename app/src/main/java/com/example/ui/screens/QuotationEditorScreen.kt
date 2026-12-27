@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,6 +127,7 @@ fun QuotationEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unitText = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -338,57 +341,61 @@ fun QuotationEditorScreen(
 
             itemsIndexed(lineItems) { index, item ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Item #${index + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            if (lineItems.size > 1) {
-                                IconButton(onClick = { lineItems.removeAt(index) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                        OutlinedTextField(
-                            value = item.locationLabel,
-                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
-                            label = { Text("Area / Location") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedTextField(
                             value = item.description,
                             onValueChange = { lineItems[index] = item.copy(description = it) },
-                            label = { Text("Item Description *") },
-                            maxLines = 3,
-                            modifier = Modifier.fillMaxWidth()
+                            label = { Text("Item") },
+                            singleLine = true,
+                            modifier = Modifier.width(132.dp)
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = item.qtyText,
-                                onValueChange = { lineItems[index] = item.copy(qtyText = it) },
-                                label = { Text("Qty") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = item.unitPriceText,
-                                onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
-                                label = { Text("Unit Price (LKR)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1.6f)
+                        OutlinedTextField(
+                            value = item.locationLabel,
+                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
+                            label = { Text("Area") },
+                            singleLine = true,
+                            modifier = Modifier.width(88.dp)
+                        )
+                        OutlinedTextField(
+                            value = item.qtyText,
+                            onValueChange = { lineItems[index] = item.copy(qtyText = it) },
+                            label = { Text("Qty") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(64.dp)
+                        )
+                        OutlinedTextField(
+                            value = item.unitText,
+                            onValueChange = { lineItems[index] = item.copy(unitText = it) },
+                            label = { Text("Unit") },
+                            singleLine = true,
+                            modifier = Modifier.width(72.dp)
+                        )
+                        OutlinedTextField(
+                            value = item.unitPriceText,
+                            onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
+                            label = { Text("Price") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(92.dp)
+                        )
+                        Column(modifier = Modifier.width(112.dp)) {
+                            Text("Line Total", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                Formatters.formatCurrency(item.lineTotal, currencyCode),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(
-                            text = "Line Total: ${Formatters.formatCurrency(item.lineTotal, currencyCode)}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        if (lineItems.size > 1) {
+                            IconButton(onClick = { lineItems.removeAt(index) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }
@@ -489,6 +496,7 @@ fun QuotationEditorScreen(
                                         locationLabel = li.locationLabel.trim(),
                                         description = li.description.trim(),
                                         quantity = li.qty,
+                                        unit = li.unitText.trim(),
                                         unitPrice = li.unitPrice,
                                         lineTotal = li.lineTotal,
                                         sortOrder = idx
