@@ -189,17 +189,17 @@ interface QuotationDao {
 
 @Dao
 interface EmployeeDao {
-    @Query("SELECT * FROM employees ORDER BY isActive DESC, name COLLATE NOCASE ASC")
-    fun observeAllEmployees(): Flow<List<EmployeeEntity>>
+    @Query("SELECT * FROM employees WHERE businessId = :businessId ORDER BY isActive DESC, name COLLATE NOCASE ASC")
+    fun observeEmployeesForBusiness(businessId: Int): Flow<List<EmployeeEntity>>
 
-    @Query("SELECT * FROM employees ORDER BY id ASC")
-    suspend fun getAllEmployees(): List<EmployeeEntity>
+    @Query("SELECT * FROM employees WHERE businessId = :businessId ORDER BY id ASC")
+    suspend fun getEmployeesForBusiness(businessId: Int): List<EmployeeEntity>
 
-    @Query("SELECT * FROM employees WHERE id = :id")
-    fun observeEmployeeById(id: Long): Flow<EmployeeEntity?>
+    @Query("SELECT * FROM employees WHERE id = :id AND businessId = :businessId")
+    fun observeEmployeeForBusiness(id: Long, businessId: Int): Flow<EmployeeEntity?>
 
-    @Query("SELECT * FROM employees WHERE id = :id")
-    suspend fun getEmployeeById(id: Long): EmployeeEntity?
+    @Query("SELECT * FROM employees WHERE id = :id AND businessId = :businessId")
+    suspend fun getEmployeeForBusiness(id: Long, businessId: Int): EmployeeEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEmployee(employee: EmployeeEntity): Long
@@ -207,8 +207,8 @@ interface EmployeeDao {
     @Update
     suspend fun updateEmployee(employee: EmployeeEntity)
 
-    @Query("DELETE FROM employees WHERE id = :id")
-    suspend fun deleteEmployeeById(id: Long)
+    @Query("DELETE FROM employees WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteEmployeeForBusiness(id: Long, businessId: Int)
 
     @Query("DELETE FROM employees")
     suspend fun deleteAll()
@@ -216,29 +216,29 @@ interface EmployeeDao {
 
 @Dao
 interface AttendanceDao {
-    @Query("SELECT * FROM attendance ORDER BY workDateMillis DESC, employeeNameSnapshot ASC")
-    fun observeAllAttendance(): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId ORDER BY workDateMillis DESC, employeeNameSnapshot ASC")
+    fun observeAttendanceForBusiness(businessId: Int): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE year = :year AND month = :month ORDER BY workDateMillis ASC, employeeNameSnapshot ASC")
-    fun observeAttendanceByMonth(year: Int, month: Int): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND year = :year AND month = :month ORDER BY workDateMillis ASC, employeeNameSnapshot ASC")
+    fun observeAttendanceByBusinessMonth(businessId: Int, year: Int, month: Int): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND year = :year AND month = :month ORDER BY workDateMillis ASC")
-    fun observeEmployeeMonthlyAttendance(employeeId: Long, year: Int, month: Int): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId AND year = :year AND month = :month ORDER BY workDateMillis ASC")
+    fun observeEmployeeMonthlyAttendance(businessId: Int, employeeId: Long, year: Int, month: Int): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId ORDER BY workDateMillis DESC")
-    fun observeAttendanceForEmployee(employeeId: Long): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId ORDER BY workDateMillis DESC")
+    fun observeAttendanceForEmployee(businessId: Int, employeeId: Long): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE workDateIso = :workDateIso ORDER BY employeeNameSnapshot ASC")
-    fun observeAttendanceByDate(workDateIso: String): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND workDateIso = :workDateIso ORDER BY employeeNameSnapshot ASC")
+    fun observeAttendanceByBusinessDate(businessId: Int, workDateIso: String): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND workDateIso = :workDateIso LIMIT 1")
-    suspend fun getAttendanceByEmployeeAndDate(employeeId: Long, workDateIso: String): AttendanceEntity?
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId AND workDateIso = :workDateIso LIMIT 1")
+    suspend fun getAttendanceForBusinessEmployeeAndDate(businessId: Int, employeeId: Long, workDateIso: String): AttendanceEntity?
 
-    @Query("SELECT * FROM attendance WHERE id = :id")
-    suspend fun getAttendanceById(id: Long): AttendanceEntity?
+    @Query("SELECT * FROM attendance WHERE id = :id AND businessId = :businessId")
+    suspend fun getAttendanceForBusiness(id: Long, businessId: Int): AttendanceEntity?
 
-    @Query("SELECT * FROM attendance ORDER BY id ASC")
-    suspend fun getAllAttendance(): List<AttendanceEntity>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId ORDER BY id ASC")
+    suspend fun getAttendanceForBusinessList(businessId: Int): List<AttendanceEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAttendance(attendance: AttendanceEntity): Long
@@ -246,8 +246,8 @@ interface AttendanceDao {
     @Update
     suspend fun updateAttendance(attendance: AttendanceEntity)
 
-    @Query("DELETE FROM attendance WHERE id = :id")
-    suspend fun deleteAttendanceById(id: Long)
+    @Query("DELETE FROM attendance WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteAttendanceForBusiness(id: Long, businessId: Int)
 
     @Query("DELETE FROM attendance")
     suspend fun deleteAll()
