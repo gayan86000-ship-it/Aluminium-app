@@ -234,6 +234,7 @@ class BackupManager(
                 employees.forEach { e ->
                     put(JSONObject().apply {
                         put("id", e.id)
+                        put("businessId", e.businessId)
                         put("name", e.name)
                         put("phone", e.phone)
                         put("address", e.address)
@@ -254,6 +255,7 @@ class BackupManager(
                 attendance.forEach { a ->
                     put(JSONObject().apply {
                         put("id", a.id)
+                        put("businessId", a.businessId)
                         put("employeeId", a.employeeId)
                         put("employeeNameSnapshot", a.employeeNameSnapshot)
                         put("workDateIso", a.workDateIso)
@@ -609,6 +611,7 @@ class BackupManager(
                 val employees = parseArray(root.getJSONArray("employees")) { o ->
                     EmployeeEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         name = o.getString("name"),
                         phone = o.optString("phone"),
                         address = o.optString("address"),
@@ -627,6 +630,7 @@ class BackupManager(
                 val attendance = parseArray(root.getJSONArray("attendance")) { o ->
                     AttendanceEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         employeeId = o.getLong("employeeId"),
                         employeeNameSnapshot = o.getString("employeeNameSnapshot"),
                         workDateIso = o.getString("workDateIso"),
