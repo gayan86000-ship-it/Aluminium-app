@@ -1,6 +1,7 @@
 name: Build Alawala Aluminium APK
 
 on:
+  # Four-module dashboard, reports and compact document-item layout
   workflow_dispatch:
   push:
     branches: [main, feature/google-drive-auto-backup, feature/business-management-suite, feature/multi-business-system, fix/four-module-dashboard-items]
