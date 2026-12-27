@@ -122,7 +122,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    BusinessLogoAvatar(logoPath = profile.logoPath, size = 58.dp)
+                    BusinessLogoAvatar(logoPath = profile.logoPath, businessName = profile.businessName, size = 58.dp)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(profile.businessName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         if (profile.phone.isNotBlank()) Text(profile.phone, style = MaterialTheme.typography.bodySmall)
