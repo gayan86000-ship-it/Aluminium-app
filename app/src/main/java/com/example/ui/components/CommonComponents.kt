@@ -75,6 +75,7 @@ import java.io.File
 @Composable
 fun BusinessLogoAvatar(
     logoPath: String?,
+    businessName: String = "Business",
     size: Dp = 52.dp,
     modifier: Modifier = Modifier
 ) {
@@ -92,16 +93,23 @@ fun BusinessLogoAvatar(
         if (logoFile != null) {
             AsyncImage(
                 model = logoFile,
-                contentDescription = "Alawala Aluminium Logo",
+                contentDescription = "$businessName Logo",
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Crop
             )
         } else {
-            Image(
-                painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
-                contentDescription = "Alawala Aluminium Emblem",
-                modifier = Modifier.size(size),
-                contentScale = ContentScale.Crop
+            val initials = businessName.trim()
+                .split(Regex("\\s+"))
+                .filter { it.isNotBlank() }
+                .take(2)
+                .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+                .joinToString("")
+                .ifBlank { "B" }
+            Text(
+                text = initials,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = GoldAccent
             )
         }
     }
