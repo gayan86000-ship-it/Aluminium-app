@@ -31,6 +31,9 @@ interface BusinessProfileDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProfile(profile: BusinessProfileEntity)
+
+    @Query("DELETE FROM business_profile")
+    suspend fun deleteAllProfiles()
 }
 
 @Dao
