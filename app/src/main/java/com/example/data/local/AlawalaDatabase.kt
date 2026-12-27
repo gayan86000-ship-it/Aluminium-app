@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
         InventoryMovementEntity::class,
         BusinessReminderEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -86,6 +86,25 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // All existing records remain attached to the original Alawala Aluminium profile (ID 1).
+                db.execSQL("ALTER TABLE customers ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_customers_businessId ON customers(businessId)")
+                db.execSQL("ALTER TABLE invoices ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_invoices_businessId ON invoices(businessId)")
+                db.execSQL("ALTER TABLE quotations ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_quotations_businessId ON quotations(businessId)")
+                db.execSQL("ALTER TABLE suppliers ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_suppliers_businessId ON suppliers(businessId)")
+                db.execSQL("ALTER TABLE finance_transactions ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_finance_transactions_businessId ON finance_transactions(businessId)")
+                db.execSQL("ALTER TABLE financial_position_items ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_financial_position_items_businessId ON financial_position_items(businessId)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -101,7 +120,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
             return instance
