@@ -90,6 +90,10 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     profile: BusinessProfileEntity,
+    businesses: List<BusinessProfileEntity>,
+    activeBusinessId: Int,
+    onSwitchBusiness: (Int) -> Unit,
+    onCreateBusiness: (String, String, String, String, String) -> Unit,
     preferences: AppPreferencesState,
     syncReport: SyncStatusReport?,
     isCheckingSync: Boolean,
@@ -128,6 +132,12 @@ fun SettingsScreen(
     var cloudPassword by remember { mutableStateOf("") }
 
     var showPinDialog by remember { mutableStateOf(false) }
+    var showCreateBusinessDialog by remember { mutableStateOf(false) }
+    var newBusinessName by remember { mutableStateOf("") }
+    var newBusinessPhone by remember { mutableStateOf("") }
+    var newBusinessWhatsapp by remember { mutableStateOf("") }
+    var newBusinessEmail by remember { mutableStateOf("") }
+    var newBusinessAddress by remember { mutableStateOf("") }
 
     // Zero-permission Android Photo Picker (compliant with Google Play policy)
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -136,6 +146,30 @@ fun SettingsScreen(
         if (uri != null) {
             onUploadLogo(uri)
         }
+    }
+
+    if (showCreateBusinessDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateBusinessDialog = false },
+            title = { Text("Add New Business") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newBusinessName, { newBusinessName = it }, label = { Text("Business Name") }, singleLine = true)
+                    OutlinedTextField(newBusinessPhone, { newBusinessPhone = it }, label = { Text("Phone") }, singleLine = true)
+                    OutlinedTextField(newBusinessWhatsapp, { newBusinessWhatsapp = it }, label = { Text("WhatsApp") }, singleLine = true)
+                    OutlinedTextField(newBusinessEmail, { newBusinessEmail = it }, label = { Text("Email") }, singleLine = true)
+                    OutlinedTextField(newBusinessAddress, { newBusinessAddress = it }, label = { Text("Address") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(enabled = newBusinessName.isNotBlank(), onClick = {
+                    onCreateBusiness(newBusinessName, newBusinessPhone, newBusinessWhatsapp.ifBlank { newBusinessPhone }, newBusinessEmail, newBusinessAddress)
+                    showCreateBusinessDialog = false
+                    newBusinessName = ""; newBusinessPhone = ""; newBusinessWhatsapp = ""; newBusinessEmail = ""; newBusinessAddress = ""
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreateBusinessDialog = false }) { Text("Cancel") } }
+        )
     }
 
     LazyColumn(
@@ -148,6 +182,19 @@ fun SettingsScreen(
         item {
             Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Business Management", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Select which business you are currently managing.", style = MaterialTheme.typography.bodySmall)
+                    businesses.forEach { business ->
+                        FilterChip(selected = business.id == activeBusinessId, onClick = { onSwitchBusiness(business.id) }, label = { Text(business.businessName) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Button(onClick = { showCreateBusinessDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add New Business") }
+                }
+            }
         }
 
         // Logo Section
