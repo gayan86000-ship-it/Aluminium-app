@@ -63,9 +63,10 @@ data class BusinessProfileEntity(
         services.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 }
 
-@Entity(tableName = "customers")
+@Entity(tableName = "customers", indices = [Index("businessId")])
 data class CustomerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val whatsapp: String = "",
@@ -76,9 +77,10 @@ data class CustomerEntity(
     val syncStatus: String = SyncStatus.LOCAL_PENDING
 )
 
-@Entity(tableName = "invoices")
+@Entity(tableName = "invoices", indices = [Index("businessId")])
 data class InvoiceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val invoiceNumber: String,
     val invoiceDateMillis: Long,
     val customerId: Long? = null,
@@ -165,9 +167,10 @@ data class InvoiceWithDetails(
     val payments: List<InvoicePaymentEntity>
 )
 
-@Entity(tableName = "quotations")
+@Entity(tableName = "quotations", indices = [Index("businessId")])
 data class QuotationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val quotationNumber: String,
     val quotationDateMillis: Long,
     val customerId: Long? = null,
@@ -280,6 +283,7 @@ data class AttendanceEntity(
 @Entity(
     tableName = "finance_transactions",
     indices = [
+        Index("businessId"),
         Index(value = ["transactionDateMillis"]),
         Index(value = ["linkedInvoiceId"]),
         Index(value = ["linkedInvoicePaymentId"]),
@@ -288,6 +292,7 @@ data class AttendanceEntity(
 )
 data class FinanceTransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val type: String,
     val category: String,
     val transactionDateMillis: Long,
@@ -307,9 +312,10 @@ data class FinanceTransactionEntity(
 )
 
 /** Opening balances and balance-sheet position entries. */
-@Entity(tableName = "financial_position_items", indices = [Index(value = ["type", "asOfDateMillis"])])
+@Entity(tableName = "financial_position_items", indices = [Index("businessId"), Index(value = ["type", "asOfDateMillis"])])
 data class FinancialPositionItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val type: String,
     val name: String,
     val amount: Double,
@@ -334,9 +340,10 @@ object InventoryMovementType {
     const val ADJUSTMENT = "ADJUSTMENT"
 }
 
-@Entity(tableName = "suppliers")
+@Entity(tableName = "suppliers", indices = [Index("businessId")])
 data class SupplierEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val whatsapp: String = "",
