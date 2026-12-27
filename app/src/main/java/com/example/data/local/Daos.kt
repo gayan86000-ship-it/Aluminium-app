@@ -201,6 +201,9 @@ interface EmployeeDao {
     @Query("SELECT * FROM employees WHERE id = :id AND businessId = :businessId")
     suspend fun getEmployeeForBusiness(id: Long, businessId: Int): EmployeeEntity?
 
+    @Query("SELECT * FROM employees ORDER BY id ASC")
+    suspend fun getAllEmployees(): List<EmployeeEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEmployee(employee: EmployeeEntity): Long
 
@@ -239,6 +242,9 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM attendance WHERE businessId = :businessId ORDER BY id ASC")
     suspend fun getAttendanceForBusinessList(businessId: Int): List<AttendanceEntity>
+
+    @Query("SELECT * FROM attendance ORDER BY id ASC")
+    suspend fun getAllAttendance(): List<AttendanceEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAttendance(attendance: AttendanceEntity): Long
