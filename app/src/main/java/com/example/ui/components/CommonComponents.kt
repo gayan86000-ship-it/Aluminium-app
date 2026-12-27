@@ -72,9 +72,9 @@ import java.io.File
 @Composable
 fun BusinessLogoAvatar(
     logoPath: String?,
-    businessName: String = "Business",
     size: Dp = 52.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    businessName: String = "Business"
 ) {
     val logoFile = remember(logoPath) {
         logoPath?.let { File(it) }?.takeIf { it.exists() }
