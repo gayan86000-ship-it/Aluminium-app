@@ -549,6 +549,7 @@ class BackupManager(
                         locationLabel = o.optString("locationLabel"),
                         description = o.getString("description"),
                         quantity = o.optDouble("quantity", 1.0),
+                        unit = o.optString("unit", ""),
                         unitPrice = o.optDouble("unitPrice", 0.0),
                         lineTotal = o.optDouble("lineTotal", 0.0),
                         sortOrder = o.optInt("sortOrder", 0)
