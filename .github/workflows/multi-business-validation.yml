@@ -5,6 +5,10 @@ on:
     branches: [feature/multi-business-system]
   workflow_dispatch:
 
+concurrency:
+  group: multi-business-validation
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
