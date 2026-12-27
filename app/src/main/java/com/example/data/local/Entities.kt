@@ -126,6 +126,7 @@ data class InvoiceItemEntity(
     val locationLabel: String = "",
     val description: String,
     val quantity: Double = 1.0,
+    val unit: String = "",
     val unitPrice: Double = 0.0,
     val lineTotal: Double = 0.0,
     val sortOrder: Int = 0
