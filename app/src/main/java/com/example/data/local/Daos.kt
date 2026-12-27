@@ -270,6 +270,9 @@ interface FinanceDao {
     @Query("SELECT * FROM finance_transactions WHERE id = :id")
     suspend fun getTransactionById(id: Long): FinanceTransactionEntity?
 
+    @Query("SELECT * FROM finance_transactions WHERE id = :id AND businessId = :businessId")
+    suspend fun getTransactionForBusiness(id: Long, businessId: Int): FinanceTransactionEntity?
+
     @Query("SELECT * FROM finance_transactions WHERE linkedInvoiceId = :invoiceId AND linkedInvoicePaymentId IS NULL AND isAutoLinked = 1 LIMIT 1")
     suspend fun getLinkedInvoiceAdvanceTx(invoiceId: Long): FinanceTransactionEntity?
 
@@ -308,6 +311,9 @@ interface FinancialPositionDao {
 
     @Query("SELECT * FROM financial_position_items WHERE businessId = :businessId ORDER BY id ASC")
     suspend fun getForBusiness(businessId: Int): List<FinancialPositionItemEntity>
+
+    @Query("SELECT * FROM financial_position_items WHERE id = :id AND businessId = :businessId")
+    suspend fun getItemForBusiness(id: Long, businessId: Int): FinancialPositionItemEntity?
 
     @Query("SELECT * FROM financial_position_items ORDER BY asOfDateMillis DESC, id DESC")
     fun observeAll(): Flow<List<FinancialPositionItemEntity>>
