@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +56,7 @@ import com.example.ui.components.EmptyStateCard
 import com.example.util.Formatters
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 enum class ReportType(val title: String) {
     DAILY_INCOME("Daily Income"),
@@ -81,6 +83,7 @@ fun ReportsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val cur = profile.currencyCode
     val today = remember { LocalDate.now() }
     var selectedType by remember { mutableStateOf(ReportType.MONTHLY_INCOME) }
@@ -140,7 +143,7 @@ fun ReportsScreen(
                 Text("Select Report Type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ReportType.entries) { rt ->
+                    items(ReportType.entries.filter { it != ReportType.EMPLOYEE_PAYROLL && it != ReportType.ATTENDANCE_REPORTS && it != ReportType.ADVANCE_REPORTS }) { rt ->
                         FilterChip(
                             selected = selectedType == rt,
                             onClick = { selectedType = rt },
@@ -193,6 +196,20 @@ fun ReportsScreen(
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Export Report as PDF")
+                }
+            }
+
+            item {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            runCatching { ReportImageGenerator(context).generate(reportSection, profile) }
+                                .onSuccess { file -> ShareHelper.shareImageJpg(context, file, "${reportSection.title} JPG") }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_report_jpg_btn")
+                ) {
+                    Text("Export Report as JPG")
                 }
             }
 
