@@ -225,9 +225,10 @@ data class QuotationWithDetails(
     val items: List<QuotationItemEntity>
 )
 
-@Entity(tableName = "employees")
+@Entity(tableName = "employees", indices = [Index("businessId")])
 data class EmployeeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val address: String = "",
@@ -254,12 +255,14 @@ data class EmployeeEntity(
         )
     ],
     indices = [
+        Index("businessId"),
         Index(value = ["employeeId", "workDateIso"], unique = true),
         Index(value = ["year", "month"])
     ]
 )
 data class AttendanceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val employeeId: Long,
     val employeeNameSnapshot: String,
     val workDateIso: String,
