@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
         InventoryMovementEntity::class,
         BusinessReminderEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -105,6 +105,16 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Keep every existing employee and payroll entry with original business ID 1.
+                db.execSQL("ALTER TABLE employees ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_employees_businessId ON employees(businessId)")
+                db.execSQL("ALTER TABLE attendance ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_attendance_businessId ON attendance(businessId)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -120,7 +130,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
             return instance
         }
