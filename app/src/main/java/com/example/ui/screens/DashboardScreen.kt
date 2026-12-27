@@ -101,9 +101,6 @@ fun DashboardScreen(
         QuickActionItem("Create Invoice", Icons.Default.Receipt, NavyPrimary, "qa_create_invoice", onCreateInvoice),
         QuickActionItem("Create Quotation", Icons.Default.RequestQuote, TealSecondary, "qa_create_quotation", onCreateQuotation),
         QuickActionItem("Add Customer", Icons.Default.PersonAdd, Color(0xFF1D4ED8), "qa_add_customer", onAddCustomer),
-        QuickActionItem("Add Employee", Icons.Default.Badge, Color(0xFF6D28D9), "qa_add_employee", onAddEmployee),
-        QuickActionItem("Daily Attendance", Icons.Default.EventAvailable, SuccessGreen, "qa_daily_attendance", onDailyAttendance),
-        QuickActionItem("Record Advance", Icons.Default.Payments, WarningAmber, "qa_record_advance", onRecordAdvance),
         QuickActionItem("View Reports", Icons.Default.Assessment, GoldAccent, "qa_view_reports", onViewReports)
     )
 
@@ -114,82 +111,24 @@ fun DashboardScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Brand Hero Banner
+        // Business-specific header: use only the selected profile's own details.
         item {
             Card(
                 shape = MaterialTheme.shapes.extraLarge,
                 elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(174.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_alawala_hero_1796110080287),
-                        contentDescription = "Alawala Aluminium Architectural Showcase",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        NavyPrimary.copy(alpha = 0.94f),
-                                        NavyPrimary.copy(alpha = 0.80f),
-                                        NavyPrimary.copy(alpha = 0.55f)
-                                    )
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 58.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = profile.businessName,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Reg: ${profile.registrationNumber}  •  Tel: ${profile.phone}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFE2E8F0)
-                                )
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Aluminium • Glass • Gypsum & i Panel Ceiling • Pantry Cupboards",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GoldAccent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Surface(
-                                color = Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "${state.currentMonthLabel} Business Overview",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
+                    BusinessLogoAvatar(logoPath = profile.logoPath, size = 58.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(profile.businessName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        if (profile.phone.isNotBlank()) Text(profile.phone, style = MaterialTheme.typography.bodySmall)
+                        if (profile.address.isNotBlank()) Text(profile.address, style = MaterialTheme.typography.bodySmall)
+                        if (profile.services.isNotBlank()) Text(profile.services, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${state.currentMonthLabel} Business Overview", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -311,82 +250,6 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f),
                         onClick = onOpenDocuments
                     )
-                }
-            }
-        }
-
-        // Employee Payroll Summary Card
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenPayroll),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Employee Payroll Summary",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${state.currentMonthLabel} • ${state.activeEmployeesCount} active staff",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "Open Payroll",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Gross Earned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollEarned, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Column {
-                            Text("Advances", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollAdvances, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold,
-                                color = WarningAmber
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Balance Due", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollRemaining, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold,
-                                color = TealSecondary
-                            )
-                        }
-                    }
                 }
             }
         }
