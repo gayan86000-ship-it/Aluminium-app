@@ -373,6 +373,7 @@ class AlawalaBusinessLogicTest {
 
     @Test
     fun `backup verification and restore preserves all records`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
         repository.saveBusinessProfile(
             BusinessProfileEntity(
                 businessName = "Alawala Aluminium",
