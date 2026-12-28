@@ -46,3 +46,9 @@ Exact plan entitlements, limits, prices, billing intervals, and payment provider
 - Gradle root project name and `metadata.json` updated to BizFlow.
 - Android application ID, Room database name, Kotlin package names, and existing business profile defaults intentionally unchanged.
 - No account registration, cloud multi-tenant service, subscription enforcement, payment integration, or production APK has been delivered by this brand-only change.
+
+## Universal-business product specification
+
+The broader product target, including business-type templates, configurable modules, operations, reporting, tenant-isolation principles and phased public launch, is defined in [BIZFLOW_UNIVERSAL_PRODUCT_SPEC.md](BIZFLOW_UNIVERSAL_PRODUCT_SPEC.md).
+
+The app must be suitable for different business models without creating separate app versions for each industry. Business templates are editable starting configurations. This is a target architecture; it does not mean all modules or public multi-user services are already available.
