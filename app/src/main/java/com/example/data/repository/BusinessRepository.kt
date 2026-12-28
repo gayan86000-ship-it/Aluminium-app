@@ -211,7 +211,7 @@ class BusinessRepository(
             val discount = maxOf(0.0, Formatters.roundCurrency(invoice.discount))
             val advance = maxOf(0.0, Formatters.roundCurrency(invoice.advancePayment))
             val existingPayments = if (invoice.id > 0L) {
-                Formatters.roundCurrency(invoiceDao.getPaymentsForInvoice(invoice.id).sumOf { it.amount })
+                Formatters.roundCurrency(invoiceDao.getPaymentsForInvoiceBusiness(invoice.id, activeBusinessId).sumOf { it.amount })
             } else {
                 maxOf(0.0, Formatters.roundCurrency(invoice.previousPayments))
             }
@@ -247,11 +247,11 @@ class BusinessRepository(
                 invoiceDao.insertInvoice(preparedInvoice)
             } else {
                 invoiceDao.updateInvoice(preparedInvoice)
-                invoiceDao.deleteItemsByInvoiceId(invoice.id)
+                invoiceDao.deleteItemsForInvoiceBusiness(invoice.id, activeBusinessId)
                 invoice.id
             }
 
-            invoiceDao.insertItems(normalizedItems.map { it.copy(invoiceId = savedId) })
+            invoiceDao.insertItems(normalizedItems.map { it.copy(invoiceId = savedId, businessId = activeBusinessId) })
 
             // Sync source quotation link if created from a quotation
             invoice.sourceQuotationId?.let { quoteId ->
@@ -270,7 +270,7 @@ class BusinessRepository(
     }
 
     private suspend fun syncInvoiceAdvanceToFinance(invoiceId: Long, invoice: InvoiceEntity) {
-        val existingTx = financeDao.getLinkedInvoiceAdvanceTx(invoiceId)
+        val existingTx = financeDao.getLinkedInvoiceAdvanceTxForBusiness(invoiceId, invoice.businessId)
         val localDate = Formatters.epochMillisToLocalDate(invoice.invoiceDateMillis)
         if (invoice.advancePayment > 0.0) {
             val tx = FinanceTransactionEntity(
@@ -314,6 +314,7 @@ class BusinessRepository(
                 ?: error("Invoice not found")
             val paymentId = invoiceDao.insertPayment(
                 InvoicePaymentEntity(
+                    businessId = details.invoice.businessId,
                     invoiceId = invoiceId,
                     paymentDateMillis = paymentDateMillis,
                     amount = Formatters.roundCurrency(amount),
@@ -350,8 +351,8 @@ class BusinessRepository(
             val details = invoiceDao.getInvoiceForBusiness(invoiceId, activeId)
                 ?: error("Invoice not found for the active business")
             if (details.payments.any { it.id == paymentId }) {
-                invoiceDao.deletePaymentById(paymentId)
-                financeDao.deleteAutoLinkedByPaymentId(paymentId)
+                invoiceDao.deletePaymentForBusiness(paymentId, activeId)
+                financeDao.deleteAutoLinkedPaymentForBusiness(paymentId, activeId)
                 recalculateInvoiceBalances(invoiceId)
             }
         }
@@ -380,7 +381,7 @@ class BusinessRepository(
         db.withTransaction {
             val activeId = preferences.preferencesFlow.first().activeBusinessId
             if (invoiceDao.getInvoiceForBusiness(invoiceId, activeId) != null) {
-                financeDao.deleteAutoLinkedByInvoiceId(invoiceId)
+                financeDao.deleteAutoLinkedInvoiceForBusiness(invoiceId, activeId)
                 invoiceDao.deleteInvoiceById(invoiceId)
             }
         }
@@ -461,11 +462,11 @@ class BusinessRepository(
                 quotationDao.insertQuotation(prepared)
             } else {
                 quotationDao.updateQuotation(prepared)
-                quotationDao.deleteItemsByQuotationId(quotation.id)
+                quotationDao.deleteItemsForQuotationBusiness(quotation.id, activeBusinessId)
                 quotation.id
             }
 
-            quotationDao.insertItems(normalizedItems.map { it.copy(quotationId = savedId) })
+            quotationDao.insertItems(normalizedItems.map { it.copy(quotationId = savedId, businessId = activeBusinessId) })
             savedId
         }
     }
@@ -719,6 +720,7 @@ class BusinessRepository(
             }
             val tx = FinanceTransactionEntity(
                 id = existingTx?.id ?: 0L,
+                businessId = activeId,
                 type = FinanceType.EXPENSE,
                 category = category,
                 transactionDateMillis = workDateMillis,
@@ -739,7 +741,7 @@ class BusinessRepository(
                 financeDao.updateTransaction(tx)
             }
         } else if (existingTx != null) {
-            financeDao.deleteTransactionById(existingTx.id)
+            financeDao.deleteTransactionForBusiness(existingTx.id, activeId)
         }
     }
 
@@ -825,11 +827,21 @@ class BusinessRepository(
     val allInventoryMovements: Flow<List<InventoryMovementEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryMovementsForBusiness(it.activeBusinessId) }
     val allBusinessReminders: Flow<List<BusinessReminderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeRemindersForBusiness(it.activeBusinessId) }
 
-    suspend fun saveInventoryItem(item: InventoryItemEntity): Long =
-        if (item.id == 0L) operationsDao.insertInventoryItem(item)
-        else { operationsDao.updateInventoryItem(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+    suspend fun saveInventoryItem(item: InventoryItemEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId))
+        else {
+            operationsDao.getInventoryItemForBusiness(item.id, activeId)
+                ?: error("Inventory item not found for the active business")
+            operationsDao.updateInventoryItem(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            item.id
+        }
+    }
 
-    suspend fun deleteInventoryItem(id: Long) = operationsDao.deleteInventoryItem(id)
+    suspend fun deleteInventoryItem(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        operationsDao.deleteInventoryItemForBusiness(id, activeId)
+    }
 
     suspend fun saveSupplier(item: SupplierEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
@@ -847,27 +859,51 @@ class BusinessRepository(
         if (operationsDao.getSupplierForBusiness(id, activeId) != null) operationsDao.deleteSupplier(id)
     }
 
-    suspend fun saveProject(item: ProjectEntity): Long =
-        if (item.id == 0L) operationsDao.insertProject(item)
-        else { operationsDao.updateProject(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+    suspend fun saveProject(item: ProjectEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        return if (item.id == 0L) operationsDao.insertProject(item.copy(businessId = activeId))
+        else {
+            operationsDao.getProjectForBusiness(item.id, activeId)
+                ?: error("Project not found for the active business")
+            operationsDao.updateProject(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            item.id
+        }
+    }
 
-    suspend fun deleteProject(id: Long) = operationsDao.deleteProject(id)
+    suspend fun deleteProject(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        operationsDao.deleteProjectForBusiness(id, activeId)
+    }
 
-    suspend fun saveProjectCost(item: ProjectCostEntity): Long =
-        if (item.id == 0L) operationsDao.insertProjectCost(item)
-        else { operationsDao.updateProjectCost(item); item.id }
+    suspend fun saveProjectCost(item: ProjectCostEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(operationsDao.getProjectForBusiness(item.projectId, activeId) != null) {
+            "Project not found for the active business"
+        }
+        return if (item.id == 0L) operationsDao.insertProjectCost(item.copy(businessId = activeId))
+        else {
+            operationsDao.getProjectCostForBusiness(item.id, activeId)
+                ?: error("Project cost not found for the active business")
+            operationsDao.updateProjectCost(item.copy(businessId = activeId))
+            item.id
+        }
+    }
 
-    suspend fun deleteProjectCost(id: Long) = operationsDao.deleteProjectCost(id)
+    suspend fun deleteProjectCost(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        operationsDao.deleteProjectCostForBusiness(id, activeId)
+    }
 
     suspend fun savePurchase(purchase: PurchaseEntity, items: List<PurchaseItemEntity>): Result<Long> =
         runCatching {
             db.withTransaction {
-                val purchaseId = operationsDao.insertPurchase(purchase.copy(id = 0))
-                val savedItems = items.map { it.copy(id = 0, purchaseId = purchaseId) }
+                val activeId = preferences.preferencesFlow.first().activeBusinessId
+                val purchaseId = operationsDao.insertPurchase(purchase.copy(id = 0, businessId = activeId))
+                val savedItems = items.map { it.copy(id = 0, purchaseId = purchaseId, businessId = activeId) }
                 if (savedItems.isNotEmpty()) operationsDao.insertPurchaseItems(savedItems)
                 savedItems.forEach { line ->
                     val inventoryId = line.inventoryItemId ?: return@forEach
-                    val current = operationsDao.getInventoryItem(inventoryId) ?: return@forEach
+                    val current = operationsDao.getInventoryItemForBusiness(inventoryId, activeId) ?: return@forEach
                     val nextQty = current.quantityOnHand + line.quantity
                     operationsDao.updateInventoryItem(
                         current.copy(
@@ -878,6 +914,7 @@ class BusinessRepository(
                     )
                     operationsDao.insertInventoryMovement(
                         InventoryMovementEntity(
+                            businessId = activeId,
                             inventoryItemId = inventoryId,
                             movementType = InventoryMovementType.PURCHASE,
                             quantityChange = line.quantity,
@@ -893,19 +930,30 @@ class BusinessRepository(
 
     suspend fun recordInventoryMovement(movement: InventoryMovementEntity): Result<Long> = runCatching {
         db.withTransaction {
-            val item = operationsDao.getInventoryItem(movement.inventoryItemId)
-                ?: error("Inventory item not found.")
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            val item = operationsDao.getInventoryItemForBusiness(movement.inventoryItemId, activeId)
+                ?: error("Inventory item not found for the active business.")
             val nextQty = item.quantityOnHand + movement.quantityChange
             require(nextQty >= 0.0) { "Insufficient stock. Available: " + item.quantityOnHand + " " + item.unit }
             operationsDao.updateInventoryItem(item.copy(quantityOnHand = nextQty, updatedAt = System.currentTimeMillis()))
-            operationsDao.insertInventoryMovement(movement)
+            operationsDao.insertInventoryMovement(movement.copy(businessId = activeId))
         }
     }
 
-    suspend fun saveBusinessReminder(item: BusinessReminderEntity): Long =
-        if (item.id == 0L) operationsDao.insertReminder(item)
-        else { operationsDao.updateReminder(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+    suspend fun saveBusinessReminder(item: BusinessReminderEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        return if (item.id == 0L) operationsDao.insertReminder(item.copy(businessId = activeId))
+        else {
+            operationsDao.getReminderForBusiness(item.id, activeId)
+                ?: error("Reminder not found for the active business")
+            operationsDao.updateReminder(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            item.id
+        }
+    }
 
-    suspend fun deleteBusinessReminder(id: Long) = operationsDao.deleteReminder(id)
+    suspend fun deleteBusinessReminder(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        operationsDao.deleteReminderForBusiness(id, activeId)
+    }
 
 }
