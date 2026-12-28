@@ -133,6 +133,13 @@ interface InvoiceDao {
     @Query("DELETE FROM invoice_payments WHERE id = :paymentId")
     suspend fun deletePaymentById(paymentId: Long)
 
+    @Query("SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId AND businessId = :businessId ORDER BY paymentDateMillis DESC")
+    suspend fun getPaymentsForInvoiceBusiness(invoiceId: Long, businessId: Int): List<InvoicePaymentEntity>
+    @Query("DELETE FROM invoice_payments WHERE id = :paymentId AND businessId = :businessId")
+    suspend fun deletePaymentForBusiness(paymentId: Long, businessId: Int)
+    @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId AND businessId = :businessId")
+    suspend fun deleteItemsForInvoiceBusiness(invoiceId: Long, businessId: Int)
+
     @Query("DELETE FROM invoices")
     suspend fun deleteAllInvoices()
 }
@@ -182,6 +189,9 @@ interface QuotationDao {
 
     @Query("DELETE FROM quotation_items WHERE quotationId = :quotationId")
     suspend fun deleteItemsByQuotationId(quotationId: Long)
+
+    @Query("DELETE FROM quotation_items WHERE quotationId = :quotationId AND businessId = :businessId")
+    suspend fun deleteItemsForQuotationBusiness(quotationId: Long, businessId: Int)
 
     @Query("DELETE FROM quotations")
     suspend fun deleteAllQuotations()
@@ -510,6 +520,8 @@ interface BusinessOperationsDao {
     fun observeProjectCostsForBusiness(businessId: Int): Flow<List<ProjectCostEntity>>
     @Query("SELECT * FROM project_costs WHERE businessId = :businessId AND projectId = :projectId ORDER BY costDateMillis DESC")
     fun observeCostsForProjectBusiness(businessId: Int, projectId: Long): Flow<List<ProjectCostEntity>>
+    @Query("SELECT * FROM project_costs WHERE id = :id AND businessId = :businessId")
+    suspend fun getProjectCostForBusiness(id: Long, businessId: Int): ProjectCostEntity?
     @Query("DELETE FROM project_costs WHERE id = :id AND businessId = :businessId")
     suspend fun deleteProjectCostForBusiness(id: Long, businessId: Int)
 
@@ -535,6 +547,8 @@ interface BusinessOperationsDao {
     fun observeRemindersForBusiness(businessId: Int): Flow<List<BusinessReminderEntity>>
     @Query("SELECT * FROM business_reminders WHERE businessId = :businessId ORDER BY id")
     suspend fun getRemindersForBusiness(businessId: Int): List<BusinessReminderEntity>
+    @Query("SELECT * FROM business_reminders WHERE id = :id AND businessId = :businessId")
+    suspend fun getReminderForBusiness(id: Long, businessId: Int): BusinessReminderEntity?
     @Query("DELETE FROM business_reminders WHERE id = :id AND businessId = :businessId")
     suspend fun deleteReminderForBusiness(id: Long, businessId: Int)
 
