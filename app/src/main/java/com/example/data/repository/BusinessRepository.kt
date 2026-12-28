@@ -844,7 +844,7 @@ class BusinessRepository(
     suspend fun deleteFinanceTransaction(tx: FinanceTransactionEntity) {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         if (financeDao.getTransactionForBusiness(tx.id, activeId) != null) {
-            financeDao.deleteTransactionById(tx.id)
+            financeDao.deleteTransactionForBusiness(tx.id, activeId)
         }
     }
 
