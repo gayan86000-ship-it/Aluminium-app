@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.Embedded
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -66,7 +67,7 @@ data class BusinessProfileEntity(
 @Entity(tableName = "customers", indices = [Index("businessId")])
 data class CustomerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val whatsapp: String = "",
@@ -80,7 +81,7 @@ data class CustomerEntity(
 @Entity(tableName = "invoices", indices = [Index("businessId")])
 data class InvoiceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val invoiceNumber: String,
     val invoiceDateMillis: Long,
     val customerId: Long? = null,
@@ -122,7 +123,7 @@ data class InvoiceEntity(
 )
 data class InvoiceItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val invoiceId: Long,
     val locationLabel: String = "",
     val description: String,
@@ -146,7 +147,7 @@ data class InvoiceItemEntity(
 )
 data class InvoicePaymentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val invoiceId: Long,
     val paymentDateMillis: Long,
     val amount: Double,
@@ -172,7 +173,7 @@ data class InvoiceWithDetails(
 @Entity(tableName = "quotations", indices = [Index("businessId")])
 data class QuotationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val quotationNumber: String,
     val quotationDateMillis: Long,
     val customerId: Long? = null,
@@ -209,7 +210,7 @@ data class QuotationEntity(
 )
 data class QuotationItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val quotationId: Long,
     val locationLabel: String = "",
     val description: String,
@@ -231,7 +232,7 @@ data class QuotationWithDetails(
 @Entity(tableName = "employees", indices = [Index("businessId")])
 data class EmployeeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val address: String = "",
@@ -265,7 +266,7 @@ data class EmployeeEntity(
 )
 data class AttendanceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val employeeId: Long,
     val employeeNameSnapshot: String,
     val workDateIso: String,
@@ -298,7 +299,7 @@ data class AttendanceEntity(
 )
 data class FinanceTransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val type: String,
     val category: String,
     val transactionDateMillis: Long,
@@ -321,7 +322,7 @@ data class FinanceTransactionEntity(
 @Entity(tableName = "financial_position_items", indices = [Index("businessId"), Index(value = ["type", "asOfDateMillis"])])
 data class FinancialPositionItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val type: String,
     val name: String,
     val amount: Double,
@@ -349,7 +350,7 @@ object InventoryMovementType {
 @Entity(tableName = "suppliers", indices = [Index("businessId")])
 data class SupplierEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val whatsapp: String = "",
@@ -363,7 +364,7 @@ data class SupplierEntity(
 @Entity(tableName = "inventory_items", indices = [Index("businessId"), Index("sku")])
 data class InventoryItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val sku: String = "",
     val name: String,
     val category: String = "General",
@@ -383,7 +384,7 @@ data class InventoryItemEntity(
 )
 data class ProjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val projectCode: String = "",
     val name: String,
     val customerId: Long? = null,
@@ -406,7 +407,7 @@ data class ProjectEntity(
 )
 data class ProjectCostEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val projectId: Long,
     val category: String = "Other",
     val description: String,
@@ -422,7 +423,7 @@ data class ProjectCostEntity(
 @Entity(tableName = "purchases", indices = [Index("businessId"), Index("supplierId"), Index("purchaseDateMillis")])
 data class PurchaseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val supplierId: Long? = null,
     val supplierName: String = "",
     val referenceNumber: String = "",
@@ -443,7 +444,7 @@ data class PurchaseEntity(
 )
 data class PurchaseItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val purchaseId: Long,
     val inventoryItemId: Long? = null,
     val description: String,
@@ -458,7 +459,7 @@ data class PurchaseItemEntity(
 )
 data class InventoryMovementEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val inventoryItemId: Long,
     val movementType: String,
     val quantityChange: Double,
@@ -475,7 +476,7 @@ data class InventoryMovementEntity(
 )
 data class BusinessReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val businessId: Int = 1,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
     val title: String,
     val description: String = "",
     val reminderType: String = "GENERAL",
