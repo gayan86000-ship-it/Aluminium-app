@@ -114,79 +114,79 @@ fun DashboardScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Brand Hero Banner
+        // BizFlow enterprise workspace header
         item {
             Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = CardDefaults.cardColors(containerColor = NavyPrimary)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(174.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_alawala_hero_1796110080287),
-                        contentDescription = "Alawala Aluminium Architectural Showcase",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        NavyPrimary.copy(alpha = 0.94f),
-                                        NavyPrimary.copy(alpha = 0.80f),
-                                        NavyPrimary.copy(alpha = 0.55f)
-                                    )
-                                )
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(Color(0xFF0A6ED1), Color(0xFF084A91), Color(0xFF07366B))
                             )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
+                        )
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 58.dp)
+                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 52.dp)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = profile.businessName,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    text = "BIZFLOW  /  WORKSPACE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFB9D9F8),
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Reg: ${profile.registrationNumber}  •  Tel: ${profile.phone}",
+                                    text = profile.businessName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = profile.phone,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFE2E8F0)
+                                    color = Color(0xFFDCEBFA)
                                 )
                             }
                         }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Aluminium • Glass • Gypsum & i Panel Ceiling • Pantry Cupboards",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GoldAccent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "BUSINESS OVERVIEW",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFB9D9F8),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = state.currentMonthLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
                             Surface(
                                 color = Color.White.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "${state.currentMonthLabel} Business Overview",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Enterprise",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
