@@ -297,7 +297,7 @@ class BusinessRepository(
                 financeDao.updateTransaction(tx)
             }
         } else if (existingTx != null) {
-            financeDao.deleteTransactionById(existingTx.id)
+            financeDao.deleteTransactionForBusiness(existingTx.id, invoice.businessId)
         }
     }
 
@@ -856,7 +856,7 @@ class BusinessRepository(
 
     suspend fun deleteSupplier(id: Long) {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
-        if (operationsDao.getSupplierForBusiness(id, activeId) != null) operationsDao.deleteSupplier(id)
+        if (operationsDao.getSupplierForBusiness(id, activeId) != null) operationsDao.deleteSupplierForBusiness(id, activeId)
     }
 
     suspend fun saveProject(item: ProjectEntity): Long {
