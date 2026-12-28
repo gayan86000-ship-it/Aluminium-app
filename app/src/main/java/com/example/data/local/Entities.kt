@@ -118,10 +118,11 @@ data class InvoiceEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("invoiceId")]
+    indices = [Index("invoiceId"), Index("businessId")]
 )
 data class InvoiceItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val invoiceId: Long,
     val locationLabel: String = "",
     val description: String,
@@ -141,10 +142,11 @@ data class InvoiceItemEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("invoiceId")]
+    indices = [Index("invoiceId"), Index("businessId")]
 )
 data class InvoicePaymentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val invoiceId: Long,
     val paymentDateMillis: Long,
     val amount: Double,
@@ -203,10 +205,11 @@ data class QuotationEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("quotationId")]
+    indices = [Index("quotationId"), Index("businessId")]
 )
 data class QuotationItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val quotationId: Long,
     val locationLabel: String = "",
     val description: String,
@@ -225,9 +228,10 @@ data class QuotationWithDetails(
     val items: List<QuotationItemEntity>
 )
 
-@Entity(tableName = "employees")
+@Entity(tableName = "employees", indices = [Index("businessId")])
 data class EmployeeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val name: String,
     val phone: String = "",
     val address: String = "",
@@ -254,12 +258,14 @@ data class EmployeeEntity(
         )
     ],
     indices = [
+        Index("businessId"),
         Index(value = ["employeeId", "workDateIso"], unique = true),
         Index(value = ["year", "month"])
     ]
 )
 data class AttendanceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val employeeId: Long,
     val employeeNameSnapshot: String,
     val workDateIso: String,
@@ -354,9 +360,10 @@ data class SupplierEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "inventory_items", indices = [Index("sku")])
+@Entity(tableName = "inventory_items", indices = [Index("businessId"), Index("sku")])
 data class InventoryItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val sku: String = "",
     val name: String,
     val category: String = "General",
@@ -372,10 +379,11 @@ data class InventoryItemEntity(
 
 @Entity(
     tableName = "projects",
-    indices = [Index("customerId"), Index("status"), Index("dueDateMillis")]
+    indices = [Index("businessId"), Index("customerId"), Index("status"), Index("dueDateMillis")]
 )
 data class ProjectEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val projectCode: String = "",
     val name: String,
     val customerId: Long? = null,
@@ -394,10 +402,11 @@ data class ProjectEntity(
 @Entity(
     tableName = "project_costs",
     foreignKeys = [ForeignKey(entity = ProjectEntity::class, parentColumns = ["id"], childColumns = ["projectId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("projectId"), Index("costDateMillis")]
+    indices = [Index("businessId"), Index("projectId"), Index("costDateMillis")]
 )
 data class ProjectCostEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val projectId: Long,
     val category: String = "Other",
     val description: String,
@@ -410,9 +419,10 @@ data class ProjectCostEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "purchases", indices = [Index("supplierId"), Index("purchaseDateMillis")])
+@Entity(tableName = "purchases", indices = [Index("businessId"), Index("supplierId"), Index("purchaseDateMillis")])
 data class PurchaseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val supplierId: Long? = null,
     val supplierName: String = "",
     val referenceNumber: String = "",
@@ -429,10 +439,11 @@ data class PurchaseEntity(
 @Entity(
     tableName = "purchase_items",
     foreignKeys = [ForeignKey(entity = PurchaseEntity::class, parentColumns = ["id"], childColumns = ["purchaseId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("purchaseId"), Index("inventoryItemId")]
+    indices = [Index("businessId"), Index("purchaseId"), Index("inventoryItemId")]
 )
 data class PurchaseItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val purchaseId: Long,
     val inventoryItemId: Long? = null,
     val description: String,
@@ -443,10 +454,11 @@ data class PurchaseItemEntity(
 
 @Entity(
     tableName = "inventory_movements",
-    indices = [Index("inventoryItemId"), Index("projectId"), Index("purchaseId"), Index("movementDateMillis")]
+    indices = [Index("businessId"), Index("inventoryItemId"), Index("projectId"), Index("purchaseId"), Index("movementDateMillis")]
 )
 data class InventoryMovementEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val inventoryItemId: Long,
     val movementType: String,
     val quantityChange: Double,
@@ -459,10 +471,11 @@ data class InventoryMovementEntity(
 
 @Entity(
     tableName = "business_reminders",
-    indices = [Index("dueAtMillis"), Index("isCompleted"), Index("relatedProjectId")]
+    indices = [Index("businessId"), Index("dueAtMillis"), Index("isCompleted"), Index("relatedProjectId")]
 )
 data class BusinessReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val businessId: Int = 1,
     val title: String,
     val description: String = "",
     val reminderType: String = "GENERAL",
