@@ -787,6 +787,22 @@ class BusinessRepository(
             financeDao.getTransactionForBusiness(tx.id, activeId)
                 ?: error("Finance record not found for the active business")
         }
+        tx.linkedInvoiceId?.let { linkedId ->
+            invoiceDao.getInvoiceForBusiness(linkedId, activeId)
+                ?: error("Linked invoice does not belong to the active business")
+        }
+        tx.linkedAttendanceId?.let { linkedId ->
+            attendanceDao.getAttendanceForBusiness(linkedId, activeId)
+                ?: error("Linked attendance does not belong to the active business")
+        }
+        tx.linkedInvoicePaymentId?.let { paymentId ->
+            val linkedInvoiceId = tx.linkedInvoiceId ?: error("Invoice payment link requires an invoice")
+            val linkedInvoice = invoiceDao.getInvoiceForBusiness(linkedInvoiceId, activeId)
+                ?: error("Linked invoice does not belong to the active business")
+            require(linkedInvoice.payments.any { it.id == paymentId }) {
+                "Linked payment does not belong to the active business"
+            }
+        }
         val localDate = Formatters.epochMillisToLocalDate(tx.transactionDateMillis)
         val now = System.currentTimeMillis()
         val prepared = tx.copy(
@@ -861,6 +877,11 @@ class BusinessRepository(
 
     suspend fun saveProject(item: ProjectEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
+        item.customerId?.let { customerId ->
+            require(customerDao.getCustomerByBusiness(customerId, activeId) != null) {
+                "Customer not found for the active business"
+            }
+        }
         return if (item.id == 0L) operationsDao.insertProject(item.copy(businessId = activeId))
         else {
             operationsDao.getProjectForBusiness(item.id, activeId)
@@ -898,6 +919,18 @@ class BusinessRepository(
         runCatching {
             db.withTransaction {
                 val activeId = preferences.preferencesFlow.first().activeBusinessId
+                purchase.supplierId?.let { supplierId ->
+                    require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) {
+                        "Supplier not found for the active business"
+                    }
+                }
+                items.forEach { line ->
+                    line.inventoryItemId?.let { inventoryId ->
+                        require(operationsDao.getInventoryItemForBusiness(inventoryId, activeId) != null) {
+                            "Purchase item inventory does not belong to the active business"
+                        }
+                    }
+                }
                 val purchaseId = operationsDao.insertPurchase(purchase.copy(id = 0, businessId = activeId))
                 val savedItems = items.map { it.copy(id = 0, purchaseId = purchaseId, businessId = activeId) }
                 if (savedItems.isNotEmpty()) operationsDao.insertPurchaseItems(savedItems)
@@ -942,6 +975,16 @@ class BusinessRepository(
 
     suspend fun saveBusinessReminder(item: BusinessReminderEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
+        item.relatedProjectId?.let { projectId ->
+            require(operationsDao.getProjectForBusiness(projectId, activeId) != null) {
+                "Reminder project does not belong to the active business"
+            }
+        }
+        item.relatedCustomerId?.let { customerId ->
+            require(customerDao.getCustomerByBusiness(customerId, activeId) != null) {
+                "Reminder customer does not belong to the active business"
+            }
+        }
         return if (item.id == 0L) operationsDao.insertReminder(item.copy(businessId = activeId))
         else {
             operationsDao.getReminderForBusiness(item.id, activeId)
