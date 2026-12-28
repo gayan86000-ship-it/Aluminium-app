@@ -10,6 +10,7 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceType
+import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.PaymentStatus
@@ -442,9 +443,20 @@ class AlawalaBusinessLogicTest {
             dailyWageInput = 3500.0,
             status = AttendanceStatus.FULL_DAY,
             otAmount = 500.0,
-            advanceAmount = 0.0,
+            advanceAmount = 500.0,
             paymentAmount = 0.0,
             notes = "Tenant isolation check"
+        ).getOrThrow()
+        repository.saveFinanceTransaction(
+            FinanceTransactionEntity(
+                type = FinanceType.INCOME,
+                category = "Service Revenue",
+                transactionDateMillis = workDate,
+                year = 2026,
+                month = 12,
+                amount = 25000.0,
+                description = "Demo Services income"
+            )
         ).getOrThrow()
 
         assertEquals(quoteId, repository.allQuotations.first().single().quotation.id)
