@@ -26,6 +26,7 @@ import com.example.data.local.QuotationEntity
 import com.example.data.local.QuotationItemEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -86,6 +87,7 @@ class BackupManager(
             put("appIdentifier", APP_IDENTIFIER)
             put("formatVersion", FORMAT_VERSION)
             put("exportedAt", System.currentTimeMillis())
+            put("activeBusinessId", preferences.preferencesFlow.first().activeBusinessId)
 
             put("businessProfiles", JSONArray().apply {
                 profiles.forEach { b -> put(JSONObject().apply {
@@ -162,6 +164,7 @@ class BackupManager(
                 invoiceItems.forEach { item ->
                     put(JSONObject().apply {
                         put("id", item.id)
+                        put("businessId", item.businessId)
                         put("invoiceId", item.invoiceId)
                         put("locationLabel", item.locationLabel)
                         put("description", item.description)
@@ -177,6 +180,7 @@ class BackupManager(
                 invoicePayments.forEach { p ->
                     put(JSONObject().apply {
                         put("id", p.id)
+                        put("businessId", p.businessId)
                         put("invoiceId", p.invoiceId)
                         put("paymentDateMillis", p.paymentDateMillis)
                         put("amount", p.amount)
@@ -219,6 +223,7 @@ class BackupManager(
                 quotationItems.forEach { item ->
                     put(JSONObject().apply {
                         put("id", item.id)
+                        put("businessId", item.businessId)
                         put("quotationId", item.quotationId)
                         put("locationLabel", item.locationLabel)
                         put("description", item.description)
@@ -234,6 +239,7 @@ class BackupManager(
                 employees.forEach { e ->
                     put(JSONObject().apply {
                         put("id", e.id)
+                        put("businessId", e.businessId)
                         put("name", e.name)
                         put("phone", e.phone)
                         put("address", e.address)
@@ -254,6 +260,7 @@ class BackupManager(
                 attendance.forEach { a ->
                     put(JSONObject().apply {
                         put("id", a.id)
+                        put("businessId", a.businessId)
                         put("employeeId", a.employeeId)
                         put("employeeNameSnapshot", a.employeeNameSnapshot)
                         put("workDateIso", a.workDateIso)
@@ -323,7 +330,7 @@ class BackupManager(
             })
             put("inventoryItems", JSONArray().apply {
                 inventory.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("sku", x.sku); put("name", x.name); put("category", x.category)
+                    put("id", x.id); put("businessId", x.businessId); put("sku", x.sku); put("name", x.name); put("category", x.category)
                     put("unit", x.unit); put("quantityOnHand", x.quantityOnHand); put("reorderLevel", x.reorderLevel)
                     put("averageCost", x.averageCost); put("salePrice", x.salePrice); put("notes", x.notes)
                     put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
@@ -331,7 +338,7 @@ class BackupManager(
             })
             put("projects", JSONArray().apply {
                 projects.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("projectCode", x.projectCode); put("name", x.name)
+                    put("id", x.id); put("businessId", x.businessId); put("projectCode", x.projectCode); put("name", x.name)
                     put("customerId", x.customerId ?: JSONObject.NULL); put("customerName", x.customerName)
                     put("location", x.location); put("startDateMillis", x.startDateMillis)
                     put("dueDateMillis", x.dueDateMillis ?: JSONObject.NULL)
@@ -342,7 +349,7 @@ class BackupManager(
             })
             put("projectCosts", JSONArray().apply {
                 projectCosts.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("projectId", x.projectId); put("category", x.category)
+                    put("id", x.id); put("businessId", x.businessId); put("projectId", x.projectId); put("category", x.category)
                     put("description", x.description); put("amount", x.amount); put("quantity", x.quantity)
                     put("unit", x.unit); put("costDateMillis", x.costDateMillis)
                     put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL); put("notes", x.notes); put("createdAt", x.createdAt)
@@ -350,7 +357,7 @@ class BackupManager(
             })
             put("purchases", JSONArray().apply {
                 purchases.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName)
+                    put("id", x.id); put("businessId", x.businessId); put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName)
                     put("referenceNumber", x.referenceNumber); put("purchaseDateMillis", x.purchaseDateMillis)
                     put("subtotal", x.subtotal); put("discount", x.discount); put("totalAmount", x.totalAmount)
                     put("paidAmount", x.paidAmount); put("paymentStatus", x.paymentStatus); put("notes", x.notes); put("createdAt", x.createdAt)
@@ -358,20 +365,20 @@ class BackupManager(
             })
             put("purchaseItems", JSONArray().apply {
                 purchaseItems.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("purchaseId", x.purchaseId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
+                    put("id", x.id); put("businessId", x.businessId); put("purchaseId", x.purchaseId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
                     put("description", x.description); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
                 }) }
             })
             put("inventoryMovements", JSONArray().apply {
                 inventoryMovements.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("inventoryItemId", x.inventoryItemId); put("movementType", x.movementType)
+                    put("id", x.id); put("businessId", x.businessId); put("inventoryItemId", x.inventoryItemId); put("movementType", x.movementType)
                     put("quantityChange", x.quantityChange); put("unitCost", x.unitCost); put("movementDateMillis", x.movementDateMillis)
                     put("projectId", x.projectId ?: JSONObject.NULL); put("purchaseId", x.purchaseId ?: JSONObject.NULL); put("notes", x.notes)
                 }) }
             })
             put("businessReminders", JSONArray().apply {
                 reminders.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("title", x.title); put("description", x.description); put("reminderType", x.reminderType)
+                    put("id", x.id); put("businessId", x.businessId); put("title", x.title); put("description", x.description); put("reminderType", x.reminderType)
                     put("dueAtMillis", x.dueAtMillis); put("relatedProjectId", x.relatedProjectId ?: JSONObject.NULL)
                     put("relatedCustomerId", x.relatedCustomerId ?: JSONObject.NULL); put("isCompleted", x.isCompleted)
                     put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
@@ -545,6 +552,7 @@ class BackupManager(
                 val invoiceItems = parseArray(root.getJSONArray("invoiceItems")) { o ->
                     InvoiceItemEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         invoiceId = o.getLong("invoiceId"),
                         locationLabel = o.optString("locationLabel"),
                         description = o.getString("description"),
@@ -558,6 +566,7 @@ class BackupManager(
                 val invoicePayments = parseArray(root.getJSONArray("invoicePayments")) { o ->
                     InvoicePaymentEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         invoiceId = o.getLong("invoiceId"),
                         paymentDateMillis = o.getLong("paymentDateMillis"),
                         amount = o.optDouble("amount", 0.0),
@@ -596,6 +605,7 @@ class BackupManager(
                 val quotationItems = parseArray(root.getJSONArray("quotationItems")) { o ->
                     QuotationItemEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         quotationId = o.getLong("quotationId"),
                         locationLabel = o.optString("locationLabel"),
                         description = o.getString("description"),
@@ -609,6 +619,7 @@ class BackupManager(
                 val employees = parseArray(root.getJSONArray("employees")) { o ->
                     EmployeeEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         name = o.getString("name"),
                         phone = o.optString("phone"),
                         address = o.optString("address"),
@@ -627,6 +638,7 @@ class BackupManager(
                 val attendance = parseArray(root.getJSONArray("attendance")) { o ->
                     AttendanceEntity(
                         id = o.getLong("id"),
+                        businessId = o.optInt("businessId", 1),
                         employeeId = o.getLong("employeeId"),
                         employeeNameSnapshot = o.getString("employeeNameSnapshot"),
                         workDateIso = o.getString("workDateIso"),
@@ -688,25 +700,25 @@ class BackupManager(
                     SupplierEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val inventory = parseArray(root.optJSONArray("inventoryItems") ?: JSONArray()) { o ->
-                    InventoryItemEntity(id=o.optLong("id"), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                    InventoryItemEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val projects = parseArray(root.optJSONArray("projects") ?: JSONArray()) { o ->
-                    ProjectEntity(id=o.optLong("id"), projectCode=o.optString("projectCode"), name=o.optString("name"), customerId=if(o.isNull("customerId")) null else o.optLong("customerId"), customerName=o.optString("customerName"), location=o.optString("location"), startDateMillis=o.optLong("startDateMillis"), dueDateMillis=if(o.isNull("dueDateMillis")) null else o.optLong("dueDateMillis"), completedDateMillis=if(o.isNull("completedDateMillis")) null else o.optLong("completedDateMillis"), status=o.optString("status", "PENDING"), quotedAmount=o.optDouble("quotedAmount", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                    ProjectEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), projectCode=o.optString("projectCode"), name=o.optString("name"), customerId=if(o.isNull("customerId")) null else o.optLong("customerId"), customerName=o.optString("customerName"), location=o.optString("location"), startDateMillis=o.optLong("startDateMillis"), dueDateMillis=if(o.isNull("dueDateMillis")) null else o.optLong("dueDateMillis"), completedDateMillis=if(o.isNull("completedDateMillis")) null else o.optLong("completedDateMillis"), status=o.optString("status", "PENDING"), quotedAmount=o.optDouble("quotedAmount", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val projectCosts = parseArray(root.optJSONArray("projectCosts") ?: JSONArray()) { o ->
-                    ProjectCostEntity(id=o.optLong("id"), projectId=o.optLong("projectId"), category=o.optString("category", "Other"), description=o.optString("description"), amount=o.optDouble("amount", 0.0), quantity=o.optDouble("quantity", 1.0), unit=o.optString("unit"), costDateMillis=o.optLong("costDateMillis"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                    ProjectCostEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), projectId=o.optLong("projectId"), category=o.optString("category", "Other"), description=o.optString("description"), amount=o.optDouble("amount", 0.0), quantity=o.optDouble("quantity", 1.0), unit=o.optString("unit"), costDateMillis=o.optLong("costDateMillis"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
                 }
                 val purchases = parseArray(root.optJSONArray("purchases") ?: JSONArray()) { o ->
-                    PurchaseEntity(id=o.optLong("id"), supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"), referenceNumber=o.optString("referenceNumber"), purchaseDateMillis=o.optLong("purchaseDateMillis"), subtotal=o.optDouble("subtotal", 0.0), discount=o.optDouble("discount", 0.0), totalAmount=o.optDouble("totalAmount", 0.0), paidAmount=o.optDouble("paidAmount", 0.0), paymentStatus=o.optString("paymentStatus", "UNPAID"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
+                    PurchaseEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"), referenceNumber=o.optString("referenceNumber"), purchaseDateMillis=o.optLong("purchaseDateMillis"), subtotal=o.optDouble("subtotal", 0.0), discount=o.optDouble("discount", 0.0), totalAmount=o.optDouble("totalAmount", 0.0), paidAmount=o.optDouble("paidAmount", 0.0), paymentStatus=o.optString("paymentStatus", "UNPAID"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"))
                 }
                 val purchaseItems = parseArray(root.optJSONArray("purchaseItems") ?: JSONArray()) { o ->
-                    PurchaseItemEntity(id=o.optLong("id"), purchaseId=o.optLong("purchaseId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), description=o.optString("description"), quantity=o.optDouble("quantity", 1.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0))
+                    PurchaseItemEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), purchaseId=o.optLong("purchaseId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), description=o.optString("description"), quantity=o.optDouble("quantity", 1.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0))
                 }
                 val movements = parseArray(root.optJSONArray("inventoryMovements") ?: JSONArray()) { o ->
-                    InventoryMovementEntity(id=o.optLong("id"), inventoryItemId=o.optLong("inventoryItemId"), movementType=o.optString("movementType"), quantityChange=o.optDouble("quantityChange", 0.0), unitCost=o.optDouble("unitCost", 0.0), movementDateMillis=o.optLong("movementDateMillis"), projectId=if(o.isNull("projectId")) null else o.optLong("projectId"), purchaseId=if(o.isNull("purchaseId")) null else o.optLong("purchaseId"), notes=o.optString("notes"))
+                    InventoryMovementEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), inventoryItemId=o.optLong("inventoryItemId"), movementType=o.optString("movementType"), quantityChange=o.optDouble("quantityChange", 0.0), unitCost=o.optDouble("unitCost", 0.0), movementDateMillis=o.optLong("movementDateMillis"), projectId=if(o.isNull("projectId")) null else o.optLong("projectId"), purchaseId=if(o.isNull("purchaseId")) null else o.optLong("purchaseId"), notes=o.optString("notes"))
                 }
                 val reminders = parseArray(root.optJSONArray("businessReminders") ?: JSONArray()) { o ->
-                    BusinessReminderEntity(id=o.optLong("id"), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                    BusinessReminderEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
 
                 db.withTransaction {
@@ -744,7 +756,9 @@ class BackupManager(
                         reminders.forEach { db.businessOperationsDao().insertReminder(it) }
                     }
                 }
-                preferences.setActiveBusinessId(1)
+                val restoredActiveId = root.optInt("activeBusinessId", 1)
+                val safeActiveId = restoredActiveId.takeIf { id -> profiles.any { it.id == id } } ?: 1
+                preferences.setActiveBusinessId(safeActiveId)
                 verification
             }
         }
