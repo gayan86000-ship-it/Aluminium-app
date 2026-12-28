@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Alawala Aluminium"
+rootProject.name = "BizFlow"
 
 include(":app")
