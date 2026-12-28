@@ -373,6 +373,8 @@ class AlawalaBusinessLogicTest {
 
     @Test
     fun `backup verification and restore preserves all records`() = runBlocking {
+        // Robolectric tests share the application DataStore; reset the active tenant explicitly.
+        PreferencesManager(context).setActiveBusinessId(1)
         repository.ensureBusinessProfileSeeded()
         repository.saveBusinessProfile(
             BusinessProfileEntity(
