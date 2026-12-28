@@ -212,6 +212,15 @@ interface EmployeeDao {
 
     @Query("DELETE FROM employees")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM employees WHERE businessId = :businessId ORDER BY isActive DESC, name COLLATE NOCASE ASC")
+    fun observeEmployeesForBusiness(businessId: Int): Flow<List<EmployeeEntity>>
+    @Query("SELECT * FROM employees WHERE id = :id AND businessId = :businessId")
+    fun observeEmployeeForBusiness(id: Long, businessId: Int): Flow<EmployeeEntity?>
+    @Query("SELECT * FROM employees WHERE id = :id AND businessId = :businessId")
+    suspend fun getEmployeeForBusiness(id: Long, businessId: Int): EmployeeEntity?
+    @Query("DELETE FROM employees WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteEmployeeForBusiness(id: Long, businessId: Int)
 }
 
 @Dao
@@ -251,6 +260,25 @@ interface AttendanceDao {
 
     @Query("DELETE FROM attendance")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId ORDER BY workDateMillis DESC, employeeNameSnapshot ASC")
+    fun observeAttendanceForBusiness(businessId: Int): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND workDateIso = :workDateIso ORDER BY employeeNameSnapshot ASC")
+    fun observeAttendanceDateForBusiness(businessId: Int, workDateIso: String): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND year = :year AND month = :month ORDER BY workDateMillis ASC, employeeNameSnapshot ASC")
+    fun observeAttendanceMonthForBusiness(businessId: Int, year: Int, month: Int): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId AND year = :year AND month = :month ORDER BY workDateMillis ASC")
+    fun observeEmployeeMonthForBusiness(businessId: Int, employeeId: Long, year: Int, month: Int): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId ORDER BY workDateMillis DESC")
+    fun observeEmployeeAttendanceForBusiness(businessId: Int, employeeId: Long): Flow<List<AttendanceEntity>>
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId AND employeeId = :employeeId AND workDateIso = :workDateIso LIMIT 1")
+    suspend fun getAttendanceForEmployeeDate(businessId: Int, employeeId: Long, workDateIso: String): AttendanceEntity?
+    @Query("SELECT * FROM attendance WHERE id = :id AND businessId = :businessId")
+    suspend fun getAttendanceForBusiness(id: Long, businessId: Int): AttendanceEntity?
+    @Query("SELECT * FROM attendance WHERE businessId = :businessId ORDER BY id ASC")
+    suspend fun getAttendanceForBusiness(businessId: Int): List<AttendanceEntity>
+    @Query("DELETE FROM attendance WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteAttendanceForBusiness(id: Long, businessId: Int)
 }
 
 @Dao
@@ -302,6 +330,21 @@ interface FinanceDao {
 
     @Query("DELETE FROM finance_transactions")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId AND linkedInvoiceId = :invoiceId AND linkedInvoicePaymentId IS NULL AND isAutoLinked = 1 LIMIT 1")
+    suspend fun getLinkedInvoiceAdvanceTxForBusiness(invoiceId: Long, businessId: Int): FinanceTransactionEntity?
+    @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId AND linkedInvoicePaymentId = :paymentId LIMIT 1")
+    suspend fun getLinkedInvoicePaymentTxForBusiness(paymentId: Long, businessId: Int): FinanceTransactionEntity?
+    @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId AND linkedAttendanceId = :attendanceId LIMIT 1")
+    suspend fun getLinkedAttendanceTxForBusiness(attendanceId: Long, businessId: Int): FinanceTransactionEntity?
+    @Query("DELETE FROM finance_transactions WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteTransactionForBusiness(id: Long, businessId: Int)
+    @Query("DELETE FROM finance_transactions WHERE businessId = :businessId AND linkedInvoiceId = :invoiceId AND isAutoLinked = 1")
+    suspend fun deleteAutoLinkedInvoiceForBusiness(invoiceId: Long, businessId: Int)
+    @Query("DELETE FROM finance_transactions WHERE businessId = :businessId AND linkedInvoicePaymentId = :paymentId")
+    suspend fun deleteAutoLinkedPaymentForBusiness(paymentId: Long, businessId: Int)
+    @Query("DELETE FROM finance_transactions WHERE businessId = :businessId AND linkedAttendanceId = :attendanceId")
+    suspend fun deleteAutoLinkedAttendanceForBusiness(attendanceId: Long, businessId: Int)
 }
 
 @Dao
@@ -444,6 +487,56 @@ interface BusinessOperationsDao {
     suspend fun deleteAllInventoryItems()
     @Query("DELETE FROM suppliers")
     suspend fun deleteAllSuppliers()
+
+    @Query("SELECT * FROM inventory_items WHERE businessId = :businessId ORDER BY name COLLATE NOCASE")
+    fun observeInventoryForBusiness(businessId: Int): Flow<List<InventoryItemEntity>>
+    @Query("SELECT * FROM inventory_items WHERE businessId = :businessId ORDER BY id")
+    suspend fun getInventoryForBusiness(businessId: Int): List<InventoryItemEntity>
+    @Query("SELECT * FROM inventory_items WHERE id = :id AND businessId = :businessId")
+    suspend fun getInventoryItemForBusiness(id: Long, businessId: Int): InventoryItemEntity?
+    @Query("DELETE FROM inventory_items WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteInventoryItemForBusiness(id: Long, businessId: Int)
+
+    @Query("SELECT * FROM projects WHERE businessId = :businessId ORDER BY updatedAt DESC, id DESC")
+    fun observeProjectsForBusiness(businessId: Int): Flow<List<ProjectEntity>>
+    @Query("SELECT * FROM projects WHERE businessId = :businessId ORDER BY id")
+    suspend fun getProjectsForBusiness(businessId: Int): List<ProjectEntity>
+    @Query("SELECT * FROM projects WHERE id = :id AND businessId = :businessId")
+    suspend fun getProjectForBusiness(id: Long, businessId: Int): ProjectEntity?
+    @Query("DELETE FROM projects WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteProjectForBusiness(id: Long, businessId: Int)
+
+    @Query("SELECT * FROM project_costs WHERE businessId = :businessId ORDER BY costDateMillis DESC, id DESC")
+    fun observeProjectCostsForBusiness(businessId: Int): Flow<List<ProjectCostEntity>>
+    @Query("SELECT * FROM project_costs WHERE businessId = :businessId AND projectId = :projectId ORDER BY costDateMillis DESC")
+    fun observeCostsForProjectBusiness(businessId: Int, projectId: Long): Flow<List<ProjectCostEntity>>
+    @Query("DELETE FROM project_costs WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteProjectCostForBusiness(id: Long, businessId: Int)
+
+    @Query("SELECT * FROM purchases WHERE businessId = :businessId ORDER BY purchaseDateMillis DESC, id DESC")
+    fun observePurchasesForBusiness(businessId: Int): Flow<List<PurchaseEntity>>
+    @Query("SELECT * FROM purchases WHERE businessId = :businessId ORDER BY id")
+    suspend fun getPurchasesForBusiness(businessId: Int): List<PurchaseEntity>
+    @Query("DELETE FROM purchases WHERE id = :id AND businessId = :businessId")
+    suspend fun deletePurchaseForBusiness(id: Long, businessId: Int)
+    @Query("SELECT * FROM purchase_items WHERE businessId = :businessId ORDER BY purchaseId, id")
+    suspend fun getPurchaseItemsForBusiness(businessId: Int): List<PurchaseItemEntity>
+    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId AND businessId = :businessId ORDER BY id")
+    suspend fun getItemsForPurchaseBusiness(purchaseId: Long, businessId: Int): List<PurchaseItemEntity>
+    @Query("DELETE FROM purchase_items WHERE purchaseId = :purchaseId AND businessId = :businessId")
+    suspend fun deletePurchaseItemsForBusiness(purchaseId: Long, businessId: Int)
+
+    @Query("SELECT * FROM inventory_movements WHERE businessId = :businessId ORDER BY movementDateMillis DESC, id DESC")
+    fun observeInventoryMovementsForBusiness(businessId: Int): Flow<List<InventoryMovementEntity>>
+    @Query("SELECT * FROM inventory_movements WHERE businessId = :businessId ORDER BY id")
+    suspend fun getInventoryMovementsForBusiness(businessId: Int): List<InventoryMovementEntity>
+
+    @Query("SELECT * FROM business_reminders WHERE businessId = :businessId ORDER BY isCompleted ASC, dueAtMillis ASC")
+    fun observeRemindersForBusiness(businessId: Int): Flow<List<BusinessReminderEntity>>
+    @Query("SELECT * FROM business_reminders WHERE businessId = :businessId ORDER BY id")
+    suspend fun getRemindersForBusiness(businessId: Int): List<BusinessReminderEntity>
+    @Query("DELETE FROM business_reminders WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteReminderForBusiness(id: Long, businessId: Int)
 
     @Transaction
     suspend fun deleteAllBusinessOperations() {
