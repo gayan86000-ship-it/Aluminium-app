@@ -195,6 +195,16 @@ class BusinessRepository(
                 invoiceDao.getInvoiceForBusiness(invoice.id, activeBusinessId)
                     ?: error("Invoice not found for the active business")
             }
+            invoice.customerId?.let { customerId ->
+                require(customerDao.getCustomerByBusiness(customerId, activeBusinessId) != null) {
+                    "Invoice customer does not belong to the active business"
+                }
+            }
+            invoice.sourceQuotationId?.let { quotationId ->
+                require(quotationDao.getQuotationForBusiness(quotationId, activeBusinessId) != null) {
+                    "Source quotation does not belong to the active business"
+                }
+            }
             val normalizedItems = items.mapIndexed { idx, item ->
                 val qty = maxOf(0.0, item.quantity)
                 val price = maxOf(0.0, item.unitPrice)
@@ -421,6 +431,11 @@ class BusinessRepository(
             if (quotation.id > 0L) {
                 quotationDao.getQuotationForBusiness(quotation.id, activeBusinessId)
                     ?: error("Quotation not found for the active business")
+            }
+            quotation.customerId?.let { customerId ->
+                require(customerDao.getCustomerByBusiness(customerId, activeBusinessId) != null) {
+                    "Quotation customer does not belong to the active business"
+                }
             }
             val normalizedItems = items.mapIndexed { idx, item ->
                 val qty = maxOf(0.0, item.quantity)
@@ -966,6 +981,16 @@ class BusinessRepository(
             val activeId = preferences.preferencesFlow.first().activeBusinessId
             val item = operationsDao.getInventoryItemForBusiness(movement.inventoryItemId, activeId)
                 ?: error("Inventory item not found for the active business.")
+            movement.projectId?.let { projectId ->
+                require(operationsDao.getProjectForBusiness(projectId, activeId) != null) {
+                    "Movement project does not belong to the active business"
+                }
+            }
+            movement.purchaseId?.let { purchaseId ->
+                require(operationsDao.getPurchasesForBusiness(activeId).any { it.id == purchaseId }) {
+                    "Movement purchase does not belong to the active business"
+                }
+            }
             val nextQty = item.quantityOnHand + movement.quantityChange
             require(nextQty >= 0.0) { "Insufficient stock. Available: " + item.quantityOnHand + " " + item.unit }
             operationsDao.updateInventoryItem(item.copy(quantityOnHand = nextQty, updatedAt = System.currentTimeMillis()))
