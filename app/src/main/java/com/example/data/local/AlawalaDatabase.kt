@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
         InventoryMovementEntity::class,
         BusinessReminderEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -105,6 +105,35 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+
+        /**
+         * Add tenant ownership to every operational table.
+         * Legacy rows remain with Alawala business ID 1; child rows inherit
+         * their existing parent's business ID wherever that relationship exists.
+         */
+        private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val tables = listOf(
+                    "invoice_items", "invoice_payments", "quotation_items",
+                    "employees", "attendance", "inventory_items", "projects",
+                    "project_costs", "purchases", "purchase_items",
+                    "inventory_movements", "business_reminders"
+                )
+                tables.forEach { table ->
+                    db.execSQL("ALTER TABLE $table ADD COLUMN businessId INTEGER NOT NULL DEFAULT 1")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_${table}_businessId ON $table(businessId)")
+                }
+
+                db.execSQL("UPDATE invoice_items SET businessId = COALESCE((SELECT businessId FROM invoices WHERE invoices.id = invoice_items.invoiceId), 1)")
+                db.execSQL("UPDATE invoice_payments SET businessId = COALESCE((SELECT businessId FROM invoices WHERE invoices.id = invoice_payments.invoiceId), 1)")
+                db.execSQL("UPDATE quotation_items SET businessId = COALESCE((SELECT businessId FROM quotations WHERE quotations.id = quotation_items.quotationId), 1)")
+                db.execSQL("UPDATE attendance SET businessId = COALESCE((SELECT businessId FROM employees WHERE employees.id = attendance.employeeId), 1)")
+                db.execSQL("UPDATE project_costs SET businessId = COALESCE((SELECT businessId FROM projects WHERE projects.id = project_costs.projectId), 1)")
+                db.execSQL("UPDATE purchase_items SET businessId = COALESCE((SELECT businessId FROM purchases WHERE purchases.id = purchase_items.purchaseId), 1)")
+                db.execSQL("UPDATE inventory_movements SET businessId = COALESCE((SELECT businessId FROM inventory_items WHERE inventory_items.id = inventory_movements.inventoryItemId), 1)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -120,7 +149,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
             return instance
         }
