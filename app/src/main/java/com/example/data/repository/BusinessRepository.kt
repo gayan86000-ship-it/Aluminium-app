@@ -104,6 +104,9 @@ class BusinessRepository(
     }
 
     suspend fun saveBusinessProfile(profile: BusinessProfileEntity) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(profile.id == activeId) { "Only the active business profile can be edited" }
+        require(profileDao.getProfileById(activeId) != null) { "Business profile not found" }
         profileDao.upsertProfile(profile.copy(updatedAt = System.currentTimeMillis()))
     }
 
@@ -170,7 +173,7 @@ class BusinessRepository(
     suspend fun deleteCustomer(customerId: Long) {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         if (customerDao.getCustomerByBusiness(customerId, activeId) != null) {
-            customerDao.deleteCustomerById(customerId)
+            customerDao.deleteCustomerForBusiness(customerId, activeId)
         }
     }
 
@@ -915,6 +918,11 @@ class BusinessRepository(
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         require(operationsDao.getProjectForBusiness(item.projectId, activeId) != null) {
             "Project not found for the active business"
+        }
+        item.inventoryItemId?.let { inventoryId ->
+            require(operationsDao.getInventoryItemForBusiness(inventoryId, activeId) != null) {
+                "Project cost inventory item does not belong to the active business"
+            }
         }
         return if (item.id == 0L) operationsDao.insertProjectCost(item.copy(businessId = activeId))
         else {
