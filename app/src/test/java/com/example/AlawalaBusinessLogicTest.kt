@@ -404,4 +404,69 @@ class AlawalaBusinessLogicTest {
         assertEquals("Backup Client", repository.allCustomers.first().first().name)
         assertEquals("Commercial Bank", repository.businessProfile.first().bankName)
     }
+
+    @Test
+    fun `switching businesses isolates quotations employees attendance and finance`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Demo Services",
+            phone = "0711112222"
+        )
+
+        management.switchBusiness(secondBusiness.id)
+        val quoteId = repository.saveQuotation(
+            quotation = QuotationEntity(
+                quotationNumber = "",
+                quotationDateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 2)),
+                customerName = "Services Customer"
+            ),
+            items = listOf(
+                QuotationItemEntity(
+                    quotationId = 0,
+                    description = "Installation service",
+                    quantity = 1.0,
+                    unitPrice = 25000.0
+                )
+            )
+        )
+        val employeeId = repository.saveEmployee(
+            EmployeeEntity(name = "Services Technician", dailyWage = 3500.0)
+        )
+        val workDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 3))
+        repository.saveAttendance(
+            employee = repository.observeEmployee(employeeId).first()!!,
+            workDateMillis = workDate,
+            dailyWageInput = 3500.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 500.0,
+            advanceAmount = 0.0,
+            paymentAmount = 0.0,
+            notes = "Tenant isolation check"
+        ).getOrThrow()
+
+        assertEquals(quoteId, repository.allQuotations.first().single().quotation.id)
+        assertEquals(secondBusiness.id, repository.allQuotations.first().single().quotation.businessId)
+        assertEquals(listOf("Services Technician"), repository.allEmployees.first().map { it.name })
+        assertEquals(secondBusiness.id, repository.allEmployees.first().single().businessId)
+        assertEquals(1, repository.allAttendance.first().size)
+        assertEquals(secondBusiness.id, repository.allAttendance.first().single().businessId)
+        assertEquals(1, repository.allFinanceTransactions.first().size)
+        assertEquals(secondBusiness.id, repository.allFinanceTransactions.first().single().businessId)
+
+        management.switchBusiness(1)
+        assertTrue(repository.allQuotations.first().isEmpty())
+        assertTrue(repository.allEmployees.first().isEmpty())
+        assertTrue(repository.allAttendance.first().isEmpty())
+        assertTrue(repository.allFinanceTransactions.first().isEmpty())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(1, repository.allQuotations.first().size)
+        assertEquals(1, repository.allEmployees.first().size)
+        assertEquals(1, repository.allAttendance.first().size)
+        assertEquals(1, repository.allFinanceTransactions.first().size)
+    }
+
 }
