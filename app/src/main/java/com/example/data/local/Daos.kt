@@ -68,6 +68,9 @@ interface CustomerDao {
     @Query("DELETE FROM customers WHERE id = :id")
     suspend fun deleteCustomerById(id: Long)
 
+    @Query("DELETE FROM customers WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteCustomerForBusiness(id: Long, businessId: Int)
+
     @Query("DELETE FROM customers")
     suspend fun deleteAll()
 }
