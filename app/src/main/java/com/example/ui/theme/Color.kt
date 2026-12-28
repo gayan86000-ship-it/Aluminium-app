@@ -3,31 +3,31 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Brand Palette: Deep Navy Blue, Teal, and Elegant Gold
-val NavyPrimary = Color(0xFF0F2744)
-val NavyPrimaryContainer = Color(0xFFD6E3F5)
-val OnNavyPrimaryContainer = Color(0xFF071B33)
+val NavyPrimary = Color(0xFF0A6ED1)
+val NavyPrimaryContainer = Color(0xFFDCEEFF)
+val OnNavyPrimaryContainer = Color(0xFF082B52)
 
-val TealSecondary = Color(0xFF0D7C7B)
-val TealSecondaryContainer = Color(0xFFC9F0EE)
-val OnTealSecondaryContainer = Color(0xFF043737)
+val TealSecondary = Color(0xFF188918)
+val TealSecondaryContainer = Color(0xFFE1F3E1)
+val OnTealSecondaryContainer = Color(0xFF123B18)
 
-val GoldAccent = Color(0xFFC89B3C)
+val GoldAccent = Color(0xFFB87900)
 val GoldContainer = Color(0xFFF9ECCA)
 val OnGoldContainer = Color(0xFF3E2C04)
 
-val SurfaceLight = Color(0xFFF5F7FA)
+val SurfaceLight = Color(0xFFF5F6F7)
 val SurfaceCardLight = Color(0xFFFFFFFF)
-val SurfaceVariantLight = Color(0xFFE7ECF2)
-val OnSurfaceLight = Color(0xFF101828)
-val OnSurfaceVariantLight = Color(0xFF475467)
-val OutlineLight = Color(0xFFD0D5DD)
+val SurfaceVariantLight = Color(0xFFEAEEF2)
+val OnSurfaceLight = Color(0xFF1D2D3E)
+val OnSurfaceVariantLight = Color(0xFF536477)
+val OutlineLight = Color(0xFFD5DADD)
 
 // Dark Palette
-val NavyPrimaryDark = Color(0xFF9EC5F8)
+val NavyPrimaryDark = Color(0xFF78B6F5)
 val NavyPrimaryContainerDark = Color(0xFF1A3A63)
 val OnNavyPrimaryContainerDark = Color(0xFFDDEAFF)
 
-val TealSecondaryDark = Color(0xFF5FD3D1)
+val TealSecondaryDark = Color(0xFF83D483)
 val TealSecondaryContainerDark = Color(0xFF0A4E4D)
 val OnTealSecondaryContainerDark = Color(0xFFC9F0EE)
 
