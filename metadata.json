@@ -1,6 +1,6 @@
 {
-  "name": "Alawala Aluminium",
-  "description": "Native Android business management app for Alawala Aluminium covering invoicing, quotations, PDF/JPG sharing, customer records, attendance, payroll, expenses, reports, and offline-first backups.",
+  "name": "BizFlow",
+  "description": "A multi-business management app with invoicing, quotations, PDF/JPG sharing, customer records, attendance, payroll, expenses, reports, and offline-first backups. The original Alawala Aluminium installation identity and local data are preserved during the rebrand.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
