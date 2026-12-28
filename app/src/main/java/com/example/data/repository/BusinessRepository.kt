@@ -478,15 +478,17 @@ class BusinessRepository(
     }
 
     // --- Employees ---
-    val allEmployees: Flow<List<EmployeeEntity>> = employeeDao.observeAllEmployees()
+    val allEmployees: Flow<List<EmployeeEntity>> = preferences.preferencesFlow.flatMapLatest { employeeDao.observeEmployeesForBusiness(it.activeBusinessId) }
 
-    fun observeEmployee(id: Long): Flow<EmployeeEntity?> = employeeDao.observeEmployeeById(id)
+    fun observeEmployee(id: Long): Flow<EmployeeEntity?> = preferences.preferencesFlow.flatMapLatest { employeeDao.observeEmployeeForBusiness(id, it.activeBusinessId) }
 
     suspend fun saveEmployee(employee: EmployeeEntity): Long {
         val now = System.currentTimeMillis()
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
         return if (employee.id == 0L) {
             employeeDao.insertEmployee(
                 employee.copy(
+                    businessId = activeId,
                     dailyWage = maxOf(0.0, Formatters.roundCurrency(employee.dailyWage)),
                     monthlySalary = maxOf(0.0, Formatters.roundCurrency(employee.monthlySalary)),
                     createdAt = now,
@@ -495,8 +497,10 @@ class BusinessRepository(
                 )
             )
         } else {
+            employeeDao.getEmployeeForBusiness(employee.id, activeId) ?: error("Employee not found for the active business")
             employeeDao.updateEmployee(
                 employee.copy(
+                    businessId = activeId,
                     dailyWage = maxOf(0.0, Formatters.roundCurrency(employee.dailyWage)),
                     monthlySalary = maxOf(0.0, Formatters.roundCurrency(employee.monthlySalary)),
                     updatedAt = now,
@@ -508,36 +512,37 @@ class BusinessRepository(
     }
 
     suspend fun deleteEmployee(employeeId: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
         db.withTransaction {
-            val entries = attendanceDao.getAllAttendance().filter { it.employeeId == employeeId }
-            entries.forEach { financeDao.deleteAutoLinkedByAttendanceId(it.id) }
-            employeeDao.deleteEmployeeById(employeeId)
+            val entries = attendanceDao.getAttendanceForBusiness(activeId).filter { it.employeeId == employeeId }
+            entries.forEach { financeDao.deleteAutoLinkedAttendanceForBusiness(it.id, activeId) }
+            employeeDao.deleteEmployeeForBusiness(employeeId, activeId)
         }
     }
 
     // --- Attendance & Payroll ---
-    val allAttendance: Flow<List<AttendanceEntity>> = attendanceDao.observeAllAttendance()
+    val allAttendance: Flow<List<AttendanceEntity>> = preferences.preferencesFlow.flatMapLatest { attendanceDao.observeAttendanceForBusiness(it.activeBusinessId) }
 
     fun observeAttendanceByDate(workDateIso: String): Flow<List<AttendanceEntity>> =
-        attendanceDao.observeAttendanceByDate(workDateIso)
+        preferences.preferencesFlow.flatMapLatest { attendanceDao.observeAttendanceDateForBusiness(it.activeBusinessId, workDateIso) }
 
     fun observeAttendanceByMonth(year: Int, month: Int): Flow<List<AttendanceEntity>> =
-        attendanceDao.observeAttendanceByMonth(year, month)
+        preferences.preferencesFlow.flatMapLatest { attendanceDao.observeAttendanceMonthForBusiness(it.activeBusinessId, year, month) }
 
     fun observeEmployeeMonthlyAttendance(
         employeeId: Long,
         year: Int,
         month: Int
     ): Flow<List<AttendanceEntity>> =
-        attendanceDao.observeEmployeeMonthlyAttendance(employeeId, year, month)
+        preferences.preferencesFlow.flatMapLatest { attendanceDao.observeEmployeeMonthForBusiness(it.activeBusinessId, employeeId, year, month) }
 
     fun observeEmployeeAttendance(employeeId: Long): Flow<List<AttendanceEntity>> =
-        attendanceDao.observeAttendanceForEmployee(employeeId)
+        preferences.preferencesFlow.flatMapLatest { attendanceDao.observeEmployeeAttendanceForBusiness(it.activeBusinessId, employeeId) }
 
-    suspend fun getAttendanceById(id: Long): AttendanceEntity? = attendanceDao.getAttendanceById(id)
+    suspend fun getAttendanceById(id: Long): AttendanceEntity? = attendanceDao.getAttendanceForBusiness(id, preferences.preferencesFlow.first().activeBusinessId)
 
     suspend fun getAttendanceByEmployeeAndDate(employeeId: Long, workDateIso: String): AttendanceEntity? =
-        attendanceDao.getAttendanceByEmployeeAndDate(employeeId, workDateIso)
+        attendanceDao.getAttendanceForEmployeeDate(preferences.preferencesFlow.first().activeBusinessId, employeeId, workDateIso)
 
     suspend fun saveAttendance(
         id: Long = 0L,
@@ -557,7 +562,9 @@ class BusinessRepository(
 
         val localDate = Formatters.epochMillisToLocalDate(workDateMillis)
         val dateIso = Formatters.toIsoDate(workDateMillis)
-        val existingForDate = attendanceDao.getAttendanceByEmployeeAndDate(employee.id, dateIso)
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(employeeDao.getEmployeeForBusiness(employee.id, activeId) != null) { "Employee not found for the active business" }
+        val existingForDate = attendanceDao.getAttendanceForEmployeeDate(activeId, employee.id, dateIso)
 
         if (id == 0L && existingForDate != null) {
             error("Attendance for ${employee.name} on ${Formatters.formatLocalDate(localDate)} already exists. Edit the existing record instead.")
@@ -583,6 +590,7 @@ class BusinessRepository(
             val savedId = if (id == 0L) {
                 attendanceDao.insertAttendance(
                     AttendanceEntity(
+                        businessId = activeId,
                         employeeId = employee.id,
                         employeeNameSnapshot = employee.name,
                         workDateIso = dateIso,
@@ -603,7 +611,7 @@ class BusinessRepository(
                     )
                 )
             } else {
-                val previous = attendanceDao.getAttendanceById(id) ?: error("Attendance record not found")
+                val previous = attendanceDao.getAttendanceForBusiness(id, activeId) ?: error("Attendance record not found for the active business")
                 attendanceDao.updateAttendance(
                     previous.copy(
                         employeeId = employee.id,
@@ -650,7 +658,7 @@ class BusinessRepository(
     ): Result<Long> = runCatching {
         require(advanceToAdd > 0.0) { "Advance amount must be greater than zero" }
         val dateIso = Formatters.toIsoDate(workDateMillis)
-        val existing = attendanceDao.getAttendanceByEmployeeAndDate(employee.id, dateIso)
+        val existing = attendanceDao.getAttendanceForEmployeeDate(preferences.preferencesFlow.first().activeBusinessId, employee.id, dateIso)
         if (existing != null) {
             val newAdvance = Formatters.roundCurrency(existing.advanceAmount + advanceToAdd)
             val combinedNotes = listOf(existing.notes, notes.trim())
@@ -693,7 +701,8 @@ class BusinessRepository(
         notes: String
     ) {
         val totalPaidOut = Formatters.roundCurrency(advanceAmount + paymentAmount)
-        val existingTx = financeDao.getLinkedAttendanceTx(attendanceId)
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val existingTx = financeDao.getLinkedAttendanceTxForBusiness(attendanceId, activeId)
         if (totalPaidOut > 0.0) {
             val category = if (advanceAmount > 0.0 && paymentAmount == 0.0) {
                 "Employee Advance"
@@ -736,8 +745,9 @@ class BusinessRepository(
 
     suspend fun deleteAttendance(attendanceId: Long) {
         db.withTransaction {
-            financeDao.deleteAutoLinkedByAttendanceId(attendanceId)
-            attendanceDao.deleteAttendanceById(attendanceId)
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            financeDao.deleteAutoLinkedAttendanceForBusiness(attendanceId, activeId)
+            attendanceDao.deleteAttendanceForBusiness(attendanceId, activeId)
         }
     }
 
@@ -807,13 +817,13 @@ class BusinessRepository(
 
 
     // --- Inventory, projects, suppliers, purchases and reminders ---
-    val allInventoryItems: Flow<List<InventoryItemEntity>> = operationsDao.observeInventory()
+    val allInventoryItems: Flow<List<InventoryItemEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryForBusiness(it.activeBusinessId) }
     val allSuppliers: Flow<List<SupplierEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeSuppliersForBusiness(it.activeBusinessId) }
-    val allProjects: Flow<List<ProjectEntity>> = operationsDao.observeProjects()
-    val allProjectCosts: Flow<List<ProjectCostEntity>> = operationsDao.observeProjectCosts()
-    val allPurchases: Flow<List<PurchaseEntity>> = operationsDao.observePurchases()
-    val allInventoryMovements: Flow<List<InventoryMovementEntity>> = operationsDao.observeInventoryMovements()
-    val allBusinessReminders: Flow<List<BusinessReminderEntity>> = operationsDao.observeReminders()
+    val allProjects: Flow<List<ProjectEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeProjectsForBusiness(it.activeBusinessId) }
+    val allProjectCosts: Flow<List<ProjectCostEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeProjectCostsForBusiness(it.activeBusinessId) }
+    val allPurchases: Flow<List<PurchaseEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchasesForBusiness(it.activeBusinessId) }
+    val allInventoryMovements: Flow<List<InventoryMovementEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryMovementsForBusiness(it.activeBusinessId) }
+    val allBusinessReminders: Flow<List<BusinessReminderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeRemindersForBusiness(it.activeBusinessId) }
 
     suspend fun saveInventoryItem(item: InventoryItemEntity): Long =
         if (item.id == 0L) operationsDao.insertInventoryItem(item)
