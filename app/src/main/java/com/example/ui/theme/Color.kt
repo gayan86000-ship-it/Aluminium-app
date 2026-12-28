@@ -7,9 +7,9 @@ val NavyPrimary = Color(0xFF0A6ED1)
 val NavyPrimaryContainer = Color(0xFFDCEEFF)
 val OnNavyPrimaryContainer = Color(0xFF082B52)
 
-val TealSecondary = Color(0xFF188918)
-val TealSecondaryContainer = Color(0xFFE1F3E1)
-val OnTealSecondaryContainer = Color(0xFF123B18)
+val TealSecondary = Color(0xFF0F828F)
+val TealSecondaryContainer = Color(0xFFDDF3F4)
+val OnTealSecondaryContainer = Color(0xFF073B40)
 
 val GoldAccent = Color(0xFFB87900)
 val GoldContainer = Color(0xFFF9ECCA)
@@ -27,7 +27,7 @@ val NavyPrimaryDark = Color(0xFF78B6F5)
 val NavyPrimaryContainerDark = Color(0xFF1A3A63)
 val OnNavyPrimaryContainerDark = Color(0xFFDDEAFF)
 
-val TealSecondaryDark = Color(0xFF83D483)
+val TealSecondaryDark = Color(0xFF82D3DB)
 val TealSecondaryContainerDark = Color(0xFF0A4E4D)
 val OnTealSecondaryContainerDark = Color(0xFFC9F0EE)
 
