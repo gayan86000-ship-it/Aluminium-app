@@ -17,6 +17,7 @@ import com.example.data.local.PreferencesManager
 import com.example.data.local.QuotationEntity
 import com.example.data.local.QuotationItemEntity
 import com.example.data.repository.BusinessRepository
+import com.example.data.repository.BusinessManagementRepository
 import com.example.data.repository.MonthlyPayrollSummary
 import com.example.documents.DocumentImageGenerator
 import com.example.documents.ShareHelper
@@ -315,6 +316,59 @@ class AlawalaBusinessLogicTest {
         // Check linked finance records: 3 attendance entries with payments/advances -> 3 expense records total
         val financeExpenses = repository.allFinanceTransactions.first().filter { it.type == FinanceType.EXPENSE }
         assertEquals(3, financeExpenses.size)
+    }
+
+    @Test
+    fun `switching businesses isolates customers invoices and invoice items`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+
+        val legacyCustomerId = repository.saveCustomer(
+            CustomerEntity(name = "Legacy Alawala Customer")
+        )
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Demo Retail Store",
+            phone = "0710000000"
+        )
+        management.switchBusiness(secondBusiness.id)
+
+        val retailCustomerId = repository.saveCustomer(
+            CustomerEntity(name = "Retail Store Customer")
+        )
+        val retailInvoiceId = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "",
+                invoiceDateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 1)),
+                customerId = retailCustomerId,
+                customerName = "Retail Store Customer"
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    description = "Retail item",
+                    quantity = 2.0,
+                    unitPrice = 1500.0
+                )
+            )
+        )
+
+        assertEquals(listOf("Retail Store Customer"), repository.allCustomers.first().map { it.name })
+        assertTrue(repository.observeCustomer(legacyCustomerId).first() == null)
+        assertEquals(1, repository.allInvoices.first().size)
+        assertEquals(retailInvoiceId, repository.allInvoices.first().single().invoice.id)
+        assertEquals(secondBusiness.id, repository.allInvoices.first().single().invoice.businessId)
+        assertEquals(secondBusiness.id, repository.allInvoices.first().single().items.single().businessId)
+
+        management.switchBusiness(1)
+        assertEquals(listOf("Legacy Alawala Customer"), repository.allCustomers.first().map { it.name })
+        assertTrue(repository.allInvoices.first().isEmpty())
+        assertNotNull(repository.observeCustomer(legacyCustomerId).first())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(listOf("Retail Store Customer"), repository.allCustomers.first().map { it.name })
+        assertEquals(1, repository.allInvoices.first().size)
     }
 
     @Test
