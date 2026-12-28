@@ -405,6 +405,8 @@ interface BusinessOperationsDao {
 
     @Query("SELECT * FROM suppliers WHERE id = :id AND businessId = :businessId")
     suspend fun getSupplierForBusiness(id: Long, businessId: Int): SupplierEntity?
+    @Query("DELETE FROM suppliers WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteSupplierForBusiness(id: Long, businessId: Int)
 
     @Query("SELECT * FROM suppliers ORDER BY id")
     suspend fun getSuppliers(): List<SupplierEntity>
