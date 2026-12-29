@@ -142,7 +142,7 @@ fun InvoicePreviewScreen(
                         Button(
                             onClick = {
                                 onGenerateJpg(details) { file ->
-                                    ShareHelper.shareImageJpg(
+                                    ShareHelper.shareImageJpgToWhatsApp(
                                         context = context,
                                         imageFile = file,
                                         title = "Share Invoice #${inv.invoiceNumber} Image",
@@ -477,7 +477,7 @@ fun QuotationPreviewScreen(
                         Button(
                             onClick = {
                                 onGenerateJpg(details) { file ->
-                                    ShareHelper.shareImageJpg(
+                                    ShareHelper.shareImageJpgToWhatsApp(
                                         context = context,
                                         imageFile = file,
                                         title = "Share Quotation #${q.quotationNumber} Image",
