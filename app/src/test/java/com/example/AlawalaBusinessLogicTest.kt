@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.backup.BackupManager
 import com.example.data.local.AlawalaDatabase
 import com.example.data.local.AttendanceStatus
+import com.example.data.local.AssetEntity
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
@@ -74,6 +75,51 @@ class AlawalaBusinessLogicTest {
         assertEquals("LKR 125,000.00", Formatters.formatCurrency(125000.0, "LKR"))
         val d = LocalDate.of(2026, 11, 30)
         assertEquals("30/11/2026", Formatters.formatLocalDate(d))
+    }
+
+    @Test
+    fun `asset register saves purchase and current values with business isolation`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        db.businessProfileDao().upsertProfile(
+            BusinessProfileEntity(id = 2, businessName = "Second Business")
+        )
+
+        preferences.setActiveBusinessId(1)
+        val chairId = repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-0001",
+                name = "Office Chair",
+                category = "Furniture",
+                location = "Main Office",
+                quantity = 4,
+                purchasePrice = 12500.0,
+                currentValue = 9000.0
+            )
+        )
+        assertEquals(1, repository.allAssets.first().size)
+        assertEquals(50000.0, repository.allAssets.first().sumOf { it.purchasePrice * it.quantity }, 0.01)
+
+        preferences.setActiveBusinessId(2)
+        assertTrue(repository.allAssets.first().isEmpty())
+        val deskId = repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-0001",
+                name = "Reception Desk",
+                category = "Furniture",
+                quantity = 1,
+                purchasePrice = 85000.0,
+                currentValue = 70000.0
+            )
+        )
+        assertEquals(listOf("Reception Desk"), repository.allAssets.first().map { it.name })
+
+        preferences.setActiveBusinessId(1)
+        assertEquals(listOf("Office Chair"), repository.allAssets.first().map { it.name })
+        assertEquals(chairId, repository.allAssets.first().single().id)
+        repository.deleteAsset(deskId)
+        preferences.setActiveBusinessId(2)
+        assertTrue(repository.allAssets.first().isEmpty())
     }
 
     @Test
