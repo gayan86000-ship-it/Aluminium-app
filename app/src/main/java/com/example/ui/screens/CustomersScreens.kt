@@ -67,6 +67,7 @@ import com.example.ui.theme.WarningAmber
 import com.example.util.Formatters
 
 data class CustomerLedgerPaymentRow(
+    val id: String,
     val invoiceNumber: String,
     val paymentDateMillis: Long,
     val amount: Double,
@@ -422,10 +423,10 @@ fun CustomerDetailScreen(
                 invoices.forEach { details ->
                     val invoice = details.invoice
                     if (invoice.advancePayment > 0.0) {
-                        add(CustomerLedgerPaymentRow(invoice.invoiceNumber, invoice.invoiceDateMillis, invoice.advancePayment, "Advance", "Invoice advance"))
+                        add(CustomerLedgerPaymentRow("advance_${invoice.id}", invoice.invoiceNumber, invoice.invoiceDateMillis, invoice.advancePayment, "Advance", "Invoice advance"))
                     }
                     details.payments.forEach { payment ->
-                        add(CustomerLedgerPaymentRow(invoice.invoiceNumber, payment.paymentDateMillis, payment.amount, payment.paymentMethod, payment.notes))
+                        add(CustomerLedgerPaymentRow("payment_${payment.id}", invoice.invoiceNumber, payment.paymentDateMillis, payment.amount, payment.paymentMethod, payment.notes))
                     }
                 }
             }.sortedByDescending { it.paymentDateMillis }
@@ -557,7 +558,7 @@ fun CustomerDetailScreen(
                         Text("No payments recorded for this customer yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
-                    items(paymentHistory, key = { "payment_${it.invoiceNumber}_${it.paymentDateMillis}_${it.amount}" }) { payment ->
+                    items(paymentHistory, key = { it.id }) { payment ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(14.dp),
