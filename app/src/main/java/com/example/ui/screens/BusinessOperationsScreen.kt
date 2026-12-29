@@ -41,6 +41,7 @@ import com.example.data.local.ProjectEntity
 import com.example.data.local.PurchaseEntity
 import com.example.data.local.PurchaseItemEntity
 import com.example.data.local.SupplierEntity
+import com.example.util.Formatters
 import java.time.LocalDate
 
 private enum class OperationsSection(val label: String) {
@@ -201,7 +202,48 @@ fun BusinessOperationsScreen(
                 OperationsSection.SUPPLIERS -> {
                     if (suppliers.isEmpty()) item { EmptyOperationsCard("Save supplier contact details here.") }
                     items(suppliers, key = { it.id }) { s ->
-                        Card { Column(Modifier.padding(12.dp)) { Text(s.name, fontWeight = FontWeight.Bold); Text(s.phone); Text(s.address); if (!readOnly) TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") } } }
+                        val supplierPurchases = purchases.filter { purchase -> purchase.supplierId == s.id || (purchase.supplierId == null && purchase.supplierName.equals(s.name, ignoreCase = true)) }.sortedByDescending { it.purchaseDateMillis }
+                        val totalPurchased = supplierPurchases.sumOf { it.totalAmount }
+                        val totalPaid = supplierPurchases.sumOf { it.paidAmount }
+                        val outstanding = (totalPurchased - totalPaid).coerceAtLeast(0.0)
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(s.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                if (s.phone.isNotBlank()) Text(s.phone)
+                                if (s.address.isNotBlank()) Text(s.address)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Purchased", style = MaterialTheme.typography.labelSmall)
+                                        Text(Formatters.formatCurrency(totalPurchased, currencyCode), fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Paid", style = MaterialTheme.typography.labelSmall)
+                                        Text(Formatters.formatCurrency(totalPaid, currencyCode), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                        Text("Credit Due", style = MaterialTheme.typography.labelSmall)
+                                        Text(Formatters.formatCurrency(outstanding, currencyCode), color = if (outstanding > 0.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                if (supplierPurchases.isNotEmpty()) {
+                                    HorizontalDivider()
+                                    Text("Purchase history (${supplierPurchases.size})", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    supplierPurchases.forEach { purchase ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(purchase.referenceNumber.ifBlank { "Purchase #${purchase.id}" }, style = MaterialTheme.typography.bodyMedium)
+                                                Text(java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(purchase.purchaseDateMillis)), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Column(horizontalAlignment = Alignment.End) {
+                                                Text(Formatters.formatCurrency(purchase.totalAmount, currencyCode), fontWeight = FontWeight.SemiBold)
+                                                Text("Due: " + Formatters.formatCurrency((purchase.totalAmount - purchase.paidAmount).coerceAtLeast(0.0), currencyCode), style = MaterialTheme.typography.bodySmall, color = if (purchase.totalAmount > purchase.paidAmount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
+                                    }
+                                }
+                                if (!readOnly) TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") }
+                            }
+                        }
                     }
                 }
                 OperationsSection.PURCHASES -> {
