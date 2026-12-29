@@ -2,6 +2,9 @@ package com.example.data.sync
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.data.subscription.SubscriptionPlan
+import com.example.data.subscription.SubscriptionSnapshot
+import com.example.data.subscription.SubscriptionStatus
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,6 +23,30 @@ data class SyncStatusReport(
 )
 
 data class CloudflareLoginResult(val token: String, val username: String)
+
+private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
+    val data = optJSONObject("subscription") ?: JSONObject()
+    val plan = runCatching {
+        SubscriptionPlan.valueOf(data.optString("plan", "free").uppercase())
+    }.getOrDefault(SubscriptionPlan.FREE)
+    val status = runCatching {
+        SubscriptionStatus.valueOf(data.optString("status", "free").uppercase())
+    }.getOrDefault(SubscriptionStatus.FREE)
+    val trialEnd = if (data.has("trialEndsAtMillis") && !data.isNull("trialEndsAtMillis")) {
+        data.optLong("trialEndsAtMillis")
+    } else null
+    val serverTime = if (data.has("serverTimeMillis") && !data.isNull("serverTimeMillis")) {
+        data.optLong("serverTimeMillis")
+    } else null
+    return SubscriptionSnapshot(
+        plan = plan,
+        status = status,
+        trialEndsAtMillis = trialEnd,
+        serverTimeMillis = serverTime,
+        trialAvailable = data.optBoolean("trialAvailable", false),
+        serverVerified = optBoolean("ok", false) && data.optBoolean("serverVerified", false) && serverTime != null
+    )
+}
 
 class CloudflareSyncGateway {
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -127,6 +154,17 @@ class CloudflareSyncGateway {
         withContext(Dispatchers.IO) {
             val response = request(baseUrl, "/backup", "POST", JSONObject(), token)
             response.optString("message", "Email backup request accepted.")
+        }
+
+
+    suspend fun fetchSubscription(baseUrl: String, token: String): SubscriptionSnapshot =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/subscription", "GET", token = token).toSubscriptionSnapshot()
+        }
+
+    suspend fun startPremiumTrial(baseUrl: String, token: String): SubscriptionSnapshot =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/trial/start", "POST", JSONObject(), token).toSubscriptionSnapshot()
         }
 
     suspend fun logout(baseUrl: String, token: String) =
