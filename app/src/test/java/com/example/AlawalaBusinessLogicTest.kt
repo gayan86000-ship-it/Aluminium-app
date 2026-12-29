@@ -130,6 +130,38 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `historical receivables exclude payments received after report date`() {
+        val reportDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 30))
+        val invoiceDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 1))
+        val laterPaymentDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 7, 5))
+        val invoice = InvoiceEntity(
+            invoiceNumber = "INV-2026-0099",
+            invoiceDateMillis = invoiceDate,
+            customerName = "Historical Balance Client",
+            subtotal = 100000.0,
+            advancePayment = 10000.0,
+            remainingBalance = 40000.0
+        )
+        val details = InvoiceWithDetails(
+            invoice = invoice,
+            items = emptyList(),
+            payments = listOf(
+                com.example.data.local.InvoicePaymentEntity(
+                    invoiceId = 99L,
+                    paymentDateMillis = reportDate - 1,
+                    amount = 20000.0
+                ),
+                com.example.data.local.InvoicePaymentEntity(
+                    invoiceId = 99L,
+                    paymentDateMillis = laterPaymentDate,
+                    amount = 30000.0
+                )
+            )
+        )
+        assertEquals(70000.0, calculateReceivablesAsOf(listOf(details), reportDate), 0.01)
+    }
+
+    @Test
     fun `invoice and quotation numbers are generated per business and year`() = runBlocking {
         val preferences = PreferencesManager(context)
         preferences.setActiveBusinessId(1)
