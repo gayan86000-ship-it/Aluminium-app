@@ -492,6 +492,8 @@ interface BusinessOperationsDao {
     suspend fun getAssets(): List<AssetEntity>
     @Query("SELECT * FROM business_assets WHERE id = :id AND businessId = :businessId")
     suspend fun getAssetForBusiness(id: Long, businessId: Int): AssetEntity?
+    @Query("SELECT * FROM business_assets WHERE businessId = :businessId AND assetCode = :assetCode COLLATE NOCASE AND id != :excludeId LIMIT 1")
+    suspend fun findAssetCodeConflict(assetCode: String, businessId: Int, excludeId: Long): AssetEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAsset(item: AssetEntity): Long
     @Update
