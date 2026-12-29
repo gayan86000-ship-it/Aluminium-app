@@ -49,6 +49,26 @@ data class SubscriptionAccess(
 )
 
 object SubscriptionEntitlements {
+    const val LEGACY_PRODUCTION_API_URL = "https://alawala-aluminium-api.gayan86000.workers.dev"
+    const val STAGING_API_URL = "https://bizflow-erp-staging-api.gayan86000.workers.dev"
+
+    /**
+     * Keep existing Alawala installations working until the production API has
+     * been explicitly migrated to subscription verification. Once that API
+     * returns a verified snapshot, the normal Free/Premium rules apply.
+     */
+    fun isLegacyCompatibilityMode(baseUrl: String, snapshot: SubscriptionSnapshot?): Boolean =
+        baseUrl.trim().trimEnd('/') == LEGACY_PRODUCTION_API_URL &&
+            snapshot?.serverVerified != true
+
+    fun premiumFeaturesEnabledForClient(
+        baseUrl: String,
+        snapshot: SubscriptionSnapshot?
+    ): Boolean {
+        if (isLegacyCompatibilityMode(baseUrl, snapshot)) return true
+        return snapshot?.let { resolve(it).premiumFeaturesEnabled } == true
+    }
+
     const val PREMIUM_TRIAL_DAYS = 7
     const val PREMIUM_TRIAL_MILLIS = PREMIUM_TRIAL_DAYS * 24L * 60L * 60L * 1000L
 
