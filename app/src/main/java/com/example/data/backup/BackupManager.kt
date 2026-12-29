@@ -721,6 +721,19 @@ class BackupManager(
                     BusinessReminderEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
 
+                validateRestoreTenantIntegrity(
+                    profiles = profiles,
+                    customers = customers,
+                    invoices = invoices,
+                    invoiceItems = invoiceItems,
+                    invoicePayments = invoicePayments,
+                    quotations = quotations,
+                    quotationItems = quotationItems,
+                    employees = employees,
+                    attendance = attendance,
+                    finance = finance
+                )
+
                 db.withTransaction {
                     db.financeDao().deleteAll()
                     if (hasOperationsData) {
@@ -762,6 +775,116 @@ class BackupManager(
                 verification
             }
         }
+
+
+
+    /**
+     * Reject malformed or cross-business backups before the restore transaction
+     * deletes any existing rows. Legacy records without businessId are parsed as
+     * business 1 above, preserving the original Alawala backup format.
+     */
+    private fun validateRestoreTenantIntegrity(
+        profiles: List<BusinessProfileEntity>,
+        customers: List<CustomerEntity>,
+        invoices: List<InvoiceEntity>,
+        invoiceItems: List<InvoiceItemEntity>,
+        invoicePayments: List<InvoicePaymentEntity>,
+        quotations: List<QuotationEntity>,
+        quotationItems: List<QuotationItemEntity>,
+        employees: List<EmployeeEntity>,
+        attendance: List<AttendanceEntity>,
+        finance: List<FinanceTransactionEntity>
+    ) {
+        require(profiles.isNotEmpty()) { "Backup must contain at least one business profile." }
+        val profileIds = profiles.map { it.id }
+        require(profileIds.all { it > 0 } && profileIds.distinct().size == profileIds.size) {
+            "Backup contains invalid or duplicate business profile IDs."
+        }
+        require(profileIds.contains(1)) {
+            "Backup is missing the original Alawala business profile (ID 1)."
+        }
+        val validBusinessIds = profileIds.toSet()
+
+        fun <T> requireUniqueIds(label: String, rows: List<T>, id: (T) -> Long) {
+            val ids = rows.map(id)
+            require(ids.all { it > 0 } && ids.distinct().size == ids.size) {
+                "Backup contains invalid or duplicate $label IDs."
+            }
+        }
+        fun <T> requireKnownBusinesses(label: String, rows: List<T>, businessId: (T) -> Int) {
+            require(rows.all { businessId(it) in validBusinessIds }) {
+                "Backup contains $label assigned to a business profile that does not exist."
+            }
+        }
+        fun <T> requireParentBusiness(
+            label: String,
+            rows: List<T>,
+            childBusinessId: (T) -> Int,
+            parentBusinessId: (T) -> Int?
+        ) {
+            require(rows.all { row ->
+                parentBusinessId(row)?.let { it == childBusinessId(row) } == true
+            }) {
+                "Backup contains $label whose parent is missing or belongs to another business."
+            }
+        }
+
+        requireUniqueIds("customer", customers) { it.id }
+        requireUniqueIds("invoice", invoices) { it.id }
+        requireUniqueIds("invoice item", invoiceItems) { it.id }
+        requireUniqueIds("invoice payment", invoicePayments) { it.id }
+        requireUniqueIds("quotation", quotations) { it.id }
+        requireUniqueIds("quotation item", quotationItems) { it.id }
+        requireUniqueIds("employee", employees) { it.id }
+        requireUniqueIds("attendance", attendance) { it.id }
+        requireUniqueIds("finance transaction", finance) { it.id }
+
+        requireKnownBusinesses("customer", customers) { it.businessId }
+        requireKnownBusinesses("invoice", invoices) { it.businessId }
+        requireKnownBusinesses("invoice item", invoiceItems) { it.businessId }
+        requireKnownBusinesses("invoice payment", invoicePayments) { it.businessId }
+        requireKnownBusinesses("quotation", quotations) { it.businessId }
+        requireKnownBusinesses("quotation item", quotationItems) { it.businessId }
+        requireKnownBusinesses("employee", employees) { it.businessId }
+        requireKnownBusinesses("attendance", attendance) { it.businessId }
+        requireKnownBusinesses("finance transaction", finance) { it.businessId }
+
+        val customerBusinesses = customers.associate { it.id to it.businessId }
+        val invoiceBusinesses = invoices.associate { it.id to it.businessId }
+        val invoicePaymentBusinesses = invoicePayments.associate { it.id to it.businessId }
+        val quotationBusinesses = quotations.associate { it.id to it.businessId }
+        val employeeBusinesses = employees.associate { it.id to it.businessId }
+        val attendanceBusinesses = attendance.associate { it.id to it.businessId }
+
+        require(invoices.all { invoice ->
+            invoice.customerId?.let { customerBusinesses[it] == invoice.businessId } ?: true
+        }) { "Backup contains an invoice linked to a customer from another business or a missing customer." }
+        require(quotations.all { quotation ->
+            quotation.customerId?.let { customerBusinesses[it] == quotation.businessId } ?: true
+        }) { "Backup contains a quotation linked to a customer from another business or a missing customer." }
+        requireParentBusiness("invoice item", invoiceItems, { it.businessId }) { invoiceBusinesses[it.invoiceId] }
+        requireParentBusiness("invoice payment", invoicePayments, { it.businessId }) { invoiceBusinesses[it.invoiceId] }
+        requireParentBusiness("quotation item", quotationItems, { it.businessId }) { quotationBusinesses[it.quotationId] }
+        require(attendance.all { row -> employeeBusinesses[row.employeeId] == row.businessId }) {
+            "Backup contains attendance linked to an employee from another business or a missing employee."
+        }
+        require(invoices.all { row ->
+            row.sourceQuotationId?.let { quotationBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains an invoice linked to a quotation from another business or a missing quotation." }
+        require(quotations.all { row ->
+            row.convertedInvoiceId?.let { invoiceBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a quotation linked to an invoice from another business or a missing invoice." }
+
+        require(finance.all { row ->
+            row.linkedInvoiceId?.let { invoiceBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a finance transaction linked to an invoice from another business or a missing invoice." }
+        require(finance.all { row ->
+            row.linkedInvoicePaymentId?.let { invoicePaymentBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a finance transaction linked to a payment from another business or a missing payment." }
+        require(finance.all { row ->
+            row.linkedAttendanceId?.let { attendanceBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a finance transaction linked to attendance from another business or missing attendance." }
+    }
 
     private fun <T> parseArray(arr: JSONArray, mapper: (JSONObject) -> T): List<T> {
         val list = ArrayList<T>(arr.length())
