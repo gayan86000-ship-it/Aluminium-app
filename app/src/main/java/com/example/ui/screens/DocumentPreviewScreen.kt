@@ -144,22 +144,21 @@ fun InvoicePreviewScreen(
                             Button(
                                 onClick = {
                                     onGenerateJpg(details) { file ->
-                                    ShareHelper.shareImageJpgToWhatsApp(
-                                        context = context,
-                                        imageFile = file,
-                                        title = "Share Invoice #${inv.invoiceNumber} Image",
-                                        caption = "${profile.businessName} - Invoice #${inv.invoiceNumber}"
-                                    )
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = TealSecondary),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_invoice_jpg_btn")
-                        ) {
-                            Icon(Icons.Default.Image, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share as JPG Image (WhatsApp)")
-                        } else {
-                            Text("WhatsApp JPG sharing is a Premium feature.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        ShareHelper.shareImageJpgToWhatsApp(
+                                            context = context,
+                                            imageFile = file,
+                                            title = "Share Quotation #${q.quotationNumber} Image",
+                                            caption = "${profile.businessName} - Quotation #${q.quotationNumber}"
+                                        )
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = TealSecondary),
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("share_quote_jpg_btn")
+                            ) {
+                                Icon(Icons.Default.Image, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Share as JPG Image (WhatsApp)")
+                            }
                         } else {
                             Text("WhatsApp JPG sharing is a Premium feature.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
