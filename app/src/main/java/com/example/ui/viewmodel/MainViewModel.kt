@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.io.File
 import java.time.LocalDate
 
@@ -103,6 +105,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _subscriptionSnapshot = MutableStateFlow<SubscriptionSnapshot?>(null)
     val subscriptionSnapshot: StateFlow<SubscriptionSnapshot?> = _subscriptionSnapshot.asStateFlow()
+    private var subscriptionServerTimeAtVerification: Long? = null
+    private var subscriptionVerifiedAtElapsedRealtime: Long? = null
 
     private val _isSubscriptionBusy = MutableStateFlow(false)
     val isSubscriptionBusy: StateFlow<Boolean> = _isSubscriptionBusy.asStateFlow()
@@ -127,7 +131,19 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             if (!token.isNullOrBlank()) {
                 runCatching {
                     container.syncGateway.fetchSubscription(currentPrefs.backendBaseUrl, token)
-                }.onSuccess { _subscriptionSnapshot.value = it }
+                }.onSuccess { acceptSubscriptionSnapshot(it) }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                val snapshot = _subscriptionSnapshot.value
+                val serverTime = subscriptionServerTimeAtVerification
+                val verifiedAt = subscriptionVerifiedAtElapsedRealtime
+                if (snapshot != null && serverTime != null && verifiedAt != null) {
+                    val elapsed = (SystemClock.elapsedRealtime() - verifiedAt).coerceAtLeast(0L)
+                    _subscriptionSnapshot.value = snapshot.copy(serverTimeMillis = serverTime + elapsed)
+                }
+                delay(30_000L)
             }
         }
     }
@@ -309,6 +325,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 prefs.setCloudUsername("")
                 _cloudConnected.value = false
                 _subscriptionSnapshot.value = null
+            subscriptionServerTimeAtVerification = null
+            subscriptionVerifiedAtElapsedRealtime = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
             }
             prefs.setBackendUrl(nextUrl)
             _statusMessage.value = if (nextUrl != previousUrl) {
@@ -371,6 +391,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    private fun acceptSubscriptionSnapshot(snapshot: SubscriptionSnapshot) {
+        _subscriptionSnapshot.value = snapshot
+        subscriptionServerTimeAtVerification = snapshot.serverTimeMillis
+        subscriptionVerifiedAtElapsedRealtime = SystemClock.elapsedRealtime()
+    }
+
     fun refreshSubscription() {
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
@@ -383,7 +409,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 container.syncGateway.fetchSubscription(preferences.value.backendBaseUrl, token)
             }.onSuccess {
-                _subscriptionSnapshot.value = it
+                acceptSubscriptionSnapshot(it)
                 _statusMessage.value = "Subscription status refreshed from the server."
             }.onFailure {
                 _statusMessage.value = "Could not check subscription: " + (it.message ?: "Please try again.")
@@ -404,7 +430,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 container.syncGateway.startPremiumTrial(preferences.value.backendBaseUrl, token)
             }.onSuccess {
-                _subscriptionSnapshot.value = it
+                acceptSubscriptionSnapshot(it)
                 _statusMessage.value = "Your 7-day Premium trial has started."
             }.onFailure {
                 _statusMessage.value = "Could not start Premium trial: " + (it.message ?: "Please try again.")
