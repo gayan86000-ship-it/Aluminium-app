@@ -10,6 +10,7 @@ import com.example.data.sync.CloudflareSyncGateway
 import com.example.data.sync.CloudSyncSessionStore
 import com.example.documents.DocumentImageGenerator
 import com.example.documents.PdfDocumentGenerator
+import com.example.documents.ReportExportGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,7 @@ class AppContainer(application: Application) {
     val repository: BusinessRepository by lazy { BusinessRepository(application, database, preferencesManager) }
     val businessManagementRepository: BusinessManagementRepository by lazy { BusinessManagementRepository(database, preferencesManager) }
     val pdfGenerator: PdfDocumentGenerator by lazy { PdfDocumentGenerator(application) }
+    val reportExportGenerator: ReportExportGenerator by lazy { ReportExportGenerator(application) }
     val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
     val backupManager: BackupManager by lazy { BackupManager(application, database, preferencesManager) }
     val syncGateway: CloudflareSyncGateway by lazy { CloudflareSyncGateway() }
