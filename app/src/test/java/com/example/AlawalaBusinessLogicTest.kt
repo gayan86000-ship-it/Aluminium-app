@@ -461,25 +461,33 @@ class AlawalaBusinessLogicTest {
             )
         )
         repository.saveCustomer(CustomerEntity(name = "Backup Client", phone = "0770001111"))
+        repository.saveAsset(AssetEntity(assetCode = "AST-BK-01", name = "Backup Office Chair", category = "Furniture", quantity = 2, purchasePrice = 15000.0, currentValue = 12000.0))
 
         val backupManager = BackupManager(context, db, PreferencesManager(context))
         val json = backupManager.createBackupJsonString()
         val verification = backupManager.verifyBackupJson(json)
         assertTrue(verification.isValid)
         assertEquals(1, verification.customerCount)
+        assertTrue(json.contains("\"businessAssets\""))
 
         // Corrupt JSON should fail verification
         assertFalse(backupManager.verifyBackupJson("{bad json").isValid)
 
         // Wipe and restore
         db.customerDao().deleteAll()
+        db.businessOperationsDao().deleteAllAssets()
         assertEquals(0, repository.allCustomers.first().size)
+        assertTrue(repository.allAssets.first().isEmpty())
 
         val restoreRes = backupManager.restoreFromBackupJson(json).getOrThrow()
         assertTrue(restoreRes.isValid)
         assertEquals(1, repository.allCustomers.first().size)
         assertEquals("Backup Client", repository.allCustomers.first().first().name)
         assertEquals("Commercial Bank", repository.businessProfile.first().bankName)
+        val restoredAsset = repository.allAssets.first().single()
+        assertEquals("Backup Office Chair", restoredAsset.name)
+        assertEquals(30000.0, restoredAsset.purchasePrice * restoredAsset.quantity, 0.01)
+        assertEquals(24000.0, restoredAsset.currentValue * restoredAsset.quantity, 0.01)
     }
 
     @Test
