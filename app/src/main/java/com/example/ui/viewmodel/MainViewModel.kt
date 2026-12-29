@@ -274,7 +274,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun createBusiness(name: String, phone: String, whatsapp: String, email: String, address: String) {
         viewModelScope.launch {
-            if (_subscriptionSnapshot.value?.let { SubscriptionEntitlements.resolve(it).premiumFeaturesEnabled } != true) {
+            if (!SubscriptionEntitlements.premiumFeaturesEnabledForClient(
+                    preferences.value.backendBaseUrl,
+                    _subscriptionSnapshot.value
+                )) {
                 _statusMessage.value = "Creating additional businesses is a Premium feature. Existing business data is unchanged."
                 return@launch
             }
