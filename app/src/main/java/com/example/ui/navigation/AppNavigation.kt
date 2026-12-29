@@ -553,6 +553,7 @@ fun AppNavigation(
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
                                 onCheckConnectivity = mainViewModel::checkBackendConnectivity,
                                 onCloudLogin = mainViewModel::loginCloudAccount,
+                                onCloudRegister = mainViewModel::registerStagingCloudAccount,
                                 onCloudUpload = mainViewModel::uploadCloudBackup,
                                 onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
                                 onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
