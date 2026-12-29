@@ -13,6 +13,7 @@ import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.PaymentStatus
 import com.example.data.local.PreferencesManager
