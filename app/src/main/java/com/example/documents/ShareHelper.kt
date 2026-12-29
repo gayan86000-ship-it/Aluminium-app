@@ -35,19 +35,22 @@ object ShareHelper {
 
     fun shareImageJpgToWhatsApp(context: Context, imageFile: File, title: String, caption: String = "") {
         val uri = uriForFile(context, imageFile)
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        val baseIntent = Intent(Intent.ACTION_SEND).apply {
             type = "image/jpeg"
             putExtra(Intent.EXTRA_STREAM, uri)
             if (caption.isNotBlank()) putExtra(Intent.EXTRA_TEXT, caption)
             putExtra(Intent.EXTRA_SUBJECT, title)
             clipData = ClipData.newRawUri(title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setPackage("com.whatsapp")
         }
-        if (sendIntent.resolveActivity(context.packageManager) != null) {
-            context.startActivity(sendIntent)
-        } else {
-            shareImageJpg(context, imageFile, title, caption)
+        val whatsappIntent = baseIntent.clone() as Intent
+        whatsappIntent.setPackage("com.whatsapp")
+        val businessIntent = baseIntent.clone() as Intent
+        businessIntent.setPackage("com.whatsapp.w4b")
+        when {
+            whatsappIntent.resolveActivity(context.packageManager) != null -> context.startActivity(whatsappIntent)
+            businessIntent.resolveActivity(context.packageManager) != null -> context.startActivity(businessIntent)
+            else -> shareImageJpg(context, imageFile, title, caption)
         }
     }
 
