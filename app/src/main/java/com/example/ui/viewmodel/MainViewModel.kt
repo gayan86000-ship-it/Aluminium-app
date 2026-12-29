@@ -325,8 +325,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 prefs.setCloudUsername("")
                 _cloudConnected.value = false
                 _subscriptionSnapshot.value = null
-            subscriptionServerTimeAtVerification = null
-            subscriptionVerifiedAtElapsedRealtime = null
                 subscriptionServerTimeAtVerification = null
                 subscriptionVerifiedAtElapsedRealtime = null
             }
@@ -525,6 +523,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             prefs.setCloudUsername("")
             _cloudConnected.value = false
             _subscriptionSnapshot.value = null
+            subscriptionServerTimeAtVerification = null
+            subscriptionVerifiedAtElapsedRealtime = null
             _statusMessage.value = "Cloud account disconnected. Local app data is unchanged."
         }
     }
