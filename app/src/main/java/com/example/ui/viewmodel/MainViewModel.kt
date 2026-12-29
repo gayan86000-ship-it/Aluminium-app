@@ -320,6 +320,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 _cloudConnected.value = true
             }.onSuccess {
                 _statusMessage.value = "Cloud account connected successfully."
+                refreshSubscription()
             }.onFailure {
                 _statusMessage.value = "Cloud login failed: " + (it.message ?: "Please check your username and password.")
             }
@@ -454,6 +455,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             cloudSessionStore.clearToken()
             prefs.setCloudUsername("")
             _cloudConnected.value = false
+            _subscriptionSnapshot.value = null
             _statusMessage.value = "Cloud account disconnected. Local app data is unchanged."
         }
     }
