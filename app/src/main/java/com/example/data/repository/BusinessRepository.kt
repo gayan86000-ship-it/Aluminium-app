@@ -878,11 +878,11 @@ class BusinessRepository(
             }
         }
         return if (item.id == 0L) {
-            operationsDao.insertAsset(item.copy(businessId = activeId, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+            operationsDao.insertAsset(item.copy(assetCode = normalizedCode, businessId = activeId, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
         } else {
             operationsDao.getAssetForBusiness(item.id, activeId)
                 ?: error("Asset not found for the active business")
-            operationsDao.updateAsset(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            operationsDao.updateAsset(item.copy(assetCode = normalizedCode, businessId = activeId, updatedAt = System.currentTimeMillis()))
             item.id
         }
     }
