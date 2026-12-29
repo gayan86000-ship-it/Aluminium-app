@@ -172,6 +172,8 @@ fun AppNavigation(
     val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
     val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
     val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
+    val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
+    val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
     val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
@@ -538,6 +540,10 @@ fun AppNavigation(
                                 isCheckingSync = isCheckingSync,
                                 cloudConnected = cloudConnected,
                                 isCloudBusy = isCloudBusy,
+                                subscriptionSnapshot = subscriptionSnapshot,
+                                isSubscriptionBusy = isSubscriptionBusy,
+                                onRefreshSubscription = mainViewModel::refreshSubscription,
+                                onStartPremiumTrial = mainViewModel::startPremiumTrial,
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
