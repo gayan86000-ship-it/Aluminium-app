@@ -398,8 +398,12 @@ fun AppNavigation(
                                     navigateToTab(Routes.CUSTOMERS)
                                 },
                                 onAddEmployee = {
-                                    openAddEmployeeDialog = true
-                                    navigateToTab(Routes.PAYROLL)
+                                    if (premiumFeaturesEnabled) {
+                                        openAddEmployeeDialog = true
+                                        navigateToTab(Routes.PAYROLL)
+                                    } else {
+                                        navController.navigate(Routes.SETTINGS)
+                                    }
                                 },
                                 onDailyAttendance = { navController.navigate(Routes.dailyAttendance()) },
                                 onRecordAdvance = { if (premiumFeaturesEnabled) showQuickAdvanceDialog = true else navController.navigate(Routes.SETTINGS) },
