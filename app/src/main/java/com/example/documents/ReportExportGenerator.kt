@@ -38,7 +38,7 @@ class ReportExportGenerator(private val context: Context) {
         val maxRows = 550
         val visibleRows = report.rows.take(maxRows)
         val truncated = report.rows.size > maxRows
-        val headerHeight = 330f
+        val headerHeight = 430f
         val height = (headerHeight + visibleRows.size * rowHeight + if (truncated) 90f else 40f)
             .toInt().coerceAtMost(32700)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
