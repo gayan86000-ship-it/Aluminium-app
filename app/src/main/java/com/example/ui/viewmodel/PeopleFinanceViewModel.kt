@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.ReminderNotificationScheduler
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.AssetEntity
@@ -202,10 +203,27 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     }
 
     fun saveBusinessReminder(item: BusinessReminderEntity) {
-        viewModelScope.launch { runCatching { repository.saveBusinessReminder(item) }.onSuccess { _message.value = "Reminder saved." }.onFailure { _message.value = "Could not save reminder." } }
+        viewModelScope.launch {
+            runCatching {
+                val savedId = repository.saveBusinessReminder(item)
+                ReminderNotificationScheduler.schedule(container.applicationContext, item.copy(id = savedId))
+            }.onSuccess {
+                _message.value = if (item.isCompleted || item.dueAtMillis <= System.currentTimeMillis()) {
+                    "Reminder saved. No future notification is scheduled for a completed or past-due reminder."
+                } else {
+                    "Reminder saved. A notification is scheduled for its due time."
+                }
+            }.onFailure {
+                _message.value = "Could not save reminder: " + (it.message ?: "Please try again.")
+            }
+        }
     }
     fun deleteBusinessReminder(id: Long) {
-        viewModelScope.launch { repository.deleteBusinessReminder(id); _message.value = "Reminder deleted." }
+        viewModelScope.launch {
+            repository.deleteBusinessReminder(id)
+            ReminderNotificationScheduler.cancel(container.applicationContext, id)
+            _message.value = "Reminder deleted."
+        }
     }
 
     // --- Customers ---
