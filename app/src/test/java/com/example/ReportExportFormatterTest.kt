@@ -16,12 +16,13 @@ class ReportExportFormatterTest {
             columnWeights = listOf(1f, 1f),
             rows = listOf(listOf("Pantry, kitchen \"premium\"", "LKR 125,000.00"))
         )
+        val quote: (String) -> String = { value -> "\"" + value.replace("\"", "\"\"") + "\"" }
+        val expected = listOf(
+            listOf("Income, Monthly", "01/12/2026 to 29/12/2026", "Total Income", "LKR 125,000.00"),
+            listOf("Description", "Amount"),
+            listOf("Pantry, kitchen \"premium\"", "LKR 125,000.00")
+        ).joinToString(separator = "\n", postfix = "\n") { row -> row.joinToString(",") { quote(it) } }
 
-        assertEquals(
-            "\"Income, Monthly\",\"01/12/2026 to 29/12/2026\",\"Total Income\",\"LKR 125,000.00\"\n" +
-                "\"Description\",\"Amount\"\n" +
-                "\"Pantry, kitchen \"\"premium\"\"",\"LKR 125,000.00\"\n",
-            ReportExportFormatter.toCsv(report)
-        )
+        assertEquals(expected, ReportExportFormatter.toCsv(report))
     }
 }
