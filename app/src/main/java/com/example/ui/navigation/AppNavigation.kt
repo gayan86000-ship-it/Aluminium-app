@@ -176,7 +176,7 @@ fun AppNavigation(
     val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
     val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
     val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
-    val premiumFeaturesEnabled = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it).premiumFeaturesEnabled } == true
+    val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
     val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
