@@ -1,6 +1,13 @@
 package com.example.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -223,7 +230,8 @@ fun AppNavigation(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+        val useDesktopNavigation = maxWidth >= 1024.dp
+        val useNavigationRail = maxWidth >= 600.dp && !useDesktopNavigation
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -264,7 +272,55 @@ fun AppNavigation(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (isMainTabRoute && useNavigationRail) {
+                if (isMainTabRoute && useDesktopNavigation) {
+                    Column(
+                        modifier = Modifier
+                            .width(248.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 12.dp, vertical = 16.dp)
+                    ) {
+                        Text(
+                            text = "BizFlow ERP",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                        Text(
+                            text = "BUSINESS MANAGEMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                        mainTabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationDrawerItem(
+                                selected = selected,
+                                onClick = { navigateToTab(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label, maxLines = 1) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .testTag(tab.tag)
+                            )
+                        }
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                        Text(
+                            text = profile.businessName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                } else if (isMainTabRoute && useNavigationRail) {
                     NavigationRail {
                         mainTabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -284,14 +340,43 @@ fun AppNavigation(
                     }
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
                 ) {
+                    if (isMainTabRoute && useDesktopNavigation) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(horizontal = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = mainTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.label ?: "Workspace",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = profile.businessName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                     NavHost(
                         navController = navController,
                         startDestination = Routes.DASHBOARD,
-                        modifier = Modifier.widthIn(max = 860.dp).fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         composable(Routes.DASHBOARD) {
                             DashboardScreen(
@@ -705,6 +790,7 @@ fun AppNavigation(
                                 onBack = { navController.popBackStack() }
                             )
                         }
+                    }
                     }
                 }
             }
