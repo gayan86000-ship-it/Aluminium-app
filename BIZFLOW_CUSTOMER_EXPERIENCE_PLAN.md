@@ -114,3 +114,38 @@ The initial customer-facing pricing decision is:
 5. Validate staging data isolation, restore, account deletion/export and admin support workflow.
 6. Obtain merchant approval and choose provider/pricing; then build signed webhook verification in staging.
 7. Production migration/release only after explicit owner approval. Never modify the existing Alawala production Worker or main branch as part of this work.
+
+
+## Owner-selected launch payment method: manual bank transfer
+
+Decision: use manual bank transfer with owner/admin verification as the initial BizFlow Premium payment method. Do not require a PayHere or other payment-gateway merchant account for the initial launch.
+
+### Customer flow
+1. Customer chooses monthly or annual Premium and sees the exact amount, billing period, and any eligible early-customer price before proceeding.
+2. App displays bank transfer instructions from owner-configured payment settings. Do not hard-code or assume the Alawala Aluminium operating account is the subscription settlement account.
+3. Customer submits a payment reference and proof-of-transfer attachment, plus payer name and payment date. Warn customers not to upload card details, PINs, passwords, or unrelated bank statements.
+4. Submission is recorded as pending. A receipt image is evidence only; it is not proof that funds have settled.
+5. An authorized BizFlow administrator checks the actual bank credit independently, then approves or rejects the request with an audit record.
+6. Only server-side approval activates Premium. Client-side flags or uploaded images must never grant entitlement.
+7. Show the customer the request status and send an in-app confirmation when approved or rejected. Provide a clear contact path for questions.
+
+### Admin and security requirements
+- Add a dedicated payment_requests table scoped to the BizFlow account, with plan, amount, currency, billing period, payer details, transfer reference, attachment metadata, status, timestamps, reviewer ID and decision note.
+- Enforce idempotency and prevent duplicate approval/activation for the same request or transfer reference.
+- Admin approval must require an authenticated, role-authorized admin session; never expose an approval endpoint to ordinary customers.
+- Store uploaded proof privately with size/type validation and access controls. Avoid public object URLs.
+- Keep an append-only audit trail for submission, review, approval, rejection and entitlement changes.
+- Never activate Premium based only on client input or uploaded proof. The server must own subscription state.
+- Payment instructions (bank name, account holder, account number, branch, support contact) must be editable in owner/admin settings and hidden until configured. Never commit real bank details to source control.
+- Add an explicit payment policy: manual verification may take up to the published support window; no automatic renewal; customer must initiate each billing period; refund/cancellation terms are shown before submission.
+- Keep the existing Free tier and 7-day non-renewing trial. Existing customer data remains viewable and is never deleted when a subscription expires.
+- Keep the flow staging-only until admin identity, private proof storage, privacy notice, refund policy and end-to-end tests are complete. Do not change the existing Alawala Production API or database.
+
+### Implementation order
+1. Add staging D1 migration for payment requests and audit events.
+2. Add customer submission/status endpoints and private proof-upload handling.
+3. Add admin-only pending queue and approve/reject endpoints with server-side subscription activation.
+4. Add Android Premium payment instructions, transfer-reference/proof submission, and request-status UI.
+5. Add owner-configurable bank instructions; keep fields blank until the owner supplies and confirms the correct settlement account.
+6. Test duplicate references, forged approvals, expired sessions, cross-account access, oversized/invalid uploads, approval idempotency and trial/paid entitlement transitions.
+7. Only after staging verification, prepare a separate production migration plan for explicit owner approval.
