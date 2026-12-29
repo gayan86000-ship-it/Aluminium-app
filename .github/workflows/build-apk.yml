@@ -47,19 +47,20 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000
 
       - name: Build APK
-        run: gradle --no-daemon -PappVersionCode=${{ github.run_number }} :app:assembleDebug
+        run: gradle --no-daemon --no-configuration-cache -PappVersionCode=${{ github.run_number }} :app:assembleDebug
 
       - name: Run tests (retry transient dependency/network failures)
         shell: bash
         run: |
           for attempt in 1 2 3; do
             echo "Running unit tests (attempt $attempt of 3)"
-            if gradle --no-daemon :app:testDebugUnitTest; then
+            if gradle --no-daemon --no-configuration-cache :app:testDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Unit tests failed; retrying in 20 seconds in case of a transient Maven/network issue."
-              sleep 20
+              delay=$((attempt * 45))
+              echo "Unit tests failed; retrying in ${delay} seconds in case of a transient Maven/network issue."
+              sleep "$delay"
             fi
           done
           exit 1
