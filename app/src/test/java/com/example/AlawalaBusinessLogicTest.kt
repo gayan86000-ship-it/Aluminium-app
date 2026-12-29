@@ -489,6 +489,12 @@ class AlawalaBusinessLogicTest {
         assertEquals("Commercial Bank", repository.businessProfile.first().bankName)
         val restoredAsset = repository.allAssets.first().single()
         assertEquals("Backup Office Chair", restoredAsset.name)
+        assertEquals(1, restoredAsset.businessId)
+        assertEquals("AST-BK-01", restoredAsset.assetCode)
+        assertEquals("Furniture", restoredAsset.category)
+        assertEquals(2, restoredAsset.quantity)
+        assertEquals(15000.0, restoredAsset.purchasePrice, 0.01)
+        assertEquals(12000.0, restoredAsset.currentValue, 0.01)
         assertEquals(30000.0, restoredAsset.purchasePrice * restoredAsset.quantity, 0.01)
         assertEquals(24000.0, restoredAsset.currentValue * restoredAsset.quantity, 0.01)
     }
