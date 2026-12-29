@@ -400,6 +400,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) {
                 _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
                 _statusMessage.value = "Connect your cloud account before checking the subscription."
                 return@launch
             }
@@ -430,6 +433,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) {
                 _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
                 _statusMessage.value = "Connect your cloud account before starting the Premium trial."
                 return@launch
             }
