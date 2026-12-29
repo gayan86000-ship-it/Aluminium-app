@@ -85,6 +85,27 @@ export default {
         return json({ ok: true, token, username });
       }
 
+      if (path === "/register" && request.method === "POST") {
+        const body = await request.json();
+        const username = String(body.username || "").trim();
+        const password = String(body.password || "");
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 12) {
+          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
+        }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const uid = crypto.randomUUID();
+        try {
+          await env.DB.prepare("INSERT INTO app_users(id,username,password_hash) VALUES(?,?,?)")
+            .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt)).run();
+        } catch {
+          return json({ ok: false, error: "That username is already registered." }, 409);
+        }
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
+          .bind(token, uid).run();
+        return json({ ok: true, token, username });
+      }
+
       if (path === "/login" && request.method === "POST") {
         const body = await request.json();
         const username = String(body.username || "").trim();
