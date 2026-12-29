@@ -81,7 +81,8 @@ fun InvoicePreviewScreen(
     onRecordPayment: (Long, Double, Long, String, String) -> Unit,
     onDeletePayment: (Long, Long) -> Unit,
     onGenerateJpg: (InvoiceWithDetails, (File) -> Unit) -> Unit,
-    onGeneratePdf: (InvoiceWithDetails, (File) -> Unit) -> Unit
+    onGeneratePdf: (InvoiceWithDetails, (File) -> Unit) -> Unit,
+    canUseWhatsAppShare: Boolean = true
 ) {
     val context = LocalContext.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -139,9 +140,10 @@ fun InvoicePreviewScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Share Document", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Button(
-                            onClick = {
-                                onGenerateJpg(details) { file ->
+                        if (canUseWhatsAppShare) {
+                            Button(
+                                onClick = {
+                                    onGenerateJpg(details) { file ->
                                     ShareHelper.shareImageJpgToWhatsApp(
                                         context = context,
                                         imageFile = file,
@@ -156,6 +158,10 @@ fun InvoicePreviewScreen(
                             Icon(Icons.Default.Image, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Share as JPG Image (WhatsApp)")
+                        } else {
+                            Text("WhatsApp JPG sharing is a Premium feature.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Text("WhatsApp JPG sharing is a Premium feature.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
@@ -418,7 +424,8 @@ fun QuotationPreviewScreen(
     onConvertToInvoice: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     onGenerateJpg: (QuotationWithDetails, (File) -> Unit) -> Unit,
-    onGeneratePdf: (QuotationWithDetails, (File) -> Unit) -> Unit
+    onGeneratePdf: (QuotationWithDetails, (File) -> Unit) -> Unit,
+    canUseWhatsAppShare: Boolean = true
 ) {
     val context = LocalContext.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -474,9 +481,10 @@ fun QuotationPreviewScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Share & Convert", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Button(
-                            onClick = {
-                                onGenerateJpg(details) { file ->
+                        if (canUseWhatsAppShare) {
+                            Button(
+                                onClick = {
+                                    onGenerateJpg(details) { file ->
                                     ShareHelper.shareImageJpgToWhatsApp(
                                         context = context,
                                         imageFile = file,
