@@ -17,11 +17,21 @@
 - Apply the migration to a staging D1 database first. Do not run it against Production as part of this branch work.
 - Do not deploy the Worker or activate billing until staging tests, backup/restore checks, privacy/terms, prices and payment-provider selection are complete.
 
+## Isolated staging environment
+
+- Staging Worker: `https://bizflow-erp-staging-api.gayan86000.workers.dev`
+- Staging D1 database: `bizflow-erp-staging`
+- The staging Worker has its own empty D1 database. It is not bound to the existing Alawala production database.
+- To test from the Android development build, set the Cloud API URL in Settings to the staging Worker URL and save it. The app then shows **Create Staging Test Account**; use a new test username and a password of at least 12 characters.
+- Staging account registration is enabled only for this staging hostname in the Android app. It does not change or create accounts on the production API.
+- The staging Worker is a separate deployment and does not change the existing `alawala-aluminium-api` Worker.
+
 ## API contract
 
 After the existing Worker validates its bearer token:
 
 - `GET /subscription` — returns the authoritative subscription snapshot and server timestamp.
+- `POST /register` — creates an isolated staging test account and starts a cloud session. Username must be 4–32 safe characters and password at least 12 characters.
 - `POST /trial/start` — atomically starts the unused 7-day trial. Repeated requests do not extend the end date. Returns HTTP 409 if the trial was already used.
 - A Free account keeps its Free features after trial expiry. An expired trial is not restarted.
 
