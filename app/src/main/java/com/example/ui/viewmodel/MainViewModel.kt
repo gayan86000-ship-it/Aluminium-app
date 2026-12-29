@@ -410,6 +410,15 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 acceptSubscriptionSnapshot(it)
                 _statusMessage.value = "Subscription status refreshed from the server."
             }.onFailure {
+                if (it.message?.contains("Login required", ignoreCase = true) == true ||
+                    it.message?.contains("Session expired", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    prefs.setCloudUsername("")
+                    _cloudConnected.value = false
+                    _subscriptionSnapshot.value = null
+                    subscriptionServerTimeAtVerification = null
+                    subscriptionVerifiedAtElapsedRealtime = null
+                }
                 _statusMessage.value = "Could not check subscription: " + (it.message ?: "Please try again.")
             }
             _isSubscriptionBusy.value = false
@@ -453,9 +462,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 prefs.updateLastSyncCheck(System.currentTimeMillis())
                 _statusMessage.value = "All app data uploaded to your cloud account."
             }.onFailure {
-                if (it.message?.contains("Session expired", ignoreCase = true) == true) {
+                if (it.message?.contains("Session expired", ignoreCase = true) == true ||
+                    it.message?.contains("Login required", ignoreCase = true) == true) {
                     cloudSessionStore.clearToken()
+                    prefs.setCloudUsername("")
                     _cloudConnected.value = false
+                    _subscriptionSnapshot.value = null
+                    subscriptionServerTimeAtVerification = null
+                    subscriptionVerifiedAtElapsedRealtime = null
                 }
                 _statusMessage.value = "Cloud upload failed: " + (it.message ?: "Please try again.")
             }
