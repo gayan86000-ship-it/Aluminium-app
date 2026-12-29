@@ -32,7 +32,7 @@ class FakeD1 {
               db.sessions.set(token, { user_id });
               return { success: true };
             }
-            if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
+            if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions (user_id,plan,status,trial_used,updated_at_ms) VALUES")) {
               const [user_id, updated_at_ms] = args;
               if (!db.subscriptions.has(user_id)) {
                 db.subscriptions.set(user_id, {
