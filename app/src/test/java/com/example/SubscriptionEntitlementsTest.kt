@@ -14,6 +14,38 @@ class SubscriptionEntitlementsTest {
     private val now = 1_800_000_000_000L
 
     @Test
+    fun `legacy production API keeps existing features until subscription rollout`() {
+        assertTrue(
+            SubscriptionEntitlements.premiumFeaturesEnabledForClient(
+                SubscriptionEntitlements.LEGACY_PRODUCTION_API_URL,
+                null
+            )
+        )
+        assertFalse(
+            SubscriptionEntitlements.isLegacyCompatibilityMode(
+                SubscriptionEntitlements.STAGING_API_URL,
+                null
+            )
+        )
+    }
+
+    @Test
+    fun `verified Free snapshot disables Premium even on legacy production URL`() {
+        val free = SubscriptionSnapshot(
+            status = SubscriptionStatus.FREE,
+            serverTimeMillis = now,
+            trialAvailable = false,
+            serverVerified = true
+        )
+        assertFalse(
+            SubscriptionEntitlements.premiumFeaturesEnabledForClient(
+                SubscriptionEntitlements.LEGACY_PRODUCTION_API_URL,
+                free
+            )
+        )
+    }
+
+    @Test
     fun `free plan always retains core business features`() {
         val snapshot = SubscriptionSnapshot(serverVerified = true, serverTimeMillis = now)
         assertTrue(SubscriptionEntitlements.allows(SubscriptionFeature.INVOICES, snapshot))
