@@ -8,6 +8,7 @@ import com.example.data.local.PreferencesManager
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.AttendanceStatus
 import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.AssetEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
@@ -860,6 +861,31 @@ class BusinessRepository(
     val allPurchases: Flow<List<PurchaseEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchasesForBusiness(it.activeBusinessId) }
     val allInventoryMovements: Flow<List<InventoryMovementEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryMovementsForBusiness(it.activeBusinessId) }
     val allBusinessReminders: Flow<List<BusinessReminderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeRemindersForBusiness(it.activeBusinessId) }
+
+    val allAssets: Flow<List<AssetEntity>> = preferences.preferencesFlow.flatMapLatest {
+        operationsDao.observeAssetsForBusiness(it.activeBusinessId)
+    }
+
+    suspend fun saveAsset(item: AssetEntity): Long {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(item.name.isNotBlank()) { "Asset name is required." }
+        require(item.quantity > 0) { "Asset quantity must be greater than zero." }
+        require(item.purchasePrice >= 0.0 && item.currentValue >= 0.0) { "Asset values cannot be negative." }
+        return if (item.id == 0L) {
+            operationsDao.insertAsset(item.copy(businessId = activeId, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+        } else {
+            operationsDao.getAssetForBusiness(item.id, activeId)
+                ?: error("Asset not found for the active business")
+            operationsDao.updateAsset(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            item.id
+        }
+    }
+
+    suspend fun deleteAsset(id: Long) {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        operationsDao.deleteAssetForBusiness(id, activeId)
+    }
+
 
     suspend fun saveInventoryItem(item: InventoryItemEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
