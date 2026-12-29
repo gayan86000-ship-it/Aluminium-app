@@ -70,6 +70,7 @@ fun BusinessOperationsScreen(
     onSaveReminder: (BusinessReminderEntity) -> Unit,
     onDeleteReminder: (Long) -> Unit,
     onOpenAssets: () -> Unit,
+    readOnly: Boolean = false,
     onBack: () -> Unit
 ) {
     var section by remember { mutableStateOf(OperationsSection.STOCK) }
@@ -119,6 +120,16 @@ fun BusinessOperationsScreen(
                 TextButton(onClick = onBack) { Text("Back") }
             }
         }
+        if (readOnly) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Text(
+                    "Premium feature — existing business records remain available to view. Start or renew Premium to add, edit or delete inventory, projects, purchases and job costs.",
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(OperationsSection.entries) { tab ->
                 FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab.label) })
@@ -142,7 +153,7 @@ fun BusinessOperationsScreen(
                     OperationsSection.JOB_COSTS -> "cost"
                     OperationsSection.REMINDERS -> "reminder"
                 })
-            }) { Text("Add") }
+            }, enabled = !readOnly) { Text("Add") }
         }
 
         LazyColumn(
@@ -161,9 +172,11 @@ fun BusinessOperationsScreen(
                                 Text("In stock: " + item.quantityOnHand + " " + item.unit + " • Reorder at: " + item.reorderLevel)
                                 Text("Cost: " + item.averageCost + " " + currencyCode + " • Sale: " + item.salePrice + " " + currencyCode)
                                 if (item.quantityOnHand <= item.reorderLevel) Text("LOW STOCK — Reorder needed", color = MaterialTheme.colorScheme.error)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
-                                    TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
+                                if (!readOnly) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
+                                        TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
+                                    }
                                 }
                             }
                         }
@@ -180,7 +193,7 @@ fun BusinessOperationsScreen(
                                 Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
                                 Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
                                 Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                Row { TextButton(onClick = { onSaveProject(p.copy(status = when (p.status) { "PENDING" -> "STARTED"; "STARTED" -> "IN_PROGRESS"; "IN_PROGRESS" -> "COMPLETED"; else -> "PENDING" })) }) { Text("Next Status") }; TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
+                                if (!readOnly) Row { TextButton(onClick = { onSaveProject(p.copy(status = when (p.status) { "PENDING" -> "STARTED"; "STARTED" -> "IN_PROGRESS"; "IN_PROGRESS" -> "COMPLETED"; else -> "PENDING" })) }) { Text("Next Status") }; TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
                             }
                         }
                     }
@@ -188,7 +201,7 @@ fun BusinessOperationsScreen(
                 OperationsSection.SUPPLIERS -> {
                     if (suppliers.isEmpty()) item { EmptyOperationsCard("Save supplier contact details here.") }
                     items(suppliers, key = { it.id }) { s ->
-                        Card { Column(Modifier.padding(12.dp)) { Text(s.name, fontWeight = FontWeight.Bold); Text(s.phone); Text(s.address); TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") } } }
+                        Card { Column(Modifier.padding(12.dp)) { Text(s.name, fontWeight = FontWeight.Bold); Text(s.phone); Text(s.address); if (!readOnly) TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") } } }
                     }
                 }
                 OperationsSection.PURCHASES -> {
@@ -201,7 +214,7 @@ fun BusinessOperationsScreen(
                     if (costs.isEmpty()) item { EmptyOperationsCard("Add material, labour, transport and other costs to each project.") }
                     items(costs, key = { it.id }) { c ->
                         val projectName = projects.firstOrNull { it.id == c.projectId }?.name ?: "Project"
-                        Card { Column(Modifier.padding(12.dp)) { Text(projectName, fontWeight = FontWeight.Bold); Text(c.category + " • " + c.description); Text(c.amount.toString() + " " + currencyCode); TextButton(onClick = { onDeleteCost(c.id) }) { Text("Delete") } } }
+                        Card { Column(Modifier.padding(12.dp)) { Text(projectName, fontWeight = FontWeight.Bold); Text(c.category + " • " + c.description); Text(c.amount.toString() + " " + currencyCode); if (!readOnly) TextButton(onClick = { onDeleteCost(c.id) }) { Text("Delete") } } }
                     }
                 }
                 OperationsSection.REMINDERS -> {
@@ -211,7 +224,7 @@ fun BusinessOperationsScreen(
                             Text(r.title, fontWeight = FontWeight.Bold)
                             Text(java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(r.dueAtMillis)))
                             Text(r.description)
-                            Row { TextButton(onClick = { onSaveReminder(r.copy(isCompleted = !r.isCompleted)) }) { Text(if (r.isCompleted) "Mark Pending" else "Mark Done") }; TextButton(onClick = { onDeleteReminder(r.id) }) { Text("Delete") } }
+                            if (!readOnly) Row { TextButton(onClick = { onSaveReminder(r.copy(isCompleted = !r.isCompleted)) }) { Text(if (r.isCompleted) "Mark Pending" else "Mark Done") }; TextButton(onClick = { onDeleteReminder(r.id) }) { Text("Delete") } }
                         } }
                     }
                 }
@@ -219,7 +232,7 @@ fun BusinessOperationsScreen(
         }
     }
 
-    if (dialog.isNotBlank()) {
+    if (dialog.isNotBlank() && !readOnly) {
         AlertDialog(
             onDismissRequest = { dialog = "" },
             title = { Text(when(dialog) {
