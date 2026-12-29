@@ -29,8 +29,21 @@ jobs:
       - name: Generate temporary debug signing key
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build debug APK (retry transient dependency/network failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Building debug APK (attempt $attempt of 3)"
+            if gradle --no-daemon --no-configuration-cache :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Build failed; retrying in ${delay} seconds in case of a transient Maven/network issue."
+              sleep "$delay"
+            fi
+          done
+          exit 1
       - name: Run unit tests (retry transient Maven/network failures)
         shell: bash
         run: |
@@ -40,8 +53,9 @@ jobs:
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Unit tests failed; retrying in 30 seconds in case of a transient Maven/network issue."
-              sleep 30
+              delay=$((attempt * 45))
+              echo "Unit tests failed; retrying in ${delay} seconds in case of a transient Maven/network issue."
+              sleep "$delay"
             fi
           done
           exit 1
