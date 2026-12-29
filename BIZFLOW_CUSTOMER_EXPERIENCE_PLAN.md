@@ -70,6 +70,13 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 - Verify merchant eligibility, latest fees, taxes, settlement, refund/chargeback rules and mobile-app terms directly with PayHere before contracting. These published fees are provider fees, not BizFlow customer subscription prices.
 - Alternative WEBXPAY should be evaluated against PayHere for merchant onboarding, recurring billing, fees and support before choosing.
 
+### Initial provider recommendation (subject to merchant approval)
+- Prefer PayHere for the first integration because it publishes a clear Sri Lankan LKR fee schedule and documents Android SDK, checkout APIs, recurring billing and server notification callbacks.
+- Start with PayHere LITE only for user-initiated one-time monthly/annual payments: no monthly gateway subscription fee, 3.30% processing fee, maximum LKR 50,000 per payment and LKR 200,000 per month. This is a launch option, not a guarantee that the account will be approved.
+- Do not promise automatic monthly renewals on LITE. PayHere PLUS is the minimum published tier that supports recurring billing (LKR 3,990/month plus 2.99% processing); evaluate that upgrade only when the business can justify its fixed cost.
+- Monitor monthly payment volume and upgrade before reaching the LITE limits. Recheck the provider's live fees and limits before onboarding.
+- WEBXPAY remains a comparison option; its published pricing shows an annual Starter fee and recurring/tokenization availability on higher-volume Economy/Business tiers, so confirm eligibility and recurring requirements directly before selecting it.
+
 ### Safe launch sequence
 1. Keep the 7-day Premium trial free and non-renewing; no card required.
 2. After trial, Free remains active; existing data stays viewable and is never deleted.
