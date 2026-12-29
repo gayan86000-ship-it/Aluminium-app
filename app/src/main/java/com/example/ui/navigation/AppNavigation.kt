@@ -735,7 +735,8 @@ fun AppNavigation(
                                     }
                                 },
                                 onEditAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
-                                onRecordAttendance = { navController.navigate(Routes.dailyAttendance()) }
+                                onRecordAttendance = { navController.navigate(Routes.dailyAttendance()) },
+                                 readOnly = !premiumFeaturesEnabled
                             )
                         }
 
