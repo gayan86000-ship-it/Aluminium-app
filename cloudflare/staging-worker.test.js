@@ -53,6 +53,13 @@ class FakeD1 {
               }
               return { success: true };
             }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active'")) {
+              const [updated_at_ms, requestId] = args;
+              const payment = db.paymentRequests.get(requestId);
+              const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
+              if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              return { success: true };
+            }
             if (sql.startsWith("DELETE FROM sessions")) {
               db.sessions.delete(args[0]);
               return { success: true };
