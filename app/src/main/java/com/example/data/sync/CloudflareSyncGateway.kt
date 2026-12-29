@@ -112,6 +112,21 @@ class CloudflareSyncGateway {
             }
         }
 
+    suspend fun register(baseUrl: String, username: String, password: String): CloudflareLoginResult =
+        withContext(Dispatchers.IO) {
+            require(username.isNotBlank()) { "Enter a username for the new cloud account." }
+            require(password.length >= 12) { "Use a password with at least 12 characters." }
+            val response = request(
+                baseUrl,
+                "/register",
+                "POST",
+                JSONObject().put("username", username.trim()).put("password", password)
+            )
+            val token = response.optString("token")
+            require(token.isNotBlank()) { "Cloud registration did not return a session token." }
+            CloudflareLoginResult(token, response.optString("username", username.trim()))
+        }
+
     suspend fun login(baseUrl: String, username: String, password: String): CloudflareLoginResult =
         withContext(Dispatchers.IO) {
             require(username.isNotBlank()) { "Enter your cloud account username." }
