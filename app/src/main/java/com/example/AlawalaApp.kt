@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class AppContainer(application: Application) {
+    val applicationContext: Application = application
+
     val database: AlawalaDatabase by lazy { AlawalaDatabase.create(application) }
     val preferencesManager: PreferencesManager by lazy { PreferencesManager(application) }
     val repository: BusinessRepository by lazy { BusinessRepository(application, database, preferencesManager) }
