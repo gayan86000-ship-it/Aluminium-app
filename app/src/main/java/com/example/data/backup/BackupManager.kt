@@ -776,10 +776,11 @@ class BackupManager(
 
                 db.withTransaction {
                     db.financeDao().deleteAll()
-                    if (hasOperationsData) {
-                        db.businessOperationsDao().deleteAllBusinessOperations()
-                        db.businessOperationsDao().deleteAllAssets()
-                    }
+                    // A legacy backup may not contain the newer operations arrays.
+                    // Clear current operations first so restoring an older backup cannot
+                    // leave newer assets, stock, projects, or suppliers behind.
+                    db.businessOperationsDao().deleteAllBusinessOperations()
+                    db.businessOperationsDao().deleteAllAssets()
                     db.financialPositionDao().deleteAll()
                     db.attendanceDao().deleteAll()
                     db.employeeDao().deleteAll()
