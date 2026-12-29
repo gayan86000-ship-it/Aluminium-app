@@ -11,7 +11,7 @@ class FakeD1 {
   }
   prepare(sql) {
     const db = this;
-    return {
+    const statement = {
       bind(...args) {
         return {
           async run() {
@@ -79,6 +79,8 @@ class FakeD1 {
         };
       }
     };
+    statement.first = async () => statement.bind().first();
+    return statement;
   }
 }
 
