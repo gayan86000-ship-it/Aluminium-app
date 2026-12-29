@@ -218,6 +218,16 @@ fun BusinessOperationsScreen(
                     }
                 }
                 OperationsSection.REMINDERS -> {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Text(
+                                "Future reminders can notify this phone at the scheduled time. Allow BizFlow notifications when Android asks. Delivery may be delayed by battery-saving settings.",
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     if (reminders.isEmpty()) item { EmptyOperationsCard("Add follow-ups, site visits, payment due dates and job deadlines.") }
                     items(reminders, key = { it.id }) { r ->
                         Card { Column(Modifier.padding(12.dp)) {
