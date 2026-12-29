@@ -152,7 +152,7 @@ fun InvoiceEditorScreen(
             duplicateFromId != null && duplicateFromId > 0L -> {
                 loadInvoice(duplicateFromId)?.let { data ->
                     val inv = data.invoice
-                    // Manual invoice number must be entered by owner (never auto-generated)
+                    // Keep the original number on edit; new and duplicated invoices receive a number when saved.
                     invoiceNumber = ""
                     invoiceDateMillis = Formatters.todayEpochMillis()
                     selectedCustomerId = inv.customerId
