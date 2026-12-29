@@ -106,6 +106,7 @@ fun SettingsScreen(
     isSubscriptionBusy: Boolean,
     onRefreshSubscription: () -> Unit,
     onStartPremiumTrial: () -> Unit,
+    canCreateBusiness: Boolean,
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
@@ -156,7 +157,7 @@ fun SettingsScreen(
         }
     }
 
-    if (showCreateBusinessDialog) {
+    if (showCreateBusinessDialog && canCreateBusiness) {
         AlertDialog(
             onDismissRequest = { showCreateBusinessDialog = false },
             title = { Text("Add New Business") },
@@ -271,7 +272,15 @@ fun SettingsScreen(
                     businesses.forEach { business ->
                         FilterChip(selected = business.id == activeBusinessId, onClick = { onSwitchBusiness(business.id) }, label = { Text(business.businessName) }, modifier = Modifier.fillMaxWidth())
                     }
-                    Button(onClick = { showCreateBusinessDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add New Business") }
+                    if (canCreateBusiness) {
+                        Button(onClick = { showCreateBusinessDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add New Business") }
+                    } else {
+                        Text(
+                            "Multiple businesses are a Premium feature. Existing businesses remain available and can still be selected.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
