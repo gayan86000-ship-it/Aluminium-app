@@ -466,7 +466,7 @@ class AlawalaBusinessLogicTest {
         assertEquals(1, repository.allAttendance.first().size)
         assertEquals(secondBusiness.id, repository.allAttendance.first().single().businessId)
         assertEquals(2, repository.allFinanceTransactions.first().size)
-        assertEquals(secondBusiness.id, repository.allFinanceTransactions.first().single().businessId)
+        assertTrue(repository.allFinanceTransactions.first().all { it.businessId == secondBusiness.id })
 
         management.switchBusiness(1)
         assertTrue(repository.allQuotations.first().isEmpty())
