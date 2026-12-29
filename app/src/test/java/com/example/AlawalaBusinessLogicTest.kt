@@ -715,4 +715,114 @@ class AlawalaBusinessLogicTest {
         assertEquals(2, repository.allFinanceTransactions.first().size)
     }
 
+
+    @Test
+    fun `business operations isolate suppliers stock projects costs and purchases`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        db.businessProfileDao().upsertProfile(
+            BusinessProfileEntity(id = 2, businessName = "Second Business")
+        )
+
+        preferences.setActiveBusinessId(1)
+        val legacySupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Alawala Supplier")
+        )
+        val legacyStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Aluminium Profile", quantityOnHand = 10.0)
+        )
+        val legacyProjectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Alawala Pantry", quotedAmount = 1500.0)
+        )
+        repository.saveProjectCost(
+            com.example.data.local.ProjectCostEntity(
+                projectId = legacyProjectId,
+                description = "Installation labour",
+                amount = 200.0
+            )
+        )
+        repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = legacySupplierId,
+                supplierName = "Alawala Supplier",
+                referenceNumber = "PUR-AL-001",
+                totalAmount = 500.0,
+                subtotal = 500.0,
+                paidAmount = 100.0,
+                paymentStatus = "PARTIALLY_PAID"
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    inventoryItemId = legacyStockId,
+                    description = "Aluminium Profile",
+                    quantity = 5.0,
+                    unitCost = 100.0,
+                    lineTotal = 500.0
+                )
+            )
+        ).getOrThrow()
+        assertEquals(15.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+
+        preferences.setActiveBusinessId(2)
+        val secondSupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Second Business Supplier")
+        )
+        val secondStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Second Business Stock", quantityOnHand = 3.0)
+        )
+        val secondProjectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Second Business Project", quotedAmount = 900.0)
+        )
+        repository.saveProjectCost(
+            com.example.data.local.ProjectCostEntity(
+                projectId = secondProjectId,
+                description = "Second business labour",
+                amount = 100.0
+            )
+        )
+        repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = secondSupplierId,
+                supplierName = "Second Business Supplier",
+                referenceNumber = "PUR-SECOND-001",
+                totalAmount = 120.0,
+                subtotal = 120.0,
+                paidAmount = 120.0,
+                paymentStatus = "PAID"
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    inventoryItemId = secondStockId,
+                    description = "Second Business Stock",
+                    quantity = 2.0,
+                    unitCost = 60.0,
+                    lineTotal = 120.0
+                )
+            )
+        ).getOrThrow()
+
+        assertEquals(listOf("Second Business Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(listOf("Second Business Stock"), repository.allInventoryItems.first().map { it.name })
+        assertEquals(listOf("Second Business Project"), repository.allProjects.first().map { it.name })
+        assertEquals(1, repository.allProjectCosts.first().size)
+        assertEquals("PUR-SECOND-001", repository.allPurchases.first().single().referenceNumber)
+
+        // Switching back must reveal the original Alawala records, without mixing tenant data.
+        preferences.setActiveBusinessId(1)
+        assertEquals(listOf("Alawala Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(listOf("Aluminium Profile"), repository.allInventoryItems.first().map { it.name })
+        assertEquals(listOf("Alawala Pantry"), repository.allProjects.first().map { it.name })
+        assertEquals(1, repository.allProjectCosts.first().size)
+        assertEquals("PUR-AL-001", repository.allPurchases.first().single().referenceNumber)
+        assertEquals(15.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+
+        // An ID from another business cannot be deleted while Alawala is active.
+        repository.deleteSupplier(secondSupplierId)
+        preferences.setActiveBusinessId(2)
+        assertEquals(listOf("Second Business Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(5.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+    }
+
 }
