@@ -1,6 +1,9 @@
 package com.example
 
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +20,11 @@ import com.example.ui.viewmodel.PeopleFinanceViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2101)
+        }
         enableEdgeToEdge()
         val container = (application as AlawalaApp).container
 
