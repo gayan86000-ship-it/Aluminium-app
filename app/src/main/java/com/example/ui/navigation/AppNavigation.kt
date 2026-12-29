@@ -547,6 +547,7 @@ fun AppNavigation(
                                 isSubscriptionBusy = isSubscriptionBusy,
                                 onRefreshSubscription = mainViewModel::refreshSubscription,
                                 onStartPremiumTrial = mainViewModel::startPremiumTrial,
+                                canCreateBusiness = premiumFeaturesEnabled,
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
