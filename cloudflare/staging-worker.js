@@ -46,7 +46,24 @@ function hex(bytes) {
   return Array.from(bytes).map(value => value.toString(16).padStart(2, "0")).join("");
 }
 function fromHex(value) {
+  if (typeof value !== "string" || value.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(value)) {
+    throw new Error("Invalid password hash encoding.");
+  }
   return new Uint8Array(value.match(/.{2}/g).map(pair => parseInt(pair, 16)));
+}
+function constantTimeHexEqual(left, right) {
+  let a;
+  let b;
+  try {
+    a = fromHex(left);
+    b = fromHex(right);
+  } catch {
+    return false;
+  }
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
 }
 async function passwordHash(password, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
@@ -115,7 +132,7 @@ export default {
         if (!user) return json({ ok: false, error: "Invalid username or password." }, 401);
         const [saltHex, storedHash] = user.password_hash.split(":");
         const computed = await passwordHash(password, fromHex(saltHex));
-        if (computed !== storedHash) return json({ ok: false, error: "Invalid username or password." }, 401);
+        if (!constantTimeHexEqual(computed, storedHash)) return json({ ok: false, error: "Invalid username or password." }, 401);
         const token = crypto.randomUUID() + crypto.randomUUID();
         await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
           .bind(token, user.id).run();
