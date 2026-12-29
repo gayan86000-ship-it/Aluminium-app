@@ -57,6 +57,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+internal fun calculateReceivablesAsOf(
+    invoices: List<InvoiceWithDetails>,
+    asOfMillis: Long
+): Double = invoices.asSequence()
+    .filter { it.invoice.invoiceDateMillis <= asOfMillis }
+    .sumOf { details ->
+        val paidByDate = details.invoice.advancePayment + details.payments
+            .asSequence()
+            .filter { it.paymentDateMillis <= asOfMillis }
+            .sumOf { it.amount }
+        maxOf(0.0, details.invoice.netTotal - paidByDate)
+    }
+
 private enum class FinancialStatement { PROFIT_LOSS, CASH_FLOW, BALANCE_SHEET }
 private enum class FinancialPeriod { MONTHLY, YEARLY }
 
@@ -119,9 +132,9 @@ fun FinancialStatementsScreen(
     val otherAssets = positionsAsOf.filter { it.type == FinancialPositionType.ASSET }.sumOf { it.amount }
     val liabilities = positionsAsOf.filter { it.type == FinancialPositionType.LIABILITY }.sumOf { it.amount }
     val ownerCapital = positionsAsOf.filter { it.type == FinancialPositionType.EQUITY }.sumOf { it.amount }
-    val receivables = invoices.filter {
-        it.invoice.invoiceDateMillis <= endMillis && it.invoice.remainingBalance > 0.01
-    }.sumOf { it.invoice.remainingBalance }
+    // Reconstruct the balance at the report date; do not use today's remainingBalance
+    // for a historical statement because payments may have been received later.
+    val receivables = calculateReceivablesAsOf(invoices, endMillis)
     val totalAssets = cashBalance + otherAssets + receivables
     val totalEquityAndLiabilities = liabilities + ownerCapital + retainedEarnings
     val difference = totalAssets - totalEquityAndLiabilities
@@ -157,7 +170,7 @@ fun FinancialStatementsScreen(
         FinancialStatement.BALANCE_SHEET -> listOf(
             "Cash and bank" to Formatters.formatCurrency(cashBalance, profile.currencyCode),
             "Other assets" to Formatters.formatCurrency(otherAssets, profile.currencyCode),
-            "Customer receivables (currently open)" to Formatters.formatCurrency(receivables, profile.currencyCode),
+            "Customer receivables (as of report date)" to Formatters.formatCurrency(receivables, profile.currencyCode),
             "Total assets" to Formatters.formatCurrency(totalAssets, profile.currencyCode),
             "Liabilities entered" to Formatters.formatCurrency(liabilities, profile.currencyCode),
             "Owner's capital entered" to Formatters.formatCurrency(ownerCapital, profile.currencyCode),
