@@ -989,6 +989,13 @@ class BusinessRepository(
                 }
                 require(purchase.discount <= purchase.subtotal) { "Purchase discount cannot exceed subtotal." }
                 require(purchase.paidAmount in 0.0..purchase.totalAmount) { "Paid amount must be between zero and the purchase total." }
+                val itemSubtotal = items.sumOf { it.lineTotal }
+                require(kotlin.math.abs(itemSubtotal - purchase.subtotal) <= 0.01) {
+                    "Purchase subtotal must match the sum of its item line totals."
+                }
+                require(kotlin.math.abs((purchase.subtotal - purchase.discount) - purchase.totalAmount) <= 0.01) {
+                    "Purchase total must equal subtotal minus discount."
+                }
                 require(items.all { it.description.isNotBlank() && it.quantity > 0.0 && it.unitCost >= 0.0 && it.lineTotal >= 0.0 }) {
                     "Purchase items need a description, positive quantity and non-negative costs."
                 }
