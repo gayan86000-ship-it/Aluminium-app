@@ -66,6 +66,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.QuickAdvanceDialog
 import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.AssetRegisterScreen
 import com.example.ui.screens.BusinessOperationsScreen
 import com.example.ui.screens.AccountsMenuScreen
 import com.example.ui.screens.FinancialPositionCategoryScreen
@@ -96,6 +97,7 @@ object Routes {
     const val PAYROLL = "payroll"
     const val FINANCE = "finance"
     const val BUSINESS_OPERATIONS = "business_operations"
+    const val ASSET_REGISTER = "asset_register"
     const val ACCOUNTS_MENU = "accounts_menu"
     const val ACCOUNT_CATEGORY = "account_category/{category}"
     fun accountCategory(category: String) = "account_category/$category"
@@ -211,6 +213,7 @@ fun AppNavigation(
     val allProjectCosts by peopleFinanceViewModel.allProjectCosts.collectAsStateWithLifecycle()
     val allPurchases by peopleFinanceViewModel.allPurchases.collectAsStateWithLifecycle()
     val allBusinessReminders by peopleFinanceViewModel.allBusinessReminders.collectAsStateWithLifecycle()
+    val allAssets by peopleFinanceViewModel.allAssets.collectAsStateWithLifecycle()
     val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
     val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
 
@@ -475,6 +478,17 @@ fun AppNavigation(
                                 onDeleteCost = peopleFinanceViewModel::deleteProjectCost,
                                 onSaveReminder = peopleFinanceViewModel::saveBusinessReminder,
                                 onDeleteReminder = peopleFinanceViewModel::deleteBusinessReminder,
+                                onOpenAssets = { navController.navigate(Routes.ASSET_REGISTER) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.ASSET_REGISTER) {
+                            AssetRegisterScreen(
+                                assets = allAssets,
+                                currencyCode = profile.currencyCode,
+                                onSave = peopleFinanceViewModel::saveAsset,
+                                onDelete = peopleFinanceViewModel::deleteAsset,
                                 onBack = { navController.popBackStack() }
                             )
                         }
