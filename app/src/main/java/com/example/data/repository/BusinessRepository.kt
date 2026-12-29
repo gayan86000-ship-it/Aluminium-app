@@ -871,6 +871,12 @@ class BusinessRepository(
         require(item.name.isNotBlank()) { "Asset name is required." }
         require(item.quantity > 0) { "Asset quantity must be greater than zero." }
         require(item.purchasePrice >= 0.0 && item.currentValue >= 0.0) { "Asset values cannot be negative." }
+        val normalizedCode = item.assetCode.trim()
+        if (normalizedCode.isNotEmpty()) {
+            require(operationsDao.findAssetCodeConflict(normalizedCode, activeId, item.id) == null) {
+                "Asset code already exists in the active business."
+            }
+        }
         return if (item.id == 0L) {
             operationsDao.insertAsset(item.copy(businessId = activeId, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
         } else {
