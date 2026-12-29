@@ -82,6 +82,7 @@ fun ReportsScreen(
     onExportJpg: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
     onExportCsv: (ReportPdfSection, (File) -> Unit) -> Unit,
     onOpenFinancialStatements: () -> Unit,
+    canExportAdvanced: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -140,6 +141,18 @@ fun ReportsScreen(
                 }
             }
 
+            if (!canExportAdvanced) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(
+                            "Premium report exports — Free accounts can view report summaries and records here. Premium unlocks PDF, JPG and CSV downloads.",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             item {
                 Text("Select Report Type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -192,6 +205,7 @@ fun ReportsScreen(
                             ShareHelper.sharePdf(context, file, "${reportSection.title} PDF")
                         }
                     },
+                    enabled = canExportAdvanced,
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_report_pdf_btn")
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -208,6 +222,7 @@ fun ReportsScreen(
                             ShareHelper.shareImageJpg(context, file, "${reportSection.title} JPG")
                         }
                     },
+                    enabled = canExportAdvanced,
                     modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_jpg_btn")
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -220,6 +235,7 @@ fun ReportsScreen(
                             ShareHelper.shareCsv(context, file, "${reportSection.title} CSV")
                         }
                     },
+                    enabled = canExportAdvanced,
                     modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_csv_btn")
                 ) {
                     Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
