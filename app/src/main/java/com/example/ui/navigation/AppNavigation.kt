@@ -402,7 +402,7 @@ fun AppNavigation(
                                     navigateToTab(Routes.PAYROLL)
                                 },
                                 onDailyAttendance = { navController.navigate(Routes.dailyAttendance()) },
-                                onRecordAdvance = { showQuickAdvanceDialog = true },
+                                onRecordAdvance = { if (premiumFeaturesEnabled) showQuickAdvanceDialog = true else navController.navigate(Routes.SETTINGS) },
                                 onViewReports = { navController.navigate(Routes.REPORTS) },
                                 onOpenDocuments = { navigateToTab(Routes.DOCUMENTS) },
                                 onOpenInvoice = { id -> navController.navigate(Routes.invoicePreview(id)) },
@@ -457,7 +457,8 @@ fun AppNavigation(
                                 onOpenEmployeeDetail = { id -> navController.navigate(Routes.employeeDetail(id)) },
                                 onOpenDailyAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
                                 onOpenMonthlyReport = { navController.navigate(Routes.MONTHLY_PAYROLL) },
-                                onOpenQuickAdvance = { showQuickAdvanceDialog = true }
+                                onOpenQuickAdvance = { if (premiumFeaturesEnabled) showQuickAdvanceDialog = true else navController.navigate(Routes.SETTINGS) },
+                                readOnly = !premiumFeaturesEnabled
                             )
                         }
 
