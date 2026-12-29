@@ -147,6 +147,86 @@ export default {
         return json({ ok: true, subscription: current });
       }
 
+
+      // Manual bank-transfer payment requests. Premium is activated only by an
+      // authenticated owner/admin after independently confirming bank settlement.
+      if (path === "/payments/request" && request.method === "POST") {
+        const body = await request.json();
+        const plan = String(body.plan || "");
+        const billingPeriod = plan === "monthly" ? "monthly" : plan === "annual" ? "annual" : "";
+        if (!billingPeriod) return json({ ok: false, error: "Choose monthly or annual billing." }, 400);
+        const transferReference = String(body.transferReference || "").trim();
+        const payerName = String(body.payerName || "").trim();
+        const paymentDate = String(body.paymentDate || "").trim();
+        if (transferReference.length < 4 || transferReference.length > 80 ||
+            !/^[A-Za-z0-9 ._\/-]+$/.test(transferReference)) {
+          return json({ ok: false, error: "Enter a valid bank transfer reference." }, 400);
+        }
+        if (payerName.length < 2 || payerName.length > 100 ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
+          return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
+        }
+        const amountLkr = billingPeriod === "monthly" ? 1990 : 14900;
+        const id = crypto.randomUUID();
+        try {
+          await env.DB.prepare(
+            "INSERT INTO payment_requests(id,user_id,plan,billing_period,amount_lkr,currency,payer_name,transfer_reference,payment_date,status,created_at_ms,updated_at_ms) VALUES(?,?,'premium',?,?, 'LKR',?,?,?,'pending',?,?)"
+          ).bind(id, session.user_id, billingPeriod, amountLkr, payerName, transferReference, paymentDate, Date.now(), Date.now()).run();
+        } catch {
+          return json({ ok: false, error: "This transfer reference has already been submitted. Contact support if this is an error." }, 409);
+        }
+        return json({ ok: true, request: { id, status: "pending", amountLkr, currency: "LKR", billingPeriod } }, 201);
+      }
+
+      if (path === "/payments/requests" && request.method === "GET") {
+        const rows = await env.DB.prepare(
+          "SELECT id,plan,billing_period,amount_lkr,currency,payer_name,transfer_reference,payment_date,status,created_at_ms,updated_at_ms,decision_note FROM payment_requests WHERE user_id=? ORDER BY created_at_ms DESC LIMIT 30"
+        ).bind(session.user_id).all();
+        return json({ ok: true, requests: rows.results || [] });
+      }
+
+      const adminIds = String(env.BIZFLOW_ADMIN_USER_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
+      const isAdmin = adminIds.includes(session.user_id);
+      if (path === "/admin/payments" && request.method === "GET") {
+        if (!isAdmin) return json({ ok: false, error: "Administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT id,user_id,plan,billing_period,amount_lkr,currency,payer_name,transfer_reference,payment_date,status,created_at_ms FROM payment_requests ORDER BY created_at_ms ASC LIMIT 100"
+        ).all();
+        return json({ ok: true, requests: rows.results || [] });
+      }
+
+      const reviewMatch = path.match(/^\/admin\/payments\/([0-9a-f-]+)\/(approve|reject)$/i);
+      if (reviewMatch && request.method === "POST") {
+        if (!isAdmin) return json({ ok: false, error: "Administrator access required." }, 403);
+        const [, requestId, decision] = reviewMatch;
+        const body = await request.json().catch(() => ({}));
+        const note = String(body.note || "").trim().slice(0, 500);
+        const now = Date.now();
+        if (decision === "approve") {
+          const payment = await env.DB.prepare(
+            "SELECT user_id,billing_period,amount_lkr,status FROM payment_requests WHERE id=?"
+          ).bind(requestId).first();
+          if (!payment) return json({ ok: false, error: "Payment request not found." }, 404);
+          if (payment.status !== "pending") return json({ ok: false, error: "This request has already been reviewed." }, 409);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE payment_requests SET status='approved',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'")
+              .bind(session.user_id, note, now, requestId),
+            env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
+              .bind(now, requestId),
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
+              .bind(now, requestId)
+          ]);
+          const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
+          if (reviewed?.status !== "approved") return json({ ok: false, error: "Payment approval could not be completed." }, 409);
+          return json({ ok: true, status: "approved" });
+        }
+        const result = await env.DB.prepare(
+          "UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'"
+        ).bind(session.user_id, note, now, requestId).run();
+        if (!result.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
+        return json({ ok: true, status: "rejected" });
+      }
+
       if (path === "/data" && request.method === "GET") {
         const row = await env.DB.prepare("SELECT data_json,updated_at FROM app_data WHERE user_id=?")
           .bind(session.user_id).first();
