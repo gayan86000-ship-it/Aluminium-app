@@ -115,6 +115,7 @@ fun SettingsScreen(
     onSaveBackendUrl: (String) -> Unit,
     onCheckConnectivity: () -> Unit,
     onCloudLogin: (String, String) -> Unit,
+    onCloudRegister: (String, String) -> Unit,
     onCloudUpload: () -> Unit,
     onCloudRestore: () -> Unit,
     onCloudEmailBackup: () -> Unit,
@@ -563,6 +564,18 @@ fun SettingsScreen(
                             enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Connect Cloud Account") }
+                        if (preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev")) {
+                            OutlinedButton(
+                                onClick = { onCloudRegister(cloudUsername, cloudPassword); cloudPassword = "" },
+                                enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.length >= 12,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Create Staging Test Account") }
+                            Text(
+                                "Staging only: use a new test username and a password of at least 12 characters. This account is separate from your production Alawala account.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     } else {
                         Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
