@@ -117,8 +117,11 @@ class AlawalaBusinessLogicTest {
         preferences.setActiveBusinessId(1)
         assertEquals(listOf("Office Chair"), repository.allAssets.first().map { it.name })
         assertEquals(chairId, repository.allAssets.first().single().id)
+        // Deleting another business's asset while business 1 is active must not remove it.
         repository.deleteAsset(deskId)
         preferences.setActiveBusinessId(2)
+        assertEquals(listOf("Reception Desk"), repository.allAssets.first().map { it.name })
+        repository.deleteAsset(deskId)
         assertTrue(repository.allAssets.first().isEmpty())
     }
 
