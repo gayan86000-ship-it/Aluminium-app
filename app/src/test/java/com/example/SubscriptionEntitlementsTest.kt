@@ -72,6 +72,17 @@ class SubscriptionEntitlementsTest {
     }
 
     @Test
+    fun `pending subscription cannot start a trial`() {
+        val pending = SubscriptionSnapshot(
+            status = SubscriptionStatus.PENDING,
+            serverTimeMillis = now,
+            trialAvailable = true,
+            serverVerified = true
+        )
+        assertFalse(SubscriptionEntitlements.resolve(pending).canStartTrial)
+    }
+
+    @Test
     fun `trial can start only when server says it is available`() {
         val available = SubscriptionSnapshot(
             status = SubscriptionStatus.FREE,
