@@ -77,6 +77,9 @@ import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
+import com.example.data.subscription.SubscriptionEntitlements
+import com.example.data.subscription.SubscriptionPlan
+import com.example.data.subscription.SubscriptionSnapshot
 import com.example.documents.ShareHelper
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.theme.TealSecondary
@@ -99,6 +102,10 @@ fun SettingsScreen(
     isCheckingSync: Boolean,
     cloudConnected: Boolean,
     isCloudBusy: Boolean,
+    subscriptionSnapshot: SubscriptionSnapshot?,
+    isSubscriptionBusy: Boolean,
+    onRefreshSubscription: () -> Unit,
+    onStartPremiumTrial: () -> Unit,
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
@@ -182,6 +189,73 @@ fun SettingsScreen(
         item {
             Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        item {
+            val access = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it) }
+            val planLabel = if (access?.effectivePlan == SubscriptionPlan.PREMIUM) "Premium" else "Free"
+            val trialDays = access?.trialRemainingMillis?.let { remaining ->
+                ((remaining + 86_399_999L) / 86_400_000L).toInt()
+            } ?: 0
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("BizFlow Subscription", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Current plan", style = MaterialTheme.typography.bodyMedium)
+                        Text(planLabel, style = MaterialTheme.typography.titleSmall, color = TealSecondary, fontWeight = FontWeight.Bold)
+                    }
+                    when {
+                        !cloudConnected -> Text(
+                            "Connect your cloud account below to securely check your plan and start the 7-day Premium trial.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        subscriptionSnapshot == null -> Text(
+                            "Subscription status has not been verified yet. Refresh to check the server.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        !subscriptionSnapshot.serverVerified -> Text(
+                            "The server has not verified this plan. Premium features remain locked until verification succeeds.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        access?.isTrial == true -> Text(
+                            "Premium trial active — $trialDays day(s) remaining. After the trial, your account returns to Free; your saved records are kept.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        access?.effectivePlan == SubscriptionPlan.PREMIUM -> Text(
+                            "Premium is active for this cloud account.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> Text(
+                            "Free is available forever: one business, customers, invoices, quotations, basic finance, reports and manual backup. Premium adds multi-business, inventory, purchases, project costing, payroll, assets, advanced reports and automated backup.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isSubscriptionBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(
+                        onClick = onRefreshSubscription,
+                        enabled = cloudConnected && !isSubscriptionBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Refresh Plan Status") }
+                    if (access?.canStartTrial == true && subscriptionSnapshot?.serverVerified == true) {
+                        Button(
+                            onClick = onStartPremiumTrial,
+                            enabled = cloudConnected && !isSubscriptionBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Start 7-Day Premium Trial") }
+                        Text(
+                            "No card required. No automatic charge when the trial ends.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
 
         item {
