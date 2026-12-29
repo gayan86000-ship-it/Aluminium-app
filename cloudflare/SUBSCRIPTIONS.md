@@ -37,6 +37,14 @@ After the existing Worker validates its bearer token:
 
 The implementation module is `subscription-api.js`; the additive D1 migration is `migrations/0002_subscriptions.sql`. The Worker integration point is documented at the top of that module.
 
+## Android feature gating status
+
+- Free users can still open and read existing employee/payroll history, inventory, projects, purchases, job costs, reminders and asset records.
+- Free users cannot create or edit additional businesses, change payroll records, record attendance/advances, mutate inventory/projects/purchases/job costs/reminders/assets, or export advanced PDF/JPG/CSV reports.
+- Existing records are not deleted when the trial ends. Business switching and read access to previously created businesses remain available.
+- The Android client advances the last verified server time using the device's monotonic elapsed clock, so changing the wall-clock date does not extend an active trial. A fresh app session requires a fresh server verification.
+- These Android UI/ViewModel checks are a first client-side enforcement layer. Before enabling paid subscriptions for public customers, every cloud-side write/sync endpoint must also validate the account entitlement; local-only data cannot be protected against a modified client APK by UI checks alone.
+
 ## Feature access matrix
 
 | Feature | Free | Premium |
