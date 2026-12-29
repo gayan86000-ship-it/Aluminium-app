@@ -91,12 +91,13 @@ fun PayrollHubScreen(
     onOpenDailyAttendance: (Long?) -> Unit,
     onOpenMonthlyReport: () -> Unit,
     onOpenQuickAdvance: () -> Unit,
+    readOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var editingEmployee by remember { mutableStateOf<EmployeeEntity?>(null) }
-    var showEmployeeDialog by remember(openAddEmployeeImmediately) {
-        if (openAddEmployeeImmediately) {
+    var showEmployeeDialog by remember(openAddEmployeeImmediately, readOnly) {
+        if (openAddEmployeeImmediately && !readOnly) {
             onConsumeOpenAddEmployee()
             mutableStateOf(true)
         } else {
@@ -117,15 +118,17 @@ fun PayrollHubScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    editingEmployee = null
-                    showEmployeeDialog = true
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag("add_employee_fab")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Employee")
+            if (!readOnly) {
+                FloatingActionButton(
+                    onClick = {
+                        editingEmployee = null
+                        showEmployeeDialog = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("add_employee_fab")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Employee")
+                }
             }
         }
     ) { innerPadding ->
@@ -137,6 +140,18 @@ fun PayrollHubScreen(
             contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (readOnly) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(
+                            "Premium feature — employee and payroll records remain available to view. Start or renew Premium to add or edit staff and record attendance or advances.",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
             item {
                 Text(
                     text = "Staff & Payroll",
@@ -156,6 +171,7 @@ fun PayrollHubScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { onOpenDailyAttendance(null) },
+                            enabled = !readOnly,
                             modifier = Modifier.weight(1f).testTag("open_daily_attendance_btn")
                         ) {
                             Icon(Icons.Default.EventAvailable, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -173,6 +189,7 @@ fun PayrollHubScreen(
                     }
                     OutlinedButton(
                         onClick = onOpenQuickAdvance,
+                        enabled = !readOnly,
                         modifier = Modifier.fillMaxWidth().testTag("payroll_record_advance_btn")
                     ) {
                         Icon(Icons.Default.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -201,8 +218,8 @@ fun PayrollHubScreen(
                         icon = Icons.Default.Badge,
                         title = if (employees.isEmpty()) "No Employees Yet" else "No Matching Employees",
                         subtitle = "Add your technicians and staff to record daily attendance, OT amounts, advances, and monthly payroll.",
-                        actionLabel = if (employees.isEmpty()) "Add Employee" else null,
-                        onAction = if (employees.isEmpty()) {
+                        actionLabel = if (employees.isEmpty() && !readOnly) "Add Employee" else null,
+                        onAction = if (employees.isEmpty() && !readOnly) {
                             {
                                 editingEmployee = null
                                 showEmployeeDialog = true
@@ -254,13 +271,15 @@ fun PayrollHubScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            IconButton(
-                                onClick = {
-                                    editingEmployee = emp
-                                    showEmployeeDialog = true
+                            if (!readOnly) {
+                                IconButton(
+                                    onClick = {
+                                        editingEmployee = emp
+                                        showEmployeeDialog = true
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit Employee")
                                 }
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit Employee")
                             }
                         }
                     }
@@ -311,7 +330,7 @@ fun PayrollHubScreen(
         }
     }
 
-    if (showEmployeeDialog) {
+    if (showEmployeeDialog && !readOnly) {
         EmployeeFormDialog(
             initial = editingEmployee,
             onDismiss = { showEmployeeDialog = false },
@@ -504,7 +523,8 @@ fun EmployeeDetailScreen(
     onSaveEmployee: (EmployeeEntity) -> Unit,
     onDeleteEmployee: (Long) -> Unit,
     onEditAttendance: (Long) -> Unit,
-    onRecordAttendance: () -> Unit
+    onRecordAttendance: () -> Unit,
+    readOnly: Boolean = false
 ) {
     var showEdit by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
@@ -519,7 +539,7 @@ fun EmployeeDetailScreen(
                     }
                 },
                 actions = {
-                    if (employee != null) {
+                    if (employee != null && !readOnly) {
                         IconButton(onClick = { showEdit = true }) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit Employee")
                         }
@@ -563,7 +583,7 @@ fun EmployeeDetailScreen(
                     }
                 }
 
-                item {
+                if (!readOnly) item {
                     Button(onClick = onRecordAttendance, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.EventAvailable, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -599,7 +619,7 @@ fun EmployeeDetailScreen(
         }
     }
 
-    if (showEdit && employee != null) {
+    if (showEdit && employee != null && !readOnly) {
         EmployeeFormDialog(
             initial = employee,
             onDismiss = { showEdit = false },
@@ -610,7 +630,7 @@ fun EmployeeDetailScreen(
         )
     }
 
-    if (showDelete && employee != null) {
+    if (showDelete && employee != null && !readOnly) {
         ConfirmDeleteDialog(
             title = "Delete Employee?",
             message = "Delete ${employee.name} and their attendance history?",

@@ -1,6 +1,7 @@
 package com.example.ui.viewmodel
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,8 @@ import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.FinanceType
 import com.example.data.sync.SyncStatusReport
+import com.example.data.subscription.SubscriptionSnapshot
+import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
 import com.example.util.Formatters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +21,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.io.File
 import java.time.LocalDate
 
@@ -71,9 +76,14 @@ data class DashboardUiState(
 class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository
     private val prefs = container.preferencesManager
+    private val cloudSessionStore = container.cloudSessionStore
 
-    val businessProfile: StateFlow<BusinessProfileEntity> = repository.businessProfile
+    val businessProfile: StateFlow<BusinessProfileEntity> = container.businessManagementRepository.observeActiveBusiness()
+        .map { it ?: BusinessProfileEntity() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BusinessProfileEntity())
+
+    val businesses: StateFlow<List<BusinessProfileEntity>> = container.businessManagementRepository.observeBusinesses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val preferences: StateFlow<AppPreferencesState> = prefs.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppPreferencesState())
@@ -90,6 +100,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _isCheckingSync = MutableStateFlow(false)
     val isCheckingSync: StateFlow<Boolean> = _isCheckingSync.asStateFlow()
 
+    private val _cloudConnected = MutableStateFlow(false)
+    val cloudConnected: StateFlow<Boolean> = _cloudConnected.asStateFlow()
+
+    private val _subscriptionSnapshot = MutableStateFlow<SubscriptionSnapshot?>(null)
+    val subscriptionSnapshot: StateFlow<SubscriptionSnapshot?> = _subscriptionSnapshot.asStateFlow()
+    private var subscriptionServerTimeAtVerification: Long? = null
+    private var subscriptionVerifiedAtElapsedRealtime: Long? = null
+
+    private val _isSubscriptionBusy = MutableStateFlow(false)
+    val isSubscriptionBusy: StateFlow<Boolean> = _isSubscriptionBusy.asStateFlow()
+
+    private val _isCloudBusy = MutableStateFlow(false)
+    val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
+
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
@@ -101,6 +125,25 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             val currentPrefs = prefs.preferencesFlow.first()
             if (!currentPrefs.pinEnabled) {
                 _isUnlocked.value = true
+            }
+            val token = cloudSessionStore.readToken()
+            _cloudConnected.value = !token.isNullOrBlank()
+            if (!token.isNullOrBlank()) {
+                runCatching {
+                    container.syncGateway.fetchSubscription(currentPrefs.backendBaseUrl, token)
+                }.onSuccess { acceptSubscriptionSnapshot(it) }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                val snapshot = _subscriptionSnapshot.value
+                val serverTime = subscriptionServerTimeAtVerification
+                val verifiedAt = subscriptionVerifiedAtElapsedRealtime
+                if (snapshot != null && serverTime != null && verifiedAt != null) {
+                    val elapsed = (SystemClock.elapsedRealtime() - verifiedAt).coerceAtLeast(0L)
+                    _subscriptionSnapshot.value = snapshot.copy(serverTimeMillis = serverTime + elapsed)
+                }
+                delay(30_000L)
             }
         }
     }
@@ -223,8 +266,37 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveBusinessProfile(profile: BusinessProfileEntity) {
         viewModelScope.launch {
-            repository.saveBusinessProfile(profile)
-            _statusMessage.value = "Business profile saved."
+            runCatching { container.businessManagementRepository.updateBusiness(profile) }
+                .onSuccess { _statusMessage.value = "Business profile saved." }
+                .onFailure { _statusMessage.value = "Could not save business: ${it.message}" }
+        }
+    }
+
+    fun createBusiness(name: String, phone: String, whatsapp: String, email: String, address: String) {
+        viewModelScope.launch {
+            if (!SubscriptionEntitlements.premiumFeaturesEnabledForClient(
+                    preferences.value.backendBaseUrl,
+                    _subscriptionSnapshot.value
+                )) {
+                _statusMessage.value = "Creating additional businesses is a Premium feature. Existing business data is unchanged."
+                return@launch
+            }
+            runCatching {
+                val created = container.businessManagementRepository.createBusiness(name, phone, whatsapp, email, address)
+                container.businessManagementRepository.switchBusiness(created.id)
+            }.onSuccess {
+                _statusMessage.value = "New business created and selected."
+            }.onFailure {
+                _statusMessage.value = "Could not create business: ${it.message}"
+            }
+        }
+    }
+
+    fun switchBusiness(businessId: Int) {
+        viewModelScope.launch {
+            runCatching { container.businessManagementRepository.switchBusiness(businessId) }
+                .onSuccess { _statusMessage.value = "Business changed." }
+                .onFailure { _statusMessage.value = "Could not change business: ${it.message}" }
         }
     }
 
@@ -245,8 +317,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveBackendUrl(url: String) {
         viewModelScope.launch {
-            prefs.setBackendUrl(url)
-            _statusMessage.value = "Sync URL updated."
+            val previousUrl = preferences.value.backendBaseUrl.trimEnd('/')
+            val nextUrl = url.trim().trimEnd('/')
+            if (nextUrl.isNotBlank() && nextUrl != previousUrl) {
+                val token = cloudSessionStore.readToken()
+                if (!token.isNullOrBlank()) {
+                    runCatching { container.syncGateway.logout(previousUrl, token) }
+                }
+                cloudSessionStore.clearToken()
+                prefs.setCloudUsername("")
+                _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
+            }
+            prefs.setBackendUrl(nextUrl)
+            _statusMessage.value = if (nextUrl != previousUrl) {
+                "Cloud API URL updated. Connect again to the selected server."
+            } else {
+                "Sync URL updated."
+            }
         }
     }
 
@@ -258,6 +348,207 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _syncReport.value = report
             prefs.updateLastSyncCheck(System.currentTimeMillis())
             _isCheckingSync.value = false
+        }
+    }
+
+
+    fun loginCloudAccount(username: String, password: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val result = container.syncGateway.login(preferences.value.backendBaseUrl, username, password)
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "Cloud account connected successfully."
+                refreshSubscription()
+            }.onFailure {
+                _statusMessage.value = "Cloud login failed: " + (it.message ?: "Please check your username and password.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun registerStagingCloudAccount(username: String, password: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val baseUrl = preferences.value.backendBaseUrl
+                require(baseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev")) {
+                    "New account registration is available only on the isolated BizFlow staging API."
+                }
+                val result = container.syncGateway.register(baseUrl, username, password)
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "Staging cloud account created successfully."
+                refreshSubscription()
+            }.onFailure {
+                _statusMessage.value = "Account creation failed: " + (it.message ?: "Please check the details and try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    private fun acceptSubscriptionSnapshot(snapshot: SubscriptionSnapshot) {
+        _subscriptionSnapshot.value = snapshot
+        subscriptionServerTimeAtVerification = snapshot.serverTimeMillis
+        subscriptionVerifiedAtElapsedRealtime = SystemClock.elapsedRealtime()
+    }
+
+    fun refreshSubscription() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
+                _statusMessage.value = "Connect your cloud account before checking the subscription."
+                return@launch
+            }
+            _isSubscriptionBusy.value = true
+            runCatching {
+                container.syncGateway.fetchSubscription(preferences.value.backendBaseUrl, token)
+            }.onSuccess {
+                acceptSubscriptionSnapshot(it)
+                _statusMessage.value = "Subscription status refreshed from the server."
+            }.onFailure {
+                if (it.message?.contains("Login required", ignoreCase = true) == true ||
+                    it.message?.contains("Session expired", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    prefs.setCloudUsername("")
+                    _cloudConnected.value = false
+                    _subscriptionSnapshot.value = null
+                    subscriptionServerTimeAtVerification = null
+                    subscriptionVerifiedAtElapsedRealtime = null
+                }
+                _statusMessage.value = "Could not check subscription: " + (it.message ?: "Please try again.")
+            }
+            _isSubscriptionBusy.value = false
+        }
+    }
+
+    fun startPremiumTrial() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
+                _statusMessage.value = "Connect your cloud account before starting the Premium trial."
+                return@launch
+            }
+            _isSubscriptionBusy.value = true
+            runCatching {
+                container.syncGateway.startPremiumTrial(preferences.value.backendBaseUrl, token)
+            }.onSuccess {
+                acceptSubscriptionSnapshot(it)
+                _statusMessage.value = "Your 7-day Premium trial has started."
+            }.onFailure {
+                _statusMessage.value = "Could not start Premium trial: " + (it.message ?: "Please try again.")
+            }
+            _isSubscriptionBusy.value = false
+        }
+    }
+
+    fun uploadCloudBackup() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                val json = container.backupManager.createBackupJsonString()
+                container.syncGateway.uploadData(preferences.value.backendBaseUrl, token, json)
+            }.onSuccess {
+                prefs.updateLastSyncCheck(System.currentTimeMillis())
+                _statusMessage.value = "All app data uploaded to your cloud account."
+            }.onFailure {
+                if (it.message?.contains("Session expired", ignoreCase = true) == true ||
+                    it.message?.contains("Login required", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    prefs.setCloudUsername("")
+                    _cloudConnected.value = false
+                    _subscriptionSnapshot.value = null
+                    subscriptionServerTimeAtVerification = null
+                    subscriptionVerifiedAtElapsedRealtime = null
+                }
+                _statusMessage.value = "Cloud upload failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun prepareCloudRestore(onReady: () -> Unit = {}) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                val json = container.syncGateway.downloadData(preferences.value.backendBaseUrl, token)
+                val verification = container.backupManager.verifyBackupJson(json)
+                require(verification.isValid) { verification.errorMessage ?: "Cloud backup is invalid." }
+                json to verification
+            }.onSuccess { verified ->
+                _pendingRestoreJson.value = verified
+                _statusMessage.value = "Cloud backup is ready. Review the record counts and confirm Restore."
+                onReady()
+            }.onFailure {
+                if (it.message?.contains("Session expired", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    _cloudConnected.value = false
+                }
+                _statusMessage.value = "Could not download cloud backup: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun sendCloudEmailBackup() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                container.syncGateway.sendEmailBackup(preferences.value.backendBaseUrl, token)
+            }.onSuccess { message ->
+                prefs.updateLastBackup(System.currentTimeMillis())
+                _statusMessage.value = message
+            }.onFailure {
+                _statusMessage.value = "Email backup failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun logoutCloudAccount() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (!token.isNullOrBlank()) {
+                runCatching { container.syncGateway.logout(preferences.value.backendBaseUrl, token) }
+            }
+            cloudSessionStore.clearToken()
+            prefs.setCloudUsername("")
+            _cloudConnected.value = false
+            _subscriptionSnapshot.value = null
+            subscriptionServerTimeAtVerification = null
+            subscriptionVerifiedAtElapsedRealtime = null
+            _statusMessage.value = "Cloud account disconnected. Local app data is unchanged."
         }
     }
 

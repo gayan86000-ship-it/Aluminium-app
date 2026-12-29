@@ -1,10 +1,18 @@
 package com.example.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -16,12 +24,14 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,6 +66,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.QuickAdvanceDialog
 import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.AssetRegisterScreen
+import com.example.ui.screens.BusinessOperationsScreen
+import com.example.ui.screens.AccountsMenuScreen
+import com.example.ui.screens.FinancialPositionCategoryScreen
 import com.example.ui.screens.CustomerDetailScreen
 import com.example.ui.screens.CustomersScreen
 import com.example.ui.screens.DailyAttendanceScreen
@@ -63,10 +77,12 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DocumentsHistoryScreen
 import com.example.ui.screens.EmployeeDetailScreen
 import com.example.ui.screens.FinanceScreen
+import com.example.ui.screens.FinancialStatementsScreen
 import com.example.ui.screens.InvoiceEditorScreen
 import com.example.ui.screens.InvoicePreviewScreen
 import com.example.ui.screens.MonthlyPayrollReportScreen
 import com.example.ui.screens.PayrollHubScreen
+import com.example.ui.screens.PremiumAccessRequiredScreen
 import com.example.ui.screens.QuotationEditorScreen
 import com.example.ui.screens.QuotationPreviewScreen
 import com.example.ui.screens.ReportsScreen
@@ -74,6 +90,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.viewmodel.DocumentsViewModel
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.PeopleFinanceViewModel
+import com.example.data.subscription.SubscriptionEntitlements
 
 object Routes {
     const val DASHBOARD = "dashboard"
@@ -81,6 +98,11 @@ object Routes {
     const val CUSTOMERS = "customers"
     const val PAYROLL = "payroll"
     const val FINANCE = "finance"
+    const val BUSINESS_OPERATIONS = "business_operations"
+    const val ASSET_REGISTER = "asset_register"
+    const val ACCOUNTS_MENU = "accounts_menu"
+    const val ACCOUNT_CATEGORY = "account_category/{category}"
+    fun accountCategory(category: String) = "account_category/$category"
     const val SETTINGS = "settings"
 
     const val INVOICE_EDITOR = "invoice_editor?invoiceId={invoiceId}&duplicateFromId={duplicateFromId}&fromQuoteId={fromQuoteId}&customerId={customerId}"
@@ -92,6 +114,7 @@ object Routes {
     const val DAILY_ATTENDANCE = "daily_attendance?attendanceId={attendanceId}"
     const val MONTHLY_PAYROLL = "monthly_payroll"
     const val REPORTS = "reports"
+    const val FINANCIAL_STATEMENTS = "financial_statements"
     const val BACKUP_RESTORE = "backup_restore"
 
     fun invoiceEditor(
@@ -130,6 +153,7 @@ private val mainTabs = listOf(
     BottomNavTab(Routes.CUSTOMERS, "Clients", Icons.Filled.People, Icons.Outlined.People, "nav_customers"),
     BottomNavTab(Routes.PAYROLL, "Payroll", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
     BottomNavTab(Routes.FINANCE, "Finance", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
+    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Work", Icons.Filled.Work, Icons.Outlined.Work, "nav_work"),
     BottomNavTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
@@ -143,10 +167,16 @@ fun AppNavigation(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val profile by mainViewModel.businessProfile.collectAsStateWithLifecycle()
+    val businesses by mainViewModel.businesses.collectAsStateWithLifecycle()
     val preferences by mainViewModel.preferences.collectAsStateWithLifecycle()
     val dashboardState by mainViewModel.dashboardState.collectAsStateWithLifecycle()
     val syncReport by mainViewModel.syncReport.collectAsStateWithLifecycle()
     val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
+    val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
+    val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
+    val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
+    val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
+    val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
     val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
@@ -180,6 +210,15 @@ fun AppNavigation(
     val allEmployees by peopleFinanceViewModel.allEmployees.collectAsStateWithLifecycle()
     val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
     val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
+    val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
+
+    val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
+    val allSuppliers by peopleFinanceViewModel.allSuppliers.collectAsStateWithLifecycle()
+    val allProjects by peopleFinanceViewModel.allProjects.collectAsStateWithLifecycle()
+    val allProjectCosts by peopleFinanceViewModel.allProjectCosts.collectAsStateWithLifecycle()
+    val allPurchases by peopleFinanceViewModel.allPurchases.collectAsStateWithLifecycle()
+    val allBusinessReminders by peopleFinanceViewModel.allBusinessReminders.collectAsStateWithLifecycle()
+    val allAssets by peopleFinanceViewModel.allAssets.collectAsStateWithLifecycle()
     val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
     val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
 
@@ -200,7 +239,8 @@ fun AppNavigation(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+        val useDesktopNavigation = maxWidth >= 1024.dp
+        val useNavigationRail = maxWidth >= 600.dp && !useDesktopNavigation
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -241,7 +281,55 @@ fun AppNavigation(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (isMainTabRoute && useNavigationRail) {
+                if (isMainTabRoute && useDesktopNavigation) {
+                    Column(
+                        modifier = Modifier
+                            .width(248.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 12.dp, vertical = 16.dp)
+                    ) {
+                        Text(
+                            text = "BizFlow ERP",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                        Text(
+                            text = "BUSINESS MANAGEMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                        mainTabs.forEach { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            NavigationDrawerItem(
+                                selected = selected,
+                                onClick = { navigateToTab(tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label, maxLines = 1) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .testTag(tab.tag)
+                            )
+                        }
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                        Text(
+                            text = profile.businessName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                } else if (isMainTabRoute && useNavigationRail) {
                     NavigationRail {
                         mainTabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
@@ -261,14 +349,43 @@ fun AppNavigation(
                     }
                 }
 
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
                 ) {
+                    if (isMainTabRoute && useDesktopNavigation) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(horizontal = 24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = mainTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.label ?: "Workspace",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = profile.businessName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                     NavHost(
                         navController = navController,
                         startDestination = Routes.DASHBOARD,
-                        modifier = Modifier.widthIn(max = 860.dp).fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         composable(Routes.DASHBOARD) {
                             DashboardScreen(
@@ -281,11 +398,15 @@ fun AppNavigation(
                                     navigateToTab(Routes.CUSTOMERS)
                                 },
                                 onAddEmployee = {
-                                    openAddEmployeeDialog = true
-                                    navigateToTab(Routes.PAYROLL)
+                                    if (premiumFeaturesEnabled) {
+                                        openAddEmployeeDialog = true
+                                        navigateToTab(Routes.PAYROLL)
+                                    } else {
+                                        navController.navigate(Routes.SETTINGS)
+                                    }
                                 },
                                 onDailyAttendance = { navController.navigate(Routes.dailyAttendance()) },
-                                onRecordAdvance = { showQuickAdvanceDialog = true },
+                                onRecordAdvance = { if (premiumFeaturesEnabled) showQuickAdvanceDialog = true else navController.navigate(Routes.SETTINGS) },
                                 onViewReports = { navController.navigate(Routes.REPORTS) },
                                 onOpenDocuments = { navigateToTab(Routes.DOCUMENTS) },
                                 onOpenInvoice = { id -> navController.navigate(Routes.invoicePreview(id)) },
@@ -340,7 +461,46 @@ fun AppNavigation(
                                 onOpenEmployeeDetail = { id -> navController.navigate(Routes.employeeDetail(id)) },
                                 onOpenDailyAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
                                 onOpenMonthlyReport = { navController.navigate(Routes.MONTHLY_PAYROLL) },
-                                onOpenQuickAdvance = { showQuickAdvanceDialog = true }
+                                onOpenQuickAdvance = { if (premiumFeaturesEnabled) showQuickAdvanceDialog = true else navController.navigate(Routes.SETTINGS) },
+                                readOnly = !premiumFeaturesEnabled
+                            )
+                        }
+
+
+                        composable(Routes.BUSINESS_OPERATIONS) {
+                            BusinessOperationsScreen(
+                                inventory = allInventoryItems,
+                                projects = allProjects,
+                                suppliers = allSuppliers,
+                                purchases = allPurchases,
+                                costs = allProjectCosts,
+                                reminders = allBusinessReminders,
+                                currencyCode = profile.currencyCode,
+                                onSaveInventory = peopleFinanceViewModel::saveInventoryItem,
+                                onDeleteInventory = peopleFinanceViewModel::deleteInventoryItem,
+                                onRecordMovement = peopleFinanceViewModel::recordInventoryMovement,
+                                onSaveProject = peopleFinanceViewModel::saveProject,
+                                onDeleteProject = peopleFinanceViewModel::deleteProject,
+                                onSaveSupplier = peopleFinanceViewModel::saveSupplier,
+                                onDeleteSupplier = peopleFinanceViewModel::deleteSupplier,
+                                onSavePurchase = peopleFinanceViewModel::savePurchase,
+                                onSaveCost = peopleFinanceViewModel::saveProjectCost,
+                                onDeleteCost = peopleFinanceViewModel::deleteProjectCost,
+                                onSaveReminder = peopleFinanceViewModel::saveBusinessReminder,
+                                onDeleteReminder = peopleFinanceViewModel::deleteBusinessReminder,
+                                onOpenAssets = { navController.navigate(Routes.ASSET_REGISTER) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.ASSET_REGISTER) {
+                            AssetRegisterScreen(
+                                assets = allAssets,
+                                currencyCode = profile.currencyCode,
+                                onSave = peopleFinanceViewModel::saveAsset,
+                                onDelete = peopleFinanceViewModel::deleteAsset,
+                                readOnly = !premiumFeaturesEnabled,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -350,16 +510,50 @@ fun AppNavigation(
                                 currencyCode = profile.currencyCode,
                                 onSaveTransaction = { peopleFinanceViewModel.saveFinanceTransaction(it) },
                                 onDeleteTransaction = { peopleFinanceViewModel.deleteFinanceTransaction(it) },
-                                onOpenReports = { navController.navigate(Routes.REPORTS) }
+                                onOpenReports = { navController.navigate(Routes.REPORTS) },
+                                onOpenAccounts = { navController.navigate(Routes.ACCOUNTS_MENU) }
+                            )
+                        }
+
+                        composable(Routes.ACCOUNTS_MENU) {
+                            AccountsMenuScreen(
+                                onOpenCategory = { category -> navController.navigate(Routes.accountCategory(category)) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = Routes.ACCOUNT_CATEGORY,
+                            arguments = listOf(navArgument("category") { type = NavType.StringType })
+                        ) { entry ->
+                            val category = entry.arguments?.getString("category").orEmpty()
+                            FinancialPositionCategoryScreen(
+                                category = category,
+                                items = allFinancialPositionItems,
+                                currencyCode = profile.currencyCode,
+                                onSave = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDelete = peopleFinanceViewModel::deleteFinancialPositionItem,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
                         composable(Routes.SETTINGS) {
                             SettingsScreen(
                                 profile = profile,
+                                businesses = businesses,
+                                activeBusinessId = preferences.activeBusinessId,
+                                onSwitchBusiness = mainViewModel::switchBusiness,
+                                onCreateBusiness = mainViewModel::createBusiness,
                                 preferences = preferences,
                                 syncReport = syncReport,
                                 isCheckingSync = isCheckingSync,
+                                cloudConnected = cloudConnected,
+                                isCloudBusy = isCloudBusy,
+                                subscriptionSnapshot = subscriptionSnapshot,
+                                isSubscriptionBusy = isSubscriptionBusy,
+                                onRefreshSubscription = mainViewModel::refreshSubscription,
+                                onStartPremiumTrial = mainViewModel::startPremiumTrial,
+                                canCreateBusiness = premiumFeaturesEnabled,
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
@@ -368,6 +562,12 @@ fun AppNavigation(
                                 onDisableAppPin = mainViewModel::disableAppPin,
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
                                 onCheckConnectivity = mainViewModel::checkBackendConnectivity,
+                                onCloudLogin = mainViewModel::loginCloudAccount,
+                                onCloudRegister = mainViewModel::registerStagingCloudAccount,
+                                onCloudUpload = mainViewModel::uploadCloudBackup,
+                                onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
+                                onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
+                                onCloudLogout = mainViewModel::logoutCloudAccount,
                                 onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) }
                             )
                         }
@@ -539,7 +739,8 @@ fun AppNavigation(
                                     }
                                 },
                                 onEditAttendance = { attId -> navController.navigate(Routes.dailyAttendance(attId)) },
-                                onRecordAttendance = { navController.navigate(Routes.dailyAttendance()) }
+                                onRecordAttendance = { navController.navigate(Routes.dailyAttendance()) },
+                                 readOnly = !premiumFeaturesEnabled
                             )
                         }
 
@@ -548,15 +749,22 @@ fun AppNavigation(
                             arguments = listOf(navArgument("attendanceId") { type = NavType.LongType; defaultValue = -1L })
                         ) { entry ->
                             val attId = entry.arguments?.getLong("attendanceId")?.takeIf { it > 0L }
-                            DailyAttendanceScreen(
-                                editAttendanceId = attId,
-                                employees = allEmployees,
-                                currencyCode = profile.currencyCode,
-                                loadAttendanceById = peopleFinanceViewModel::getAttendanceById,
-                                findExistingByDate = peopleFinanceViewModel::findExistingAttendance,
-                                onSaveAttendance = peopleFinanceViewModel::saveAttendance,
-                                onBack = { navController.popBackStack() }
-                            )
+                            if (premiumFeaturesEnabled) {
+                                DailyAttendanceScreen(
+                                    editAttendanceId = attId,
+                                    employees = allEmployees,
+                                    currencyCode = profile.currencyCode,
+                                    loadAttendanceById = peopleFinanceViewModel::getAttendanceById,
+                                    findExistingByDate = peopleFinanceViewModel::findExistingAttendance,
+                                    onSaveAttendance = peopleFinanceViewModel::saveAttendance,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            } else {
+                                PremiumAccessRequiredScreen(
+                                    featureName = "Daily Attendance",
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
                         }
 
                         composable(Routes.MONTHLY_PAYROLL) {
@@ -591,6 +799,23 @@ fun AppNavigation(
                                 attendance = allAttendance,
                                 financeTransactions = allFinance,
                                 onExportPdf = peopleFinanceViewModel::exportReportPdf,
+                                onExportJpg = peopleFinanceViewModel::exportReportJpg,
+                                onExportCsv = peopleFinanceViewModel::exportReportCsv,
+                                onOpenFinancialStatements = { navController.navigate(Routes.FINANCIAL_STATEMENTS) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.FINANCIAL_STATEMENTS) {
+                            FinancialStatementsScreen(
+                                profile = profile,
+                                invoices = allInvoices,
+                                attendance = allAttendance,
+                                financeTransactions = allFinance,
+                                financialPositionItems = allFinancialPositionItems,
+                                onSavePositionItem = peopleFinanceViewModel::saveFinancialPositionItem,
+                                onDeletePositionItem = peopleFinanceViewModel::deleteFinancialPositionItem,
+                                onExportPdf = peopleFinanceViewModel::exportReportPdf,
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -608,12 +833,13 @@ fun AppNavigation(
                             )
                         }
                     }
+                    }
                 }
             }
         }
     }
 
-    if (showQuickAdvanceDialog) {
+    if (showQuickAdvanceDialog && premiumFeaturesEnabled) {
         QuickAdvanceDialog(
             employees = allEmployees,
             onDismiss = { showQuickAdvanceDialog = false },

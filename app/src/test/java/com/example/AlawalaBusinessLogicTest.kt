@@ -6,20 +6,26 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.backup.BackupManager
 import com.example.data.local.AlawalaDatabase
 import com.example.data.local.AttendanceStatus
+import com.example.data.local.AssetEntity
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceType
+import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.InvoiceEntity
+import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.PaymentStatus
+import com.example.data.local.PreferencesManager
 import com.example.data.local.QuotationEntity
 import com.example.data.local.QuotationItemEntity
 import com.example.data.repository.BusinessRepository
+import com.example.data.repository.BusinessManagementRepository
 import com.example.data.repository.MonthlyPayrollSummary
 import com.example.documents.DocumentImageGenerator
 import com.example.documents.ShareHelper
 import com.example.util.Formatters
+import com.example.ui.screens.calculateReceivablesAsOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,7 +41,7 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class AlawalaBusinessLogicTest {
 
     private lateinit var context: Context
@@ -48,7 +54,8 @@ class AlawalaBusinessLogicTest {
         db = Room.inMemoryDatabaseBuilder(context, AlawalaDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = BusinessRepository(context, db)
+        val preferences = PreferencesManager(context)
+        repository = BusinessRepository(context, db, preferences)
     }
 
     @After
@@ -70,6 +77,220 @@ class AlawalaBusinessLogicTest {
         assertEquals("LKR 125,000.00", Formatters.formatCurrency(125000.0, "LKR"))
         val d = LocalDate.of(2026, 11, 30)
         assertEquals("30/11/2026", Formatters.formatLocalDate(d))
+    }
+
+    @Test
+    fun `asset register saves purchase and current values with business isolation`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        db.businessProfileDao().upsertProfile(
+            BusinessProfileEntity(id = 2, businessName = "Second Business")
+        )
+
+        preferences.setActiveBusinessId(1)
+        val chairId = repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-0001",
+                name = "Office Chair",
+                category = "Furniture",
+                location = "Main Office",
+                quantity = 4,
+                purchasePrice = 12500.0,
+                currentValue = 9000.0
+            )
+        )
+        assertEquals(1, repository.allAssets.first().size)
+        assertEquals(50000.0, repository.allAssets.first().sumOf { it.purchasePrice * it.quantity }, 0.01)
+        val duplicateCodeAttempt = runCatching {
+            repository.saveAsset(AssetEntity(assetCode = "ast-0001", name = "Duplicate Chair", quantity = 1, purchasePrice = 1000.0, currentValue = 900.0))
+        }
+        assertTrue("Asset codes must be unique within one business, ignoring case", duplicateCodeAttempt.isFailure)
+
+        preferences.setActiveBusinessId(2)
+        assertTrue(repository.allAssets.first().isEmpty())
+        val deskId = repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-0001",
+                name = "Reception Desk",
+                category = "Furniture",
+                quantity = 1,
+                purchasePrice = 85000.0,
+                currentValue = 70000.0
+            )
+        )
+        assertEquals(listOf("Reception Desk"), repository.allAssets.first().map { it.name })
+
+        preferences.setActiveBusinessId(1)
+        assertEquals(listOf("Office Chair"), repository.allAssets.first().map { it.name })
+        assertEquals(chairId, repository.allAssets.first().single().id)
+        // Deleting another business's asset while business 1 is active must not remove it.
+        repository.deleteAsset(deskId)
+        preferences.setActiveBusinessId(2)
+        assertEquals(listOf("Reception Desk"), repository.allAssets.first().map { it.name })
+        repository.deleteAsset(deskId)
+        assertTrue(repository.allAssets.first().isEmpty())
+    }
+
+    @Test
+    fun `stock supplier project and purchase records reject invalid financial quantities`() = runBlocking {
+        val invalidStock = runCatching {
+            repository.saveInventoryItem(
+                com.example.data.local.InventoryItemEntity(
+                    name = "Aluminium Sheet",
+                    quantityOnHand = -1.0,
+                    averageCost = 1200.0
+                )
+            )
+        }
+        assertTrue("Negative stock must be rejected", invalidStock.isFailure)
+
+        val invalidMovement = repository.recordInventoryMovement(
+            com.example.data.local.InventoryMovementEntity(
+                inventoryItemId = 999L,
+                movementType = com.example.data.local.InventoryMovementType.USED,
+                quantityChange = 0.0
+            )
+        )
+        assertTrue("Zero stock movements must be rejected", invalidMovement.isFailure)
+
+        val invalidSupplier = runCatching {
+            repository.saveSupplier(com.example.data.local.SupplierEntity(name = "   "))
+        }
+        assertTrue("Supplier name must be required", invalidSupplier.isFailure)
+
+        val projectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Test project")
+        )
+        val invalidCost = runCatching {
+            repository.saveProjectCost(
+                com.example.data.local.ProjectCostEntity(
+                    projectId = projectId,
+                    description = "Invalid labour cost",
+                    amount = -100.0
+                )
+            )
+        }
+        assertTrue("Negative project costs must be rejected", invalidCost.isFailure)
+
+        val invalidPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                totalAmount = 1000.0,
+                paidAmount = 1200.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 1.0,
+                    unitCost = 1000.0,
+                    lineTotal = 1000.0
+                )
+            )
+        )
+        assertTrue("Purchase payment cannot exceed the purchase total", invalidPurchase.isFailure)
+
+        val inconsistentPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                subtotal = 1000.0,
+                discount = 100.0,
+                totalAmount = 950.0,
+                paidAmount = 0.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 1.0,
+                    unitCost = 1000.0,
+                    lineTotal = 1000.0
+                )
+            )
+        )
+        assertTrue("Purchase subtotal and discount must reconcile with item lines and total", inconsistentPurchase.isFailure)
+
+        val mismatchedLineTotal = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                subtotal = 1000.0,
+                totalAmount = 1000.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 2.0,
+                    unitCost = 500.0,
+                    lineTotal = 900.0
+                )
+            )
+        )
+        assertTrue("Each purchase line total must equal quantity multiplied by unit cost", mismatchedLineTotal.isFailure)
+        assertTrue(repository.allInventoryItems.first().isEmpty())
+        assertTrue(repository.allPurchases.first().isEmpty())
+    }
+
+    @Test
+    fun `historical receivables exclude payments received after report date`() {
+        val reportDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 30))
+        val invoiceDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 1))
+        val laterPaymentDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 7, 5))
+        val invoice = InvoiceEntity(
+            invoiceNumber = "INV-2026-0099",
+            invoiceDateMillis = invoiceDate,
+            customerName = "Historical Balance Client",
+            subtotal = 100000.0,
+            advancePayment = 10000.0,
+            remainingBalance = 40000.0
+        )
+        val details = InvoiceWithDetails(
+            invoice = invoice,
+            items = emptyList(),
+            payments = listOf(
+                com.example.data.local.InvoicePaymentEntity(
+                    invoiceId = 99L,
+                    paymentDateMillis = reportDate - 1,
+                    amount = 20000.0
+                ),
+                com.example.data.local.InvoicePaymentEntity(
+                    invoiceId = 99L,
+                    paymentDateMillis = laterPaymentDate,
+                    amount = 30000.0
+                )
+            )
+        )
+        assertEquals(70000.0, calculateReceivablesAsOf(listOf(details), reportDate), 0.01)
+    }
+
+    @Test
+    fun `invoice and quotation numbers are generated per business and year`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        val date = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 29))
+
+        val firstInvoiceId = repository.saveInvoice(
+            InvoiceEntity(invoiceNumber = "", invoiceDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        val secondInvoiceId = repository.saveInvoice(
+            InvoiceEntity(invoiceNumber = "", invoiceDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        assertEquals("INV-2026-0001", repository.getInvoice(firstInvoiceId)!!.invoice.invoiceNumber)
+        assertEquals("INV-2026-0002", repository.getInvoice(secondInvoiceId)!!.invoice.invoiceNumber)
+
+        val firstQuoteId = repository.saveQuotation(
+            QuotationEntity(quotationNumber = "", quotationDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        val secondQuoteId = repository.saveQuotation(
+            QuotationEntity(quotationNumber = "", quotationDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        assertEquals("QTN-2026-0001", repository.getQuotation(firstQuoteId)!!.quotation.quotationNumber)
+        assertEquals("QTN-2026-0002", repository.getQuotation(secondQuoteId)!!.quotation.quotationNumber)
     }
 
     @Test
@@ -316,7 +537,63 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `switching businesses isolates customers invoices and invoice items`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+
+        val legacyCustomerId = repository.saveCustomer(
+            CustomerEntity(name = "Legacy Alawala Customer")
+        )
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Demo Retail Store",
+            phone = "0710000000"
+        )
+        management.switchBusiness(secondBusiness.id)
+
+        val retailCustomerId = repository.saveCustomer(
+            CustomerEntity(name = "Retail Store Customer")
+        )
+        val retailInvoiceId = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "",
+                invoiceDateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 1)),
+                customerId = retailCustomerId,
+                customerName = "Retail Store Customer"
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    description = "Retail item",
+                    quantity = 2.0,
+                    unitPrice = 1500.0
+                )
+            )
+        )
+
+        assertEquals(listOf("Retail Store Customer"), repository.allCustomers.first().map { it.name })
+        assertTrue(repository.observeCustomer(legacyCustomerId).first() == null)
+        assertEquals(1, repository.allInvoices.first().size)
+        assertEquals(retailInvoiceId, repository.allInvoices.first().single().invoice.id)
+        assertEquals(secondBusiness.id, repository.allInvoices.first().single().invoice.businessId)
+        assertEquals(secondBusiness.id, repository.allInvoices.first().single().items.single().businessId)
+
+        management.switchBusiness(1)
+        assertEquals(listOf("Legacy Alawala Customer"), repository.allCustomers.first().map { it.name })
+        assertTrue(repository.allInvoices.first().isEmpty())
+        assertNotNull(repository.observeCustomer(legacyCustomerId).first())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(listOf("Retail Store Customer"), repository.allCustomers.first().map { it.name })
+        assertEquals(1, repository.allInvoices.first().size)
+    }
+
+    @Test
     fun `backup verification and restore preserves all records`() = runBlocking {
+        // Robolectric tests share the application DataStore; reset the active tenant explicitly.
+        PreferencesManager(context).setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
         repository.saveBusinessProfile(
             BusinessProfileEntity(
                 businessName = "Alawala Aluminium",
@@ -325,24 +602,265 @@ class AlawalaBusinessLogicTest {
             )
         )
         repository.saveCustomer(CustomerEntity(name = "Backup Client", phone = "0770001111"))
+        repository.saveAsset(AssetEntity(assetCode = "AST-BK-01", name = "Backup Office Chair", category = "Furniture", quantity = 2, purchasePrice = 15000.0, currentValue = 12000.0))
 
-        val backupManager = BackupManager(context, db)
+        val backupManager = BackupManager(context, db, PreferencesManager(context))
         val json = backupManager.createBackupJsonString()
         val verification = backupManager.verifyBackupJson(json)
         assertTrue(verification.isValid)
         assertEquals(1, verification.customerCount)
+        assertTrue(json.contains("\"businessAssets\""))
 
         // Corrupt JSON should fail verification
         assertFalse(backupManager.verifyBackupJson("{bad json").isValid)
 
         // Wipe and restore
         db.customerDao().deleteAll()
+        db.businessOperationsDao().deleteAllAssets()
         assertEquals(0, repository.allCustomers.first().size)
+        assertTrue(repository.allAssets.first().isEmpty())
 
         val restoreRes = backupManager.restoreFromBackupJson(json).getOrThrow()
         assertTrue(restoreRes.isValid)
         assertEquals(1, repository.allCustomers.first().size)
         assertEquals("Backup Client", repository.allCustomers.first().first().name)
         assertEquals("Commercial Bank", repository.businessProfile.first().bankName)
+        val restoredAsset = repository.allAssets.first().single()
+        assertEquals("Backup Office Chair", restoredAsset.name)
+        assertEquals(1, restoredAsset.businessId)
+        assertEquals("AST-BK-01", restoredAsset.assetCode)
+        assertEquals("Furniture", restoredAsset.category)
+        assertEquals(2, restoredAsset.quantity)
+        assertEquals(15000.0, restoredAsset.purchasePrice, 0.01)
+        assertEquals(12000.0, restoredAsset.currentValue, 0.01)
+        assertEquals(30000.0, restoredAsset.purchasePrice * restoredAsset.quantity, 0.01)
+        assertEquals(24000.0, restoredAsset.currentValue * restoredAsset.quantity, 0.01)
     }
+
+    @Test
+    fun `legacy backup without operations arrays restores to Alawala and clears newer assets`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        repository.saveCustomer(CustomerEntity(name = "Legacy Backup Customer"))
+        repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-CURRENT",
+                name = "Newer Asset",
+                quantity = 1,
+                purchasePrice = 25000.0,
+                currentValue = 20000.0
+            )
+        )
+
+        val backupManager = BackupManager(context, db, preferences)
+        val legacyRoot = org.json.JSONObject(backupManager.createBackupJsonString())
+        legacyRoot.remove("businessProfiles")
+        legacyRoot.remove("activeBusinessId")
+        legacyRoot.remove("businessAssets")
+        legacyRoot.remove("inventoryItems")
+        legacyRoot.remove("projects")
+        legacyRoot.remove("suppliers")
+        legacyRoot.remove("purchases")
+        legacyRoot.remove("businessReminders")
+        legacyRoot.remove("projectCosts")
+        legacyRoot.remove("purchaseItems")
+        legacyRoot.remove("inventoryMovements")
+        legacyRoot.getJSONArray("customers").getJSONObject(0).remove("businessId")
+
+        val restored = backupManager.restoreFromBackupJson(legacyRoot.toString()).getOrThrow()
+        assertTrue(restored.isValid)
+        assertEquals(1, repository.allCustomers.first().size)
+        assertEquals("Legacy Backup Customer", repository.allCustomers.first().single().name)
+        assertEquals(1, repository.allCustomers.first().single().businessId)
+        assertTrue("Assets absent from a legacy backup must not remain after restore", repository.allAssets.first().isEmpty())
+        assertEquals(1, preferences.preferencesFlow.first().activeBusinessId)
+    }
+
+    @Test
+    fun `switching businesses isolates quotations employees attendance and finance`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Demo Services",
+            phone = "0711112222"
+        )
+
+        management.switchBusiness(secondBusiness.id)
+        val quoteId = repository.saveQuotation(
+            quotation = QuotationEntity(
+                quotationNumber = "",
+                quotationDateMillis = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 2)),
+                customerName = "Services Customer"
+            ),
+            items = listOf(
+                QuotationItemEntity(
+                    quotationId = 0,
+                    description = "Installation service",
+                    quantity = 1.0,
+                    unitPrice = 25000.0
+                )
+            )
+        )
+        val employeeId = repository.saveEmployee(
+            EmployeeEntity(name = "Services Technician", dailyWage = 3500.0)
+        )
+        val workDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 3))
+        repository.saveAttendance(
+            employee = repository.observeEmployee(employeeId).first()!!,
+            workDateMillis = workDate,
+            dailyWageInput = 3500.0,
+            status = AttendanceStatus.FULL_DAY,
+            otAmount = 500.0,
+            advanceAmount = 500.0,
+            paymentAmount = 0.0,
+            notes = "Tenant isolation check"
+        ).getOrThrow()
+        repository.saveFinanceTransaction(
+            FinanceTransactionEntity(
+                type = FinanceType.INCOME,
+                category = "Service Revenue",
+                transactionDateMillis = workDate,
+                year = 2026,
+                month = 12,
+                amount = 25000.0,
+                description = "Demo Services income"
+            )
+        ).getOrThrow()
+
+        assertEquals(quoteId, repository.allQuotations.first().single().quotation.id)
+        assertEquals(secondBusiness.id, repository.allQuotations.first().single().quotation.businessId)
+        assertEquals(listOf("Services Technician"), repository.allEmployees.first().map { it.name })
+        assertEquals(secondBusiness.id, repository.allEmployees.first().single().businessId)
+        assertEquals(1, repository.allAttendance.first().size)
+        assertEquals(secondBusiness.id, repository.allAttendance.first().single().businessId)
+        assertEquals(2, repository.allFinanceTransactions.first().size)
+        assertTrue(repository.allFinanceTransactions.first().all { it.businessId == secondBusiness.id })
+
+        management.switchBusiness(1)
+        assertTrue(repository.allQuotations.first().isEmpty())
+        assertTrue(repository.allEmployees.first().isEmpty())
+        assertTrue(repository.allAttendance.first().isEmpty())
+        assertTrue(repository.allFinanceTransactions.first().isEmpty())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(1, repository.allQuotations.first().size)
+        assertEquals(1, repository.allEmployees.first().size)
+        assertEquals(1, repository.allAttendance.first().size)
+        // Attendance creates one payroll expense and the explicit service income adds another record.
+        assertEquals(2, repository.allFinanceTransactions.first().size)
+    }
+
+
+    @Test
+    fun `business operations isolate suppliers stock projects costs and purchases`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        db.businessProfileDao().upsertProfile(
+            BusinessProfileEntity(id = 2, businessName = "Second Business")
+        )
+
+        preferences.setActiveBusinessId(1)
+        val legacySupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Alawala Supplier")
+        )
+        val legacyStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Aluminium Profile", quantityOnHand = 10.0)
+        )
+        val legacyProjectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Alawala Pantry", quotedAmount = 1500.0)
+        )
+        repository.saveProjectCost(
+            com.example.data.local.ProjectCostEntity(
+                projectId = legacyProjectId,
+                description = "Installation labour",
+                amount = 200.0
+            )
+        )
+        repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = legacySupplierId,
+                supplierName = "Alawala Supplier",
+                referenceNumber = "PUR-AL-001",
+                totalAmount = 500.0,
+                subtotal = 500.0,
+                paidAmount = 100.0,
+                paymentStatus = "PARTIALLY_PAID"
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    inventoryItemId = legacyStockId,
+                    description = "Aluminium Profile",
+                    quantity = 5.0,
+                    unitCost = 100.0,
+                    lineTotal = 500.0
+                )
+            )
+        ).getOrThrow()
+        assertEquals(15.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+
+        preferences.setActiveBusinessId(2)
+        val secondSupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Second Business Supplier")
+        )
+        val secondStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Second Business Stock", quantityOnHand = 3.0)
+        )
+        val secondProjectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Second Business Project", quotedAmount = 900.0)
+        )
+        repository.saveProjectCost(
+            com.example.data.local.ProjectCostEntity(
+                projectId = secondProjectId,
+                description = "Second business labour",
+                amount = 100.0
+            )
+        )
+        repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = secondSupplierId,
+                supplierName = "Second Business Supplier",
+                referenceNumber = "PUR-SECOND-001",
+                totalAmount = 120.0,
+                subtotal = 120.0,
+                paidAmount = 120.0,
+                paymentStatus = "PAID"
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    inventoryItemId = secondStockId,
+                    description = "Second Business Stock",
+                    quantity = 2.0,
+                    unitCost = 60.0,
+                    lineTotal = 120.0
+                )
+            )
+        ).getOrThrow()
+
+        assertEquals(listOf("Second Business Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(listOf("Second Business Stock"), repository.allInventoryItems.first().map { it.name })
+        assertEquals(listOf("Second Business Project"), repository.allProjects.first().map { it.name })
+        assertEquals(1, repository.allProjectCosts.first().size)
+        assertEquals("PUR-SECOND-001", repository.allPurchases.first().single().referenceNumber)
+
+        // Switching back must reveal the original Alawala records, without mixing tenant data.
+        preferences.setActiveBusinessId(1)
+        assertEquals(listOf("Alawala Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(listOf("Aluminium Profile"), repository.allInventoryItems.first().map { it.name })
+        assertEquals(listOf("Alawala Pantry"), repository.allProjects.first().map { it.name })
+        assertEquals(1, repository.allProjectCosts.first().size)
+        assertEquals("PUR-AL-001", repository.allPurchases.first().single().referenceNumber)
+        assertEquals(15.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+
+        // An ID from another business cannot be deleted while Alawala is active.
+        repository.deleteSupplier(secondSupplierId)
+        preferences.setActiveBusinessId(2)
+        assertEquals(listOf("Second Business Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(5.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+    }
+
 }

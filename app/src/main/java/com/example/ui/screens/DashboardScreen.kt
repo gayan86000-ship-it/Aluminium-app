@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,6 +70,15 @@ import com.example.ui.viewmodel.DashboardUiState
 import com.example.ui.viewmodel.RecentDocumentItem
 import com.example.util.Formatters
 
+private data class DashboardMetric(
+    val label: String,
+    val value: String,
+    val icon: ImageVector,
+    val accentColor: Color,
+    val subtitle: String? = null,
+    val onClick: (() -> Unit)? = null
+)
+
 private data class QuickActionItem(
     val label: String,
     val icon: ImageVector,
@@ -107,86 +115,94 @@ fun DashboardScreen(
         QuickActionItem("View Reports", Icons.Default.Assessment, GoldAccent, "qa_view_reports", onViewReports)
     )
 
-    LazyColumn(
-        modifier = modifier
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val actionColumns = when {
+            maxWidth >= 1200.dp -> 4
+            maxWidth >= 600.dp -> 3
+            else -> 2
+        }
+        val metricColumns = if (maxWidth >= 600.dp) 3 else 2
+
+        LazyColumn(
+        modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Brand Hero Banner
+        // BizFlow enterprise workspace header
         item {
             Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = CardDefaults.cardColors(containerColor = NavyPrimary)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(174.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_alawala_hero_1796110080287),
-                        contentDescription = "Alawala Aluminium Architectural Showcase",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        NavyPrimary.copy(alpha = 0.94f),
-                                        NavyPrimary.copy(alpha = 0.80f),
-                                        NavyPrimary.copy(alpha = 0.55f)
-                                    )
-                                )
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(Color(0xFF0A6ED1), Color(0xFF084A91), Color(0xFF07366B))
                             )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
+                        )
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 58.dp)
+                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 52.dp)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = profile.businessName,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    text = "BIZFLOW  /  WORKSPACE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFB9D9F8),
+                                    fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Reg: ${profile.registrationNumber}  •  Tel: ${profile.phone}",
+                                    text = profile.businessName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = profile.phone,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFE2E8F0)
+                                    color = Color(0xFFDCEBFA)
                                 )
                             }
                         }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Aluminium • Glass • Gypsum & i Panel Ceiling • Pantry Cupboards",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GoldAccent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "BUSINESS OVERVIEW",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFB9D9F8),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = state.currentMonthLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
                             Surface(
                                 color = Color.White.copy(alpha = 0.14f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "${state.currentMonthLabel} Business Overview",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Enterprise",
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -195,122 +211,98 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Actions Strip
+        // Responsive Quick Actions: wrap into rows on tablets and desktops.
         item {
             SectionHeader(title = "Quick Actions")
             Spacer(modifier = Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(quickActions) { qa ->
-                    Card(
-                        modifier = Modifier
-                            .width(116.dp)
-                            .testTag(qa.tag)
-                            .clickable(onClick = qa.onClick),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        shape = MaterialTheme.shapes.medium
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                quickActions.chunked(actionColumns).forEach { actionRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
+                        actionRow.forEach { qa ->
+                            Card(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(qa.color.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .testTag(qa.tag)
+                                    .clickable(onClick = qa.onClick),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                                shape = MaterialTheme.shapes.medium
                             ) {
-                                Icon(
-                                    imageVector = qa.icon,
-                                    contentDescription = qa.label,
-                                    tint = qa.color,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(qa.color.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = qa.icon,
+                                            contentDescription = qa.label,
+                                            tint = qa.color,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = qa.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                            Text(
-                                text = qa.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        }
+                        repeat((actionColumns - actionRow.size).coerceAtLeast(0)) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
         }
 
-        // Key Business Metrics Grid
+        // Adaptive Business Metrics: two columns on phones, three on larger screens.
         item {
             SectionHeader(title = "Financial & Document Summary")
             Spacer(modifier = Modifier.height(8.dp))
+            val metrics = listOf(
+                DashboardMetric("Total Revenue", Formatters.formatCurrency(state.totalRevenue, currency), Icons.Default.AccountBalanceWallet, TealSecondary),
+                DashboardMetric("Pending Payments", Formatters.formatCurrency(state.pendingPayments, currency), Icons.Default.PendingActions, WarningAmber),
+                DashboardMetric("Monthly Income", Formatters.formatCurrency(state.monthlyIncome, currency), Icons.Default.TrendingUp, SuccessGreen, state.currentMonthLabel),
+                DashboardMetric("Monthly Expenses", Formatters.formatCurrency(state.monthlyExpenses, currency), Icons.Default.TrendingDown, ErrorRed, state.currentMonthLabel),
+                DashboardMetric("Total Invoices", state.totalInvoices.toString(), Icons.AutoMirrored.Filled.ReceiptLong, NavyPrimary, onClick = onOpenDocuments),
+                DashboardMetric("Total Quotations", state.totalQuotations.toString(), Icons.Default.Description, GoldAccent, onClick = onOpenDocuments)
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricTile(
-                        label = "Total Revenue",
-                        value = Formatters.formatCurrency(state.totalRevenue, currency),
-                        icon = Icons.Default.AccountBalanceWallet,
-                        accentColor = TealSecondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricTile(
-                        label = "Pending Payments",
-                        value = Formatters.formatCurrency(state.pendingPayments, currency),
-                        icon = Icons.Default.PendingActions,
-                        accentColor = WarningAmber,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricTile(
-                        label = "Monthly Income",
-                        value = Formatters.formatCurrency(state.monthlyIncome, currency),
-                        icon = Icons.Default.TrendingUp,
-                        accentColor = SuccessGreen,
-                        subtitle = state.currentMonthLabel,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricTile(
-                        label = "Monthly Expenses",
-                        value = Formatters.formatCurrency(state.monthlyExpenses, currency),
-                        icon = Icons.Default.TrendingDown,
-                        accentColor = ErrorRed,
-                        subtitle = state.currentMonthLabel,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricTile(
-                        label = "Total Invoices",
-                        value = state.totalInvoices.toString(),
-                        icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                        accentColor = NavyPrimary,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenDocuments
-                    )
-                    MetricTile(
-                        label = "Total Quotations",
-                        value = state.totalQuotations.toString(),
-                        icon = Icons.Default.Description,
-                        accentColor = GoldAccent,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenDocuments
-                    )
+                metrics.chunked(metricColumns).forEach { metricRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        metricRow.forEach { metric ->
+                            MetricTile(
+                                label = metric.label,
+                                value = metric.value,
+                                icon = metric.icon,
+                                accentColor = metric.accentColor,
+                                subtitle = metric.subtitle,
+                                modifier = Modifier.weight(1f),
+                                onClick = metric.onClick
+                            )
+                        }
+                        repeat((metricColumns - metricRow.size).coerceAtLeast(0)) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -499,5 +491,6 @@ fun DashboardScreen(
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
     }
 }

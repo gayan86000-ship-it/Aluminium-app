@@ -1,0 +1,75 @@
+name: Multi-business branch validation
+
+on:
+  push:
+    branches: [feature/multi-business-system]
+  workflow_dispatch:
+
+concurrency:
+  group: multi-business-validation
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run subscription API tests
+        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/payment-api.test.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Generate temporary debug signing key
+        run: |
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Build debug APK (retry transient dependency/network failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Building debug APK (attempt $attempt of 3)"
+            if gradle --no-daemon --no-configuration-cache :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Build failed; retrying in ${delay} seconds in case of a transient Maven/network issue."
+              sleep "$delay"
+            fi
+          done
+          exit 1
+      - name: Run unit tests (retry transient Maven/network failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Running unit tests (attempt $attempt of 3)"
+            if gradle --no-daemon --no-configuration-cache :app:testDebugUnitTest --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Unit tests failed; retrying in ${delay} seconds in case of a transient Maven/network issue."
+              sleep "$delay"
+            fi
+          done
+          exit 1
+      - name: Upload unit test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-business-test-diagnostics
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-business-validation-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7

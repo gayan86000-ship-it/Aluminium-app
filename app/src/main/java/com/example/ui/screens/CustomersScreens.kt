@@ -66,6 +66,15 @@ import com.example.ui.theme.TealSecondary
 import com.example.ui.theme.WarningAmber
 import com.example.util.Formatters
 
+data class CustomerLedgerPaymentRow(
+    val id: String,
+    val invoiceNumber: String,
+    val paymentDateMillis: Long,
+    val amount: Double,
+    val paymentMethod: String,
+    val notes: String
+)
+
 @Composable
 fun CustomersScreen(
     customers: List<CustomerEntity>,
@@ -407,6 +416,20 @@ fun CustomerDetailScreen(
         } else {
             val totalBilled = invoices.sumOf { it.invoice.netTotal }
             val outstanding = invoices.sumOf { it.invoice.remainingBalance }
+            val totalReceived = invoices.sumOf { details ->
+                details.invoice.advancePayment + details.payments.sumOf { it.amount }
+            }
+            val paymentHistory = buildList {
+                invoices.forEach { details ->
+                    val invoice = details.invoice
+                    if (invoice.advancePayment > 0.0) {
+                        add(CustomerLedgerPaymentRow("advance_${invoice.id}", invoice.invoiceNumber, invoice.invoiceDateMillis, invoice.advancePayment, "Advance", "Invoice advance"))
+                    }
+                    details.payments.forEach { payment ->
+                        add(CustomerLedgerPaymentRow("payment_${payment.id}", invoice.invoiceNumber, payment.paymentDateMillis, payment.amount, payment.paymentMethod, payment.notes))
+                    }
+                }
+            }.sortedByDescending { it.paymentDateMillis }
 
             LazyColumn(
                 modifier = Modifier
@@ -438,19 +461,28 @@ fun CustomerDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column {
-                                    Text("Total Invoiced", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Invoiced", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         Formatters.formatCurrency(totalBilled, currencyCode),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text("Pending Balance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Received", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        Formatters.formatCurrency(totalReceived, currencyCode),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
+                                        fontWeight = FontWeight.Bold,
+                                        color = TealSecondary
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                    Text("Outstanding", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         Formatters.formatCurrency(outstanding, currencyCode),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
                                         fontWeight = FontWeight.Bold,
                                         color = if (outstanding > 0.0) WarningAmber else TealSecondary
                                     )
@@ -515,6 +547,41 @@ fun CustomerDetailScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     PaymentStatusBadge(status = inv.paymentStatus)
                                 }
+                            }
+                        }
+                    }
+                }
+
+                item { SectionHeader(title = "Payment History (${paymentHistory.size})") }
+                if (paymentHistory.isEmpty()) {
+                    item {
+                        Text("No payments recorded for this customer yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    items(paymentHistory, key = { it.id }) { payment ->
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Invoice #${payment.invoiceNumber}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "${Formatters.formatDate(payment.paymentDateMillis)} • ${payment.paymentMethod}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (payment.notes.isNotBlank()) {
+                                        Text(payment.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Text(
+                                    Formatters.formatCurrency(payment.amount, currencyCode),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                                    fontWeight = FontWeight.Bold,
+                                    color = TealSecondary
+                                )
                             }
                         }
                     }

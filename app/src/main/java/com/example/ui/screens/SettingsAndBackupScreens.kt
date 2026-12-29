@@ -1,6 +1,18 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.app.DownloadManager
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,6 +77,9 @@ import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
+import com.example.data.subscription.SubscriptionEntitlements
+import com.example.data.subscription.SubscriptionPlan
+import com.example.data.subscription.SubscriptionSnapshot
 import com.example.documents.ShareHelper
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.theme.TealSecondary
@@ -78,9 +93,20 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     profile: BusinessProfileEntity,
+    businesses: List<BusinessProfileEntity>,
+    activeBusinessId: Int,
+    onSwitchBusiness: (Int) -> Unit,
+    onCreateBusiness: (String, String, String, String, String) -> Unit,
     preferences: AppPreferencesState,
     syncReport: SyncStatusReport?,
     isCheckingSync: Boolean,
+    cloudConnected: Boolean,
+    isCloudBusy: Boolean,
+    subscriptionSnapshot: SubscriptionSnapshot?,
+    isSubscriptionBusy: Boolean,
+    onRefreshSubscription: () -> Unit,
+    onStartPremiumTrial: () -> Unit,
+    canCreateBusiness: Boolean,
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
@@ -89,6 +115,12 @@ fun SettingsScreen(
     onDisableAppPin: () -> Unit,
     onSaveBackendUrl: (String) -> Unit,
     onCheckConnectivity: () -> Unit,
+    onCloudLogin: (String, String) -> Unit,
+    onCloudRegister: (String, String) -> Unit,
+    onCloudUpload: () -> Unit,
+    onCloudRestore: () -> Unit,
+    onCloudEmailBackup: () -> Unit,
+    onCloudLogout: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -105,8 +137,16 @@ fun SettingsScreen(
     var accountNumber by remember(profile) { mutableStateOf(profile.accountNumber) }
     var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
     var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
+    var cloudUsername by remember(preferences.cloudUsername) { mutableStateOf(preferences.cloudUsername) }
+    var cloudPassword by remember { mutableStateOf("") }
 
     var showPinDialog by remember { mutableStateOf(false) }
+    var showCreateBusinessDialog by remember { mutableStateOf(false) }
+    var newBusinessName by remember { mutableStateOf("") }
+    var newBusinessPhone by remember { mutableStateOf("") }
+    var newBusinessWhatsapp by remember { mutableStateOf("") }
+    var newBusinessEmail by remember { mutableStateOf("") }
+    var newBusinessAddress by remember { mutableStateOf("") }
 
     // Zero-permission Android Photo Picker (compliant with Google Play policy)
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -115,6 +155,30 @@ fun SettingsScreen(
         if (uri != null) {
             onUploadLogo(uri)
         }
+    }
+
+    if (showCreateBusinessDialog && canCreateBusiness) {
+        AlertDialog(
+            onDismissRequest = { showCreateBusinessDialog = false },
+            title = { Text("Add New Business") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(newBusinessName, { newBusinessName = it }, label = { Text("Business Name") }, singleLine = true)
+                    OutlinedTextField(newBusinessPhone, { newBusinessPhone = it }, label = { Text("Phone") }, singleLine = true)
+                    OutlinedTextField(newBusinessWhatsapp, { newBusinessWhatsapp = it }, label = { Text("WhatsApp") }, singleLine = true)
+                    OutlinedTextField(newBusinessEmail, { newBusinessEmail = it }, label = { Text("Email") }, singleLine = true)
+                    OutlinedTextField(newBusinessAddress, { newBusinessAddress = it }, label = { Text("Address") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                Button(enabled = newBusinessName.isNotBlank(), onClick = {
+                    onCreateBusiness(newBusinessName, newBusinessPhone, newBusinessWhatsapp.ifBlank { newBusinessPhone }, newBusinessEmail, newBusinessAddress)
+                    showCreateBusinessDialog = false
+                    newBusinessName = ""; newBusinessPhone = ""; newBusinessWhatsapp = ""; newBusinessEmail = ""; newBusinessAddress = ""
+                }) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreateBusinessDialog = false }) { Text("Cancel") } }
+        )
     }
 
     LazyColumn(
@@ -127,6 +191,129 @@ fun SettingsScreen(
         item {
             Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        item {
+            val access = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it) }
+            val planLabel = when {
+                subscriptionSnapshot?.serverVerified != true -> "Not verified"
+                access?.effectivePlan == SubscriptionPlan.PREMIUM -> "Premium"
+                else -> "Free"
+            }
+            val trialDays = access?.trialRemainingMillis?.let { remaining ->
+                ((remaining + 86_399_999L) / 86_400_000L).toInt()
+            } ?: 0
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("BizFlow Subscription", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Free: LKR 0 forever",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "Premium: LKR 1,990 / month or LKR 14,900 / year",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Launch offer: first 100 eligible customers — LKR 1,490 / month for the first 6 months.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "Online payments are being prepared. No payment is collected from this screen yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Current plan", style = MaterialTheme.typography.bodyMedium)
+                        Text(planLabel, style = MaterialTheme.typography.titleSmall, color = TealSecondary, fontWeight = FontWeight.Bold)
+                    }
+                    when {
+                        !cloudConnected -> Text(
+                            "Connect your cloud account below to securely check your plan and start the 7-day Premium trial.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.backendBaseUrl, subscriptionSnapshot) -> Text(
+                            "This existing Alawala API has not been migrated to subscriptions yet. Your current features remain available. Use the isolated BizFlow test server to test the 7-day Premium trial.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        subscriptionSnapshot == null -> Text(
+                            "Subscription status has not been verified yet. Refresh to check the server.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        !subscriptionSnapshot.serverVerified -> Text(
+                            "The server has not verified this plan. Premium access cannot be activated until verification succeeds.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        access?.isTrial == true -> Text(
+                            "Premium trial active — $trialDays day(s) remaining. After the trial, your account returns to Free; your saved records are kept.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        access?.effectivePlan == SubscriptionPlan.PREMIUM -> Text(
+                            "Premium is active for this cloud account.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        subscriptionSnapshot.status == com.example.data.subscription.SubscriptionStatus.EXPIRED ||
+                            (subscriptionSnapshot.status == com.example.data.subscription.SubscriptionStatus.TRIAL && access?.isTrial == false) -> Text(
+                            "Your 7-day Premium trial has ended. Free is active now; all saved records remain available to view.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> Text(
+                            "Free is available forever: one business, customers, invoices, quotations, basic finance, reports and manual backup. Premium adds multi-business, inventory, purchases, project costing, payroll, assets, advanced reports and automated backup.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isSubscriptionBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    OutlinedButton(
+                        onClick = onRefreshSubscription,
+                        enabled = cloudConnected && !isSubscriptionBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Refresh Plan Status") }
+                    if (access?.canStartTrial == true && subscriptionSnapshot?.serverVerified == true) {
+                        Button(
+                            onClick = onStartPremiumTrial,
+                            enabled = cloudConnected && !isSubscriptionBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Start 7-Day Premium Trial") }
+                        Text(
+                            "No card required. No automatic charge when the trial ends.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Business Management", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Select which business you are currently managing.", style = MaterialTheme.typography.bodySmall)
+                    businesses.forEach { business ->
+                        FilterChip(selected = business.id == activeBusinessId, onClick = { onSwitchBusiness(business.id) }, label = { Text(business.businessName) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (canCreateBusiness) {
+                        Button(onClick = { showCreateBusinessDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add New Business") }
+                    } else {
+                        Text(
+                            "Multiple businesses are a Premium feature. Existing businesses remain available and can still be selected.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
 
         // Logo Section
@@ -367,51 +554,231 @@ fun SettingsScreen(
             }
         }
 
-        // Existing Cloudflare Backend Integration Status (Safe Offline-First)
+        // Verified Cloudflare account sync and scheduled email backup
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CloudSync, contentDescription = null, tint = TealSecondary)
-                        Text("Cloudflare Worker Sync Layer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Status: Offline-First Active (API Contract Pending Verification). Local Room records are preserved safely and production D1 data is never modified without a verified API contract.",
+                        if (cloudConnected) "Connected to your Alawala cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
+                        else "Connect using the same username and password you use for the Alawala cloud backup account.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = backendUrl,
                         onValueChange = { backendUrl = it },
-                        label = { Text("Worker Base URL (HTTPS)") },
+                        label = { Text("Cloud API URL (HTTPS)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (isCheckingSync) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    syncReport?.let { rep ->
-                        Text(
-                            rep.statusMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (rep.isServerReachable == true) TealSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    TextButton(
+                        onClick = { backendUrl = "https://bizflow-erp-staging-api.gayan86000.workers.dev" },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Use Isolated BizFlow Test Server") }
+                    Text(
+                        "Changing and saving the API URL disconnects the previous cloud session. The staging server uses a separate empty test database; it does not access production Alawala records.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onSaveBackendUrl(backendUrl) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Save URL")
-                        }
-                        Button(
-                            onClick = onCheckConnectivity,
-                            enabled = !isCheckingSync,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Check Host")
-                        }
+                        OutlinedButton(onClick = { onSaveBackendUrl(backendUrl) }, modifier = Modifier.weight(1f)) { Text("Save URL") }
+                        Button(onClick = onCheckConnectivity, enabled = !isCheckingSync && !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Check API") }
                     }
+                    if (isCheckingSync || isCloudBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    syncReport?.let { rep ->
+                        Text(rep.statusMessage, style = MaterialTheme.typography.bodySmall, color = if (rep.isServerReachable == true) TealSecondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (!cloudConnected) {
+                        OutlinedTextField(
+                            value = cloudUsername,
+                            onValueChange = { cloudUsername = it },
+                            label = { Text("Cloud username") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cloudPassword,
+                            onValueChange = { cloudPassword = it },
+                            label = { Text("Cloud password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onCloudLogin(cloudUsername, cloudPassword); cloudPassword = "" },
+                            enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Connect Cloud Account") }
+                        if (preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev")) {
+                            OutlinedButton(
+                                onClick = { onCloudRegister(cloudUsername, cloudPassword); cloudPassword = "" },
+                                enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.length >= 12,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Create Staging Test Account") }
+                            Text(
+                                "Staging only: use a new test username and a password of at least 12 characters. This account is separate from your production Alawala account.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
+                        Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sync Now — Upload Phone Data")
+                        }
+                        OutlinedButton(onClick = onCloudRestore, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Download Cloud Data & Review Restore")
+                        }
+                        OutlinedButton(onClick = onCloudEmailBackup, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Email Saved Cloud Copy")
+                        }
+                        TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
+                    }
+                    Text(
+                        "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // App update checker (release APKs are published by the GitHub Actions workflow)
+        item {
+            var updateMessage by remember { mutableStateOf("Check for the newest Alawala Aluminium app version.") }
+            var checkingUpdate by remember { mutableStateOf(false) }
+            var downloadStarted by remember { mutableStateOf(false) }
+            val updateScope = rememberCoroutineScope()
+            val context = LocalContext.current
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("App Updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text(updateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (checkingUpdate) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = {
+                            checkingUpdate = true
+                            downloadStarted = false
+                            updateScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val connection = URL("https://api.github.com/repos/gayan86000-ship-it/Aluminium-app/releases/latest").openConnection()
+                                        connection.connectTimeout = 12000
+                                        connection.readTimeout = 12000
+                                        connection.setRequestProperty("Accept", "application/vnd.github+json")
+                                        val json = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
+                                        val tag = json.optString("tag_name")
+                                        val latest = tag.removePrefix("app-v").toLongOrNull()
+                                            ?: error("Release version information is invalid.")
+                                        val current = if (Build.VERSION.SDK_INT >= 28) {
+                                            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+                                        } else {
+                                            @Suppress("DEPRECATION")
+                                            context.packageManager.getPackageInfo(context.packageName, 0).versionCode.toLong()
+                                        }
+                                        val apk = json.optJSONArray("assets")?.let { assets ->
+                                            (0 until assets.length()).map { assets.getJSONObject(it) }
+                                                .firstOrNull { it.optString("name") == "Alawala-Aluminium.apk" }
+                                                ?.optString("browser_download_url")
+                                        }.orEmpty()
+                                        Triple(latest, current, apk)
+                                    }
+                                }
+                                checkingUpdate = false
+                                result.onSuccess { (latest, current, apk) ->
+                                    if (latest > current && apk.isNotBlank()) {
+                                        updateMessage = "Version $latest found. Downloading automatically..."
+                                        runCatching {
+                                            val request = DownloadManager.Request(Uri.parse(apk))
+                                                .setTitle("Alawala Aluminium update")
+                                                .setDescription("Downloading version $latest")
+                                                .setMimeType("application/vnd.android.package-archive")
+                                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                                .setAllowedOverMetered(true)
+                                                .setAllowedOverRoaming(false)
+                                                .setDestinationInExternalFilesDir(
+                                                    context,
+                                                    Environment.DIRECTORY_DOWNLOADS,
+                                                    "Alawala-Aluminium-update.apk"
+                                                )
+                                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                            manager to manager.enqueue(request)
+                                        }.onSuccess { (manager, downloadId) ->
+                                            downloadStarted = true
+                                            updateMessage = "Downloading version $latest. The installer will open when the download finishes."
+                                            updateScope.launch {
+                                                var finished = false
+                                                while (!finished) {
+                                                    kotlinx.coroutines.delay(1000)
+                                                    val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
+                                                    cursor?.use {
+                                                        if (it.moveToFirst()) {
+                                                            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                                                                DownloadManager.STATUS_SUCCESSFUL -> {
+                                                                    finished = true
+                                                                    val apkUri = manager.getUriForDownloadedFile(downloadId)
+                                                                    if (apkUri != null) {
+                                                                        updateMessage = "Download complete. Opening Android installer..."
+                                                                        runCatching {
+                                                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                            }
+                                                                            context.startActivity(installIntent)
+                                                                        }.onFailure {
+                                                                            updateMessage = "Download complete. Tap the Alawala Aluminium download notification to install."
+                                                                        }
+                                                                    } else {
+                                                                        updateMessage = "Download finished, but the APK could not be opened. Tap its download notification."
+                                                                    }
+                                                                }
+                                                                DownloadManager.STATUS_FAILED -> {
+                                                                    finished = true
+                                                                    val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                                                                    updateMessage = "Download failed (code $reason). Please check your connection and try again."
+                                                                }
+                                                            }
+                                                        } else {
+                                                            finished = true
+                                                            updateMessage = "Download status unavailable. Check the download notification."
+                                                        }
+                                                    } ?: run {
+                                                        finished = true
+                                                        updateMessage = "Could not check download status. Tap the download notification when ready."
+                                                    }
+                                                }
+                                            }
+                                        }.onFailure {
+                                            updateMessage = "Could not start the update download. Please try again."
+                                        }
+                                    } else {
+                                        updateMessage = "Your app is up to date (version $current)."
+                                    }
+                                }.onFailure {
+                                    updateMessage = "Could not check for updates. Please check your internet connection and try again."
+                                }
+                            }
+                        },
+                        enabled = !checkingUpdate,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (checkingUpdate) "Checking..." else "Check for Updates")
+                    }
+                    Text(
+                        "Your invoices and customer records stay on the phone during updates. The APK downloads automatically; Android will ask you to approve installation. If prompted, allow installs from this app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -552,7 +919,7 @@ fun BackupRestoreScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Manual Database Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Export all invoices, quotations, customers, employees, attendance, payroll, expenses, and business settings into a verified JSON backup file.",
+                            "Export invoices, quotations, customers, employees, payroll, finance, stock, projects, suppliers, purchases, material movements, reminders, and business settings into a verified JSON backup file.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -630,6 +997,12 @@ fun BackupRestoreScreen(
                     Text("• Employees: ${result.employeeCount}")
                     Text("• Attendance Records: ${result.attendanceCount}")
                     Text("• Finance Transactions: ${result.financeCount}")
+                    if (result.inventoryCount + result.projectCount + result.supplierCount + result.reminderCount > 0) {
+                        Text("• Stock Items: ${result.inventoryCount}")
+                        Text("• Projects: ${result.projectCount}")
+                        Text("• Suppliers: ${result.supplierCount}")
+                        Text("• Reminders: ${result.reminderCount}")
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         "Restoring will replace your current local database records with this backup. Do you want to proceed?",

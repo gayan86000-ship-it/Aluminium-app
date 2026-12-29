@@ -75,6 +75,7 @@ fun FinanceScreen(
     onSaveTransaction: (FinanceTransactionEntity) -> Unit,
     onDeleteTransaction: (FinanceTransactionEntity) -> Unit,
     onOpenReports: () -> Unit,
+    onOpenAccounts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val today = remember { LocalDate.now() }
@@ -133,6 +134,17 @@ fun FinanceScreen(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Reports")
                 }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onOpenAccounts,
+                modifier = Modifier.fillMaxWidth().testTag("finance_open_accounts_btn")
+            ) {
+                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Cash, Bank & Assets")
             }
         }
 

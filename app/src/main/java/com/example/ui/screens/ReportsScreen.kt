@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,6 +79,10 @@ fun ReportsScreen(
     attendance: List<AttendanceEntity>,
     financeTransactions: List<FinanceTransactionEntity>,
     onExportPdf: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
+    onExportJpg: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
+    onExportCsv: (ReportPdfSection, (File) -> Unit) -> Unit,
+    onOpenFinancialStatements: () -> Unit,
+    canExportAdvanced: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -126,6 +132,27 @@ fun ReportsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Button(
+                    onClick = onOpenFinancialStatements,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Financial Statements • Balance Sheet • Cash Flow")
+                }
+            }
+
+            if (!canExportAdvanced) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(
+                            "Premium report exports — Free accounts can view report summaries and records here. Premium unlocks PDF, JPG and CSV downloads.",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             item {
                 Text("Select Report Type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
@@ -178,11 +205,43 @@ fun ReportsScreen(
                             ShareHelper.sharePdf(context, file, "${reportSection.title} PDF")
                         }
                     },
+                    enabled = canExportAdvanced,
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_report_pdf_btn")
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Export Report as PDF")
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                    onClick = {
+                        onExportJpg(reportSection, profile) { file ->
+                            ShareHelper.shareImageJpgToWhatsApp(context, file, "${reportSection.title} JPG")
+                        }
+                    },
+                    enabled = canExportAdvanced,
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_jpg_btn")
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("JPG")
+                }
+                Button(
+                    onClick = {
+                        onExportCsv(reportSection) { file ->
+                            ShareHelper.shareCsv(context, file, "${reportSection.title} CSV")
+                        }
+                    },
+                    enabled = canExportAdvanced,
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_csv_btn")
+                ) {
+                    Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("CSV")
+                    }
                 }
             }
 
