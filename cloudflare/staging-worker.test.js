@@ -111,6 +111,22 @@ test("setup creates an account and login returns a valid session", async () => {
   assert.equal(invalid.status, 401);
 });
 
+test("staging registration supports multiple isolated test accounts and rejects duplicate names", async () => {
+  const db = new FakeD1();
+  const first = await send(db, "/register", "POST", { username: "trialuser", password: "correct-horse-battery" });
+  assert.equal(first.status, 200);
+  assert.ok(first.body.token);
+  const duplicate = await send(db, "/register", "POST", { username: "trialuser", password: "another-correct-password" });
+  assert.equal(duplicate.status, 409);
+  const shortPassword = await send(db, "/register", "POST", { username: "seconduser", password: "short" });
+  assert.equal(shortPassword.status, 400);
+  const second = await send(db, "/register", "POST", { username: "seconduser", password: "another-correct-password" });
+  assert.equal(second.status, 200);
+  const secondPlan = await send(db, "/subscription", "GET", undefined, second.body.token);
+  assert.equal(secondPlan.body.subscription.plan, "free");
+  assert.equal(secondPlan.body.subscription.trialAvailable, true);
+});
+
 test("trial starts once for seven days and repeated starts never extend it", async () => {
   const db = new FakeD1();
   const setup = await send(db, "/setup", "POST", { username: "trialuser", password: "correct-horse-battery" });
