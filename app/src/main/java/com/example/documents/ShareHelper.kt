@@ -48,6 +48,21 @@ object ShareHelper {
         context.startActivity(chooser)
     }
 
+    fun shareCsv(context: Context, csvFile: File, title: String) {
+        val uri = uriForFile(context, csvFile)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            clipData = ClipData.newRawUri(title, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(sendIntent, title).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }
+
     fun shareText(context: Context, text: String, subject: String) {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
