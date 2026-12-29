@@ -71,6 +71,7 @@ data class DashboardUiState(
 class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.repository
     private val prefs = container.preferencesManager
+    private val cloudSessionStore = container.cloudSessionStore
 
     val businessProfile: StateFlow<BusinessProfileEntity> = repository.businessProfile
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BusinessProfileEntity())
@@ -90,6 +91,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _isCheckingSync = MutableStateFlow(false)
     val isCheckingSync: StateFlow<Boolean> = _isCheckingSync.asStateFlow()
 
+    private val _cloudConnected = MutableStateFlow(false)
+    val cloudConnected: StateFlow<Boolean> = _cloudConnected.asStateFlow()
+
+    private val _isCloudBusy = MutableStateFlow(false)
+    val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
+
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
@@ -102,6 +109,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             if (!currentPrefs.pinEnabled) {
                 _isUnlocked.value = true
             }
+            _cloudConnected.value = !cloudSessionStore.readToken().isNullOrBlank()
         }
     }
 
@@ -258,6 +266,113 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _syncReport.value = report
             prefs.updateLastSyncCheck(System.currentTimeMillis())
             _isCheckingSync.value = false
+        }
+    }
+
+
+    fun loginCloudAccount(username: String, password: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val result = container.syncGateway.login(preferences.value.backendBaseUrl, username, password)
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "Cloud account connected successfully."
+            }.onFailure {
+                _statusMessage.value = "Cloud login failed: " + (it.message ?: "Please check your username and password.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun uploadCloudBackup() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                val json = container.backupManager.createBackupJsonString()
+                container.syncGateway.uploadData(preferences.value.backendBaseUrl, token, json)
+            }.onSuccess {
+                prefs.updateLastSyncCheck(System.currentTimeMillis())
+                _statusMessage.value = "All app data uploaded to your cloud account."
+            }.onFailure {
+                if (it.message?.contains("Session expired", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    _cloudConnected.value = false
+                }
+                _statusMessage.value = "Cloud upload failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun prepareCloudRestore(onReady: () -> Unit = {}) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                val json = container.syncGateway.downloadData(preferences.value.backendBaseUrl, token)
+                val verification = container.backupManager.verifyBackupJson(json)
+                require(verification.isValid) { verification.errorMessage ?: "Cloud backup is invalid." }
+                json to verification
+            }.onSuccess { verified ->
+                _pendingRestoreJson.value = verified
+                _statusMessage.value = "Cloud backup is ready. Review the record counts and confirm Restore."
+                onReady()
+            }.onFailure {
+                if (it.message?.contains("Session expired", ignoreCase = true) == true) {
+                    cloudSessionStore.clearToken()
+                    _cloudConnected.value = false
+                }
+                _statusMessage.value = "Could not download cloud backup: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun sendCloudEmailBackup() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Please connect your cloud account first."
+                return@launch
+            }
+            _isCloudBusy.value = true
+            runCatching {
+                container.syncGateway.sendEmailBackup(preferences.value.backendBaseUrl, token)
+            }.onSuccess { message ->
+                prefs.updateLastBackup(System.currentTimeMillis())
+                _statusMessage.value = message
+            }.onFailure {
+                _statusMessage.value = "Email backup failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun logoutCloudAccount() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (!token.isNullOrBlank()) {
+                runCatching { container.syncGateway.logout(preferences.value.backendBaseUrl, token) }
+            }
+            cloudSessionStore.clearToken()
+            prefs.setCloudUsername("")
+            _cloudConnected.value = false
+            _statusMessage.value = "Cloud account disconnected. Local app data is unchanged."
         }
     }
 

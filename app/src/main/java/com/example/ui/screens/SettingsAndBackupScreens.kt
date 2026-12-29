@@ -93,6 +93,8 @@ fun SettingsScreen(
     preferences: AppPreferencesState,
     syncReport: SyncStatusReport?,
     isCheckingSync: Boolean,
+    cloudConnected: Boolean,
+    isCloudBusy: Boolean,
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
@@ -101,6 +103,11 @@ fun SettingsScreen(
     onDisableAppPin: () -> Unit,
     onSaveBackendUrl: (String) -> Unit,
     onCheckConnectivity: () -> Unit,
+    onCloudLogin: (String, String) -> Unit,
+    onCloudUpload: () -> Unit,
+    onCloudRestore: () -> Unit,
+    onCloudEmailBackup: () -> Unit,
+    onCloudLogout: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -117,6 +124,8 @@ fun SettingsScreen(
     var accountNumber by remember(profile) { mutableStateOf(profile.accountNumber) }
     var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
     var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
+    var cloudUsername by remember(preferences.cloudUsername) { mutableStateOf(preferences.cloudUsername) }
+    var cloudPassword by remember { mutableStateOf("") }
 
     var showPinDialog by remember { mutableStateOf(false) }
 
@@ -379,51 +388,74 @@ fun SettingsScreen(
             }
         }
 
-        // Existing Cloudflare Backend Integration Status (Safe Offline-First)
+        // Verified Cloudflare account sync and scheduled email backup
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CloudSync, contentDescription = null, tint = TealSecondary)
-                        Text("Cloudflare Worker Sync Layer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Status: Offline-First Active (API Contract Pending Verification). Local Room records are preserved safely and production D1 data is never modified without a verified API contract.",
+                        if (cloudConnected) "Connected to your Alawala cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
+                        else "Connect using the same username and password you use for the Alawala cloud backup account.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = backendUrl,
                         onValueChange = { backendUrl = it },
-                        label = { Text("Worker Base URL (HTTPS)") },
+                        label = { Text("Cloud API URL (HTTPS)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (isCheckingSync) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    syncReport?.let { rep ->
-                        Text(
-                            rep.statusMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (rep.isServerReachable == true) TealSecondary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onSaveBackendUrl(backendUrl) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Save URL")
-                        }
-                        Button(
-                            onClick = onCheckConnectivity,
-                            enabled = !isCheckingSync,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Check Host")
-                        }
+                        OutlinedButton(onClick = { onSaveBackendUrl(backendUrl) }, modifier = Modifier.weight(1f)) { Text("Save URL") }
+                        Button(onClick = onCheckConnectivity, enabled = !isCheckingSync && !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Check API") }
                     }
+                    if (isCheckingSync || isCloudBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    syncReport?.let { rep ->
+                        Text(rep.statusMessage, style = MaterialTheme.typography.bodySmall, color = if (rep.isServerReachable == true) TealSecondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (!cloudConnected) {
+                        OutlinedTextField(
+                            value = cloudUsername,
+                            onValueChange = { cloudUsername = it },
+                            label = { Text("Cloud username") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cloudPassword,
+                            onValueChange = { cloudPassword = it },
+                            label = { Text("Cloud password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onCloudLogin(cloudUsername, cloudPassword); cloudPassword = "" },
+                            enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Connect Cloud Account") }
+                    } else {
+                        Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
+                        Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sync Now — Upload Phone Data")
+                        }
+                        OutlinedButton(onClick = onCloudRestore, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Download Cloud Data & Review Restore")
+                        }
+                        OutlinedButton(onClick = onCloudEmailBackup, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text("Email Saved Cloud Copy")
+                        }
+                        TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
+                    }
+                    Text(
+                        "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -700,7 +732,7 @@ fun BackupRestoreScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Manual Database Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Export all invoices, quotations, customers, employees, attendance, payroll, expenses, and business settings into a verified JSON backup file.",
+                            "Export invoices, quotations, customers, employees, payroll, finance, stock, projects, suppliers, purchases, material movements, reminders, and business settings into a verified JSON backup file.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -778,6 +810,12 @@ fun BackupRestoreScreen(
                     Text("• Employees: ${result.employeeCount}")
                     Text("• Attendance Records: ${result.attendanceCount}")
                     Text("• Finance Transactions: ${result.financeCount}")
+                    if (result.inventoryCount + result.projectCount + result.supplierCount + result.reminderCount > 0) {
+                        Text("• Stock Items: ${result.inventoryCount}")
+                        Text("• Projects: ${result.projectCount}")
+                        Text("• Suppliers: ${result.supplierCount}")
+                        Text("• Reminders: ${result.reminderCount}")
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         "Restoring will replace your current local database records with this backup. Do you want to proceed?",

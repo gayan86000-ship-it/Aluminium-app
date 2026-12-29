@@ -6,6 +6,7 @@ import com.example.data.local.AlawalaDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.repository.BusinessRepository
 import com.example.data.sync.CloudflareSyncGateway
+import com.example.data.sync.CloudSyncSessionStore
 import com.example.documents.DocumentImageGenerator
 import com.example.documents.PdfDocumentGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ class AppContainer(application: Application) {
     val imageGenerator: DocumentImageGenerator by lazy { DocumentImageGenerator(application) }
     val backupManager: BackupManager by lazy { BackupManager(application, database) }
     val syncGateway: CloudflareSyncGateway by lazy { CloudflareSyncGateway() }
+    val cloudSessionStore: CloudSyncSessionStore by lazy { CloudSyncSessionStore(application) }
 }
 
 class AlawalaApp : Application() {

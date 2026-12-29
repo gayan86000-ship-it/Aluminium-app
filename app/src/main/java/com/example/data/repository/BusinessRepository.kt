@@ -11,6 +11,15 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.InventoryItemEntity
+import com.example.data.local.SupplierEntity
+import com.example.data.local.ProjectEntity
+import com.example.data.local.ProjectCostEntity
+import com.example.data.local.PurchaseEntity
+import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.InventoryMovementEntity
+import com.example.data.local.InventoryMovementType
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
@@ -24,6 +33,7 @@ import com.example.data.local.SyncStatus
 import com.example.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import java.util.Calendar
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -69,6 +79,7 @@ class BusinessRepository(
     private val attendanceDao = db.attendanceDao()
     private val financeDao = db.financeDao()
     private val financialPositionDao = db.financialPositionDao()
+    private val operationsDao = db.businessOperationsDao()
 
     // --- Business Profile ---
     val businessProfile: Flow<BusinessProfileEntity> = profileDao.observeProfile()
@@ -184,7 +195,16 @@ class BusinessRepository(
             val remaining = maxOf(0.0, Formatters.roundCurrency(netTotal - totalPaid))
             val status = calculatePaymentStatus(netTotal, totalPaid, remaining, normalizedItems.isNotEmpty())
 
+            val assignedInvoiceNumber = if (invoice.id == 0L && invoice.invoiceNumber.isBlank()) {
+                val highest = invoiceDao.getAllInvoices().mapNotNull {
+                    Regex("(\\d+)$").find(it.invoiceNumber)?.groupValues?.get(1)?.toLongOrNull()
+                }.maxOrNull() ?: 0L
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                "INV-$year-${(highest + 1L).toString().padStart(4, '0')}"
+            } else invoice.invoiceNumber
+
             val preparedInvoice = invoice.copy(
+                invoiceNumber = assignedInvoiceNumber,
                 subtotal = subtotal,
                 discount = discount,
                 advancePayment = advance,
@@ -375,7 +395,16 @@ class BusinessRepository(
             val discount = maxOf(0.0, Formatters.roundCurrency(quotation.discount))
             val grandTotal = maxOf(0.0, Formatters.roundCurrency(subtotal - discount))
 
+            val assignedQuotationNumber = if (quotation.id == 0L && quotation.quotationNumber.isBlank()) {
+                val highest = quotationDao.getAllQuotations().mapNotNull {
+                    Regex("(\\d+)$").find(it.quotationNumber)?.groupValues?.get(1)?.toLongOrNull()
+                }.maxOrNull() ?: 0L
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                "QTN-$year-${(highest + 1L).toString().padStart(4, '0')}"
+            } else quotation.quotationNumber
+
             val prepared = quotation.copy(
+                quotationNumber = assignedQuotationNumber,
                 subtotal = subtotal,
                 discount = discount,
                 grandTotal = grandTotal,
@@ -713,4 +742,88 @@ class BusinessRepository(
     suspend fun deleteFinanceTransaction(tx: FinanceTransactionEntity) {
         financeDao.deleteTransactionById(tx.id)
     }
+
+
+    // --- Inventory, projects, suppliers, purchases and reminders ---
+    val allInventoryItems: Flow<List<InventoryItemEntity>> = operationsDao.observeInventory()
+    val allSuppliers: Flow<List<SupplierEntity>> = operationsDao.observeSuppliers()
+    val allProjects: Flow<List<ProjectEntity>> = operationsDao.observeProjects()
+    val allProjectCosts: Flow<List<ProjectCostEntity>> = operationsDao.observeProjectCosts()
+    val allPurchases: Flow<List<PurchaseEntity>> = operationsDao.observePurchases()
+    val allInventoryMovements: Flow<List<InventoryMovementEntity>> = operationsDao.observeInventoryMovements()
+    val allBusinessReminders: Flow<List<BusinessReminderEntity>> = operationsDao.observeReminders()
+
+    suspend fun saveInventoryItem(item: InventoryItemEntity): Long =
+        if (item.id == 0L) operationsDao.insertInventoryItem(item)
+        else { operationsDao.updateInventoryItem(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+
+    suspend fun deleteInventoryItem(id: Long) = operationsDao.deleteInventoryItem(id)
+
+    suspend fun saveSupplier(item: SupplierEntity): Long =
+        if (item.id == 0L) operationsDao.insertSupplier(item)
+        else { operationsDao.updateSupplier(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+
+    suspend fun deleteSupplier(id: Long) = operationsDao.deleteSupplier(id)
+
+    suspend fun saveProject(item: ProjectEntity): Long =
+        if (item.id == 0L) operationsDao.insertProject(item)
+        else { operationsDao.updateProject(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+
+    suspend fun deleteProject(id: Long) = operationsDao.deleteProject(id)
+
+    suspend fun saveProjectCost(item: ProjectCostEntity): Long =
+        if (item.id == 0L) operationsDao.insertProjectCost(item)
+        else { operationsDao.updateProjectCost(item); item.id }
+
+    suspend fun deleteProjectCost(id: Long) = operationsDao.deleteProjectCost(id)
+
+    suspend fun savePurchase(purchase: PurchaseEntity, items: List<PurchaseItemEntity>): Result<Long> =
+        runCatching {
+            db.withTransaction {
+                val purchaseId = operationsDao.insertPurchase(purchase.copy(id = 0))
+                val savedItems = items.map { it.copy(id = 0, purchaseId = purchaseId) }
+                if (savedItems.isNotEmpty()) operationsDao.insertPurchaseItems(savedItems)
+                savedItems.forEach { line ->
+                    val inventoryId = line.inventoryItemId ?: return@forEach
+                    val current = operationsDao.getInventoryItem(inventoryId) ?: return@forEach
+                    val nextQty = current.quantityOnHand + line.quantity
+                    operationsDao.updateInventoryItem(
+                        current.copy(
+                            quantityOnHand = nextQty,
+                            averageCost = if (nextQty > 0.0) ((current.quantityOnHand * current.averageCost) + (line.quantity * line.unitCost)) / nextQty else line.unitCost,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                    operationsDao.insertInventoryMovement(
+                        InventoryMovementEntity(
+                            inventoryItemId = inventoryId,
+                            movementType = InventoryMovementType.PURCHASE,
+                            quantityChange = line.quantity,
+                            unitCost = line.unitCost,
+                            purchaseId = purchaseId,
+                            notes = "Purchase " + purchase.referenceNumber
+                        )
+                    )
+                }
+                purchaseId
+            }
+        }
+
+    suspend fun recordInventoryMovement(movement: InventoryMovementEntity): Result<Long> = runCatching {
+        db.withTransaction {
+            val item = operationsDao.getInventoryItem(movement.inventoryItemId)
+                ?: error("Inventory item not found.")
+            val nextQty = item.quantityOnHand + movement.quantityChange
+            require(nextQty >= 0.0) { "Insufficient stock. Available: " + item.quantityOnHand + " " + item.unit }
+            operationsDao.updateInventoryItem(item.copy(quantityOnHand = nextQty, updatedAt = System.currentTimeMillis()))
+            operationsDao.insertInventoryMovement(movement)
+        }
+    }
+
+    suspend fun saveBusinessReminder(item: BusinessReminderEntity): Long =
+        if (item.id == 0L) operationsDao.insertReminder(item)
+        else { operationsDao.updateReminder(item.copy(updatedAt = System.currentTimeMillis())); item.id }
+
+    suspend fun deleteBusinessReminder(id: Long) = operationsDao.deleteReminder(id)
+
 }

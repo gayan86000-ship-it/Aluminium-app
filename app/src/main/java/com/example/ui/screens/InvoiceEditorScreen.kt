@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
@@ -266,15 +268,13 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Invoice Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("01  Invoice Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
-                            value = invoiceNumber,
-                            onValueChange = {
-                                invoiceNumber = it
-                                validationError = null
-                            },
-                            label = { Text("Invoice Number (Manual Entry) *") },
-                            placeholder = { Text("e.g. INV-1045") },
+                            value = invoiceNumber.ifBlank { "Generated automatically when saved" },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Invoice Number (Automatic)") },
+                            placeholder = { Text("INV-2026-0001") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("invoice_number_input")
                         )
@@ -296,7 +296,7 @@ fun InvoiceEditorScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Customer & Project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("02  Customer Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (customers.isNotEmpty()) {
                                 Box {
                                     OutlinedButton(onClick = { showCustomerPicker = true }) {
@@ -349,6 +349,15 @@ fun InvoiceEditorScreen(
                             maxLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                }
+            }
+
+            // Project details are kept separate from customer contact details.
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("03  Project Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = projectName,
                             onValueChange = { projectName = it },
@@ -381,7 +390,7 @@ fun InvoiceEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Items & Service Locations (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("04  Items & Services (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedButton(
                         onClick = { lineItems.add(EditableLineItem()) },
                         modifier = Modifier.testTag("add_invoice_item_btn")
@@ -394,67 +403,71 @@ fun InvoiceEditorScreen(
             }
 
             itemsIndexed(lineItems) { index, item ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Item #${index + 1}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            if (lineItems.size > 1) {
-                                IconButton(onClick = { lineItems.removeAt(index) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                        }
-                        OutlinedTextField(
-                            value = item.locationLabel,
-                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
-                            label = { Text("Area / Location (e.g. Ground Floor Kitchen)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         OutlinedTextField(
                             value = item.description,
                             onValueChange = { lineItems[index] = item.copy(description = it) },
-                            label = { Text("Item / Service Description *") },
-                            maxLines = 3,
-                            modifier = Modifier.fillMaxWidth().testTag("invoice_item_desc_$index")
+                            label = { Text("Item / Service *") },
+                            singleLine = true,
+                            modifier = Modifier.width(170.dp).testTag("invoice_item_desc_$index")
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = item.qtyText,
-                                onValueChange = { lineItems[index] = item.copy(qtyText = it) },
-                                label = { Text("Qty") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f).testTag("invoice_item_qty_$index")
-                            )
-                            OutlinedTextField(
-                                value = item.unitPriceText,
-                                onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
-                                label = { Text("Unit Price (LKR)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1.6f).testTag("invoice_item_price_$index")
+                        OutlinedTextField(
+                            value = item.locationLabel,
+                            onValueChange = { lineItems[index] = item.copy(locationLabel = it) },
+                            label = { Text("Area / Location") },
+                            singleLine = true,
+                            modifier = Modifier.width(145.dp)
+                        )
+                        OutlinedTextField(
+                            value = item.qtyText,
+                            onValueChange = { lineItems[index] = item.copy(qtyText = it) },
+                            label = { Text("Qty") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(82.dp).testTag("invoice_item_qty_$index")
+                        )
+                        OutlinedTextField(
+                            value = item.unitPriceText,
+                            onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
+                            label = { Text("Unit Price") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.width(118.dp).testTag("invoice_item_price_$index")
+                        )
+                        Column(modifier = Modifier.width(125.dp)) {
+                            Text("Line Total", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = Formatters.formatCurrency(item.lineTotal, currencyCode),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
-                        Text(
-                            text = "Line Total: ${Formatters.formatCurrency(item.lineTotal, currencyCode)}",
-                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        if (lineItems.size > 1) {
+                            IconButton(onClick = { lineItems.removeAt(index) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove Item", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }
 
-            // Totals, Advance, Notes, Signatures
+            // Payment details and calculated totals
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Payments & Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("05  Payments & Total", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
                                 value = discountText,
@@ -512,6 +525,7 @@ fun InvoiceEditorScreen(
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("06  Notes & Signatures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = notes,
                             onValueChange = { notes = it },
@@ -556,7 +570,6 @@ fun InvoiceEditorScreen(
                                 Formatters.parseNonNegativeDouble(it.unitPriceText) == null
                         }
                         when {
-                            invoiceNumber.isBlank() -> validationError = "Please enter an Invoice Number manually."
                             customerName.isBlank() -> validationError = "Customer Name is required."
                             validItems.isEmpty() -> validationError = "Add at least one item description."
                             hasInvalidNumbers -> validationError = "Quantities and unit prices cannot be negative or invalid."
@@ -606,7 +619,7 @@ fun InvoiceEditorScreen(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save & Preview Invoice")
+                    Text("07  Save & Preview Invoice")
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }

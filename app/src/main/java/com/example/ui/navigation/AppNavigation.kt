@@ -16,12 +16,14 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -56,6 +58,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.components.QuickAdvanceDialog
 import com.example.ui.screens.BackupRestoreScreen
+import com.example.ui.screens.BusinessOperationsScreen
 import com.example.ui.screens.AccountsMenuScreen
 import com.example.ui.screens.FinancialPositionCategoryScreen
 import com.example.ui.screens.CustomerDetailScreen
@@ -84,6 +87,7 @@ object Routes {
     const val CUSTOMERS = "customers"
     const val PAYROLL = "payroll"
     const val FINANCE = "finance"
+    const val BUSINESS_OPERATIONS = "business_operations"
     const val ACCOUNTS_MENU = "accounts_menu"
     const val ACCOUNT_CATEGORY = "account_category/{category}"
     fun accountCategory(category: String) = "account_category/$category"
@@ -137,6 +141,7 @@ private val mainTabs = listOf(
     BottomNavTab(Routes.CUSTOMERS, "Clients", Icons.Filled.People, Icons.Outlined.People, "nav_customers"),
     BottomNavTab(Routes.PAYROLL, "Payroll", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
     BottomNavTab(Routes.FINANCE, "Finance", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
+    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Work", Icons.Filled.Work, Icons.Outlined.Work, "nav_work"),
     BottomNavTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
@@ -154,6 +159,8 @@ fun AppNavigation(
     val dashboardState by mainViewModel.dashboardState.collectAsStateWithLifecycle()
     val syncReport by mainViewModel.syncReport.collectAsStateWithLifecycle()
     val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
+    val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
+    val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
     val pendingRestore by mainViewModel.pendingRestoreJson.collectAsStateWithLifecycle()
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
@@ -188,6 +195,13 @@ fun AppNavigation(
     val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
     val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
     val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
+
+    val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
+    val allSuppliers by peopleFinanceViewModel.allSuppliers.collectAsStateWithLifecycle()
+    val allProjects by peopleFinanceViewModel.allProjects.collectAsStateWithLifecycle()
+    val allProjectCosts by peopleFinanceViewModel.allProjectCosts.collectAsStateWithLifecycle()
+    val allPurchases by peopleFinanceViewModel.allPurchases.collectAsStateWithLifecycle()
+    val allBusinessReminders by peopleFinanceViewModel.allBusinessReminders.collectAsStateWithLifecycle()
     val allInvoices by documentsViewModel.allInvoices.collectAsStateWithLifecycle()
     val allQuotations by documentsViewModel.allQuotations.collectAsStateWithLifecycle()
 
@@ -352,6 +366,32 @@ fun AppNavigation(
                             )
                         }
 
+
+                        composable(Routes.BUSINESS_OPERATIONS) {
+                            BusinessOperationsScreen(
+                                inventory = allInventoryItems,
+                                projects = allProjects,
+                                suppliers = allSuppliers,
+                                purchases = allPurchases,
+                                costs = allProjectCosts,
+                                reminders = allBusinessReminders,
+                                currencyCode = profile.currencyCode,
+                                onSaveInventory = peopleFinanceViewModel::saveInventoryItem,
+                                onDeleteInventory = peopleFinanceViewModel::deleteInventoryItem,
+                                onRecordMovement = peopleFinanceViewModel::recordInventoryMovement,
+                                onSaveProject = peopleFinanceViewModel::saveProject,
+                                onDeleteProject = peopleFinanceViewModel::deleteProject,
+                                onSaveSupplier = peopleFinanceViewModel::saveSupplier,
+                                onDeleteSupplier = peopleFinanceViewModel::deleteSupplier,
+                                onSavePurchase = peopleFinanceViewModel::savePurchase,
+                                onSaveCost = peopleFinanceViewModel::saveProjectCost,
+                                onDeleteCost = peopleFinanceViewModel::deleteProjectCost,
+                                onSaveReminder = peopleFinanceViewModel::saveBusinessReminder,
+                                onDeleteReminder = peopleFinanceViewModel::deleteBusinessReminder,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
                         composable(Routes.FINANCE) {
                             FinanceScreen(
                                 transactions = allFinance,
@@ -391,6 +431,8 @@ fun AppNavigation(
                                 preferences = preferences,
                                 syncReport = syncReport,
                                 isCheckingSync = isCheckingSync,
+                                cloudConnected = cloudConnected,
+                                isCloudBusy = isCloudBusy,
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
@@ -399,6 +441,11 @@ fun AppNavigation(
                                 onDisableAppPin = mainViewModel::disableAppPin,
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
                                 onCheckConnectivity = mainViewModel::checkBackendConnectivity,
+                                onCloudLogin = mainViewModel::loginCloudAccount,
+                                onCloudUpload = mainViewModel::uploadCloudBackup,
+                                onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
+                                onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
+                                onCloudLogout = mainViewModel::logoutCloudAccount,
                                 onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) }
                             )
                         }
