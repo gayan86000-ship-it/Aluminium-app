@@ -895,11 +895,16 @@ class BusinessRepository(
 
     suspend fun saveInventoryItem(item: InventoryItemEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
-        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId))
+        require(item.name.isNotBlank()) { "Stock item name is required." }
+        require(item.unit.isNotBlank()) { "Stock unit is required." }
+        require(item.quantityOnHand >= 0.0) { "Stock quantity cannot be negative." }
+        require(item.reorderLevel >= 0.0) { "Reorder level cannot be negative." }
+        require(item.averageCost >= 0.0 && item.salePrice >= 0.0) { "Stock prices cannot be negative." }
+        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId, name = item.name.trim(), unit = item.unit.trim()))
         else {
             operationsDao.getInventoryItemForBusiness(item.id, activeId)
                 ?: error("Inventory item not found for the active business")
-            operationsDao.updateInventoryItem(item.copy(businessId = activeId, updatedAt = System.currentTimeMillis()))
+            operationsDao.updateInventoryItem(item.copy(businessId = activeId, name = item.name.trim(), unit = item.unit.trim(), updatedAt = System.currentTimeMillis()))
             item.id
         }
     }
@@ -911,7 +916,8 @@ class BusinessRepository(
 
     suspend fun saveSupplier(item: SupplierEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
-        return if (item.id == 0L) operationsDao.insertSupplier(item.copy(businessId = activeId))
+        require(item.name.isNotBlank()) { "Supplier name is required." }
+        return if (item.id == 0L) operationsDao.insertSupplier(item.copy(businessId = activeId, name = item.name.trim()))
         else {
             operationsDao.getSupplierForBusiness(item.id, activeId)
                 ?: error("Supplier not found for the active business")
@@ -927,6 +933,8 @@ class BusinessRepository(
 
     suspend fun saveProject(item: ProjectEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(item.name.isNotBlank()) { "Project name is required." }
+        require(item.quotedAmount >= 0.0) { "Project quoted amount cannot be negative." }
         item.customerId?.let { customerId ->
             require(customerDao.getCustomerByBusiness(customerId, activeId) != null) {
                 "Customer not found for the active business"
@@ -948,6 +956,8 @@ class BusinessRepository(
 
     suspend fun saveProjectCost(item: ProjectCostEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
+        require(item.description.isNotBlank()) { "Cost description is required." }
+        require(item.amount > 0.0 && item.quantity > 0.0) { "Project cost and quantity must be greater than zero." }
         require(operationsDao.getProjectForBusiness(item.projectId, activeId) != null) {
             "Project not found for the active business"
         }
@@ -974,6 +984,14 @@ class BusinessRepository(
         runCatching {
             db.withTransaction {
                 val activeId = preferences.preferencesFlow.first().activeBusinessId
+                require(purchase.totalAmount >= 0.0 && purchase.subtotal >= 0.0 && purchase.discount >= 0.0) {
+                    "Purchase amounts cannot be negative."
+                }
+                require(purchase.discount <= purchase.subtotal) { "Purchase discount cannot exceed subtotal." }
+                require(purchase.paidAmount in 0.0..purchase.totalAmount) { "Paid amount must be between zero and the purchase total." }
+                require(items.all { it.description.isNotBlank() && it.quantity > 0.0 && it.unitCost >= 0.0 && it.lineTotal >= 0.0 }) {
+                    "Purchase items need a description, positive quantity and non-negative costs."
+                }
                 purchase.supplierId?.let { supplierId ->
                     require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) {
                         "Supplier not found for the active business"
@@ -1019,6 +1037,11 @@ class BusinessRepository(
     suspend fun recordInventoryMovement(movement: InventoryMovementEntity): Result<Long> = runCatching {
         db.withTransaction {
             val activeId = preferences.preferencesFlow.first().activeBusinessId
+            require(movement.movementType in setOf(InventoryMovementType.PURCHASE, InventoryMovementType.USED, InventoryMovementType.ADJUSTMENT)) {
+                "Invalid stock movement type."
+            }
+            require(movement.quantityChange != 0.0) { "Stock movement quantity must not be zero." }
+            require(movement.unitCost >= 0.0) { "Stock movement unit cost cannot be negative." }
             val item = operationsDao.getInventoryItemForBusiness(movement.inventoryItemId, activeId)
                 ?: error("Inventory item not found for the active business.")
             movement.projectId?.let { projectId ->
