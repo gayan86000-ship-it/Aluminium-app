@@ -127,6 +127,7 @@ class FakeD1 {
       }
     };
     statement.first = async () => statement.bind().first();
+    statement.all = async () => statement.bind().all();
     return statement;
   }
 }
