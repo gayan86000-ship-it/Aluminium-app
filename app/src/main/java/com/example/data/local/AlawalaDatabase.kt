@@ -29,9 +29,10 @@ import kotlinx.coroutines.launch
         PurchaseEntity::class,
         PurchaseItemEntity::class,
         InventoryMovementEntity::class,
-        BusinessReminderEntity::class
+        BusinessReminderEntity::class,
+        AssetEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -134,6 +135,17 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+
+        /** Adds the asset register without touching existing Alawala records. */
+        private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS business_assets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, assetCode TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, location TEXT NOT NULL, quantity INTEGER NOT NULL, condition TEXT NOT NULL, acquisitionDateMillis INTEGER NOT NULL, purchasePrice REAL NOT NULL, currentValue REAL NOT NULL, notes TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_business_assets_businessId ON business_assets(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_business_assets_assetCode ON business_assets(assetCode)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_business_assets_category ON business_assets(category)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -149,7 +161,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
             return instance
         }
