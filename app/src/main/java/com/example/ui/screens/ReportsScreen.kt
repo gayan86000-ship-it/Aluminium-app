@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -77,6 +79,8 @@ fun ReportsScreen(
     attendance: List<AttendanceEntity>,
     financeTransactions: List<FinanceTransactionEntity>,
     onExportPdf: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
+    onExportJpg: (ReportPdfSection, BusinessProfileEntity, (File) -> Unit) -> Unit,
+    onExportCsv: (ReportPdfSection, (File) -> Unit) -> Unit,
     onOpenFinancialStatements: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -193,6 +197,33 @@ fun ReportsScreen(
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Export Report as PDF")
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        onExportJpg(reportSection, profile) { file ->
+                            ShareHelper.shareImageJpg(context, file, "${reportSection.title} JPG")
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_jpg_btn")
+                ) {
+                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("JPG")
+                }
+                Button(
+                    onClick = {
+                        onExportCsv(reportSection) { file ->
+                            ShareHelper.shareCsv(context, file, "${reportSection.title} CSV")
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_report_csv_btn")
+                ) {
+                    Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("CSV")
                 }
             }
 
