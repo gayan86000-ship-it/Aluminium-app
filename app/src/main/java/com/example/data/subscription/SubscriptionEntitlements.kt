@@ -135,3 +135,14 @@ object SubscriptionEntitlements {
     fun premiumFeatures(): Set<SubscriptionFeature> =
         SubscriptionFeature.entries.toSet() - freeFeatures
 }
+
+
+/** Customer-facing launch prices. Checkout remains disabled until a verified gateway is configured. */
+object BizFlowPricing {
+    const val FREE_PRICE_LKR = 0
+    const val PREMIUM_MONTHLY_PRICE_LKR = 1_990
+    const val PREMIUM_ANNUAL_PRICE_LKR = 14_900
+    const val EARLY_CUSTOMER_MONTHLY_PRICE_LKR = 1_490
+    const val EARLY_CUSTOMER_LIMIT = 100
+    const val EARLY_CUSTOMER_MONTHS = 6
+}
