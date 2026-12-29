@@ -487,3 +487,22 @@ data class BusinessReminderEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+/** Fixed business assets such as furniture, tools and equipment. Values are stored in the business currency. */
+@Entity(tableName = "business_assets", indices = [Index("businessId"), Index("assetCode"), Index("category")])
+data class AssetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val assetCode: String = "",
+    val name: String,
+    val category: String = "Equipment",
+    val location: String = "",
+    val quantity: Int = 1,
+    val condition: String = "GOOD",
+    val acquisitionDateMillis: Long = System.currentTimeMillis(),
+    val purchasePrice: Double = 0.0,
+    val currentValue: Double = 0.0,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
