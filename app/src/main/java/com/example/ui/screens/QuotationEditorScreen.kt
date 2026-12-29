@@ -134,7 +134,7 @@ fun QuotationEditorScreen(
             duplicateFromId != null && duplicateFromId > 0L -> {
                 loadQuotation(duplicateFromId)?.let { data ->
                     val q = data.quotation
-                    // Manual quotation number must be entered by owner
+                    // Keep the original number on edit; new and duplicated quotations receive a number when saved.
                     quotationNumber = ""
                     quotationDateMillis = Formatters.todayEpochMillis()
                     selectedCustomerId = q.customerId
