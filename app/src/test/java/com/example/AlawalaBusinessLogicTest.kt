@@ -478,7 +478,8 @@ class AlawalaBusinessLogicTest {
         assertEquals(1, repository.allQuotations.first().size)
         assertEquals(1, repository.allEmployees.first().size)
         assertEquals(1, repository.allAttendance.first().size)
-        assertEquals(1, repository.allFinanceTransactions.first().size)
+        // Attendance creates one payroll expense and the explicit service income adds another record.
+        assertEquals(2, repository.allFinanceTransactions.first().size)
     }
 
 }
