@@ -11,6 +11,7 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.FinanceType
 import com.example.data.sync.SyncStatusReport
 import com.example.data.subscription.SubscriptionSnapshot
+import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
 import com.example.util.Formatters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -257,6 +258,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun createBusiness(name: String, phone: String, whatsapp: String, email: String, address: String) {
         viewModelScope.launch {
+            if (_subscriptionSnapshot.value?.let { SubscriptionEntitlements.resolve(it).premiumFeaturesEnabled } != true) {
+                _statusMessage.value = "Creating additional businesses is a Premium feature. Existing business data is unchanged."
+                return@launch
+            }
             runCatching {
                 val created = container.businessManagementRepository.createBusiness(name, phone, whatsapp, email, address)
                 container.businessManagementRepository.switchBusiness(created.id)
