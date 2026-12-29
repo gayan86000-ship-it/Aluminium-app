@@ -131,6 +131,68 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `stock supplier project and purchase records reject invalid financial quantities`() = runBlocking {
+        val invalidStock = runCatching {
+            repository.saveInventoryItem(
+                com.example.data.local.InventoryItemEntity(
+                    name = "Aluminium Sheet",
+                    quantityOnHand = -1.0,
+                    averageCost = 1200.0
+                )
+            )
+        }
+        assertTrue("Negative stock must be rejected", invalidStock.isFailure)
+
+        val invalidMovement = repository.recordInventoryMovement(
+            com.example.data.local.InventoryMovementEntity(
+                inventoryItemId = 999L,
+                movementType = com.example.data.local.InventoryMovementType.USED,
+                quantityChange = 0.0
+            )
+        )
+        assertTrue("Zero stock movements must be rejected", invalidMovement.isFailure)
+
+        val invalidSupplier = runCatching {
+            repository.saveSupplier(com.example.data.local.SupplierEntity(name = "   "))
+        }
+        assertTrue("Supplier name must be required", invalidSupplier.isFailure)
+
+        val projectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Test project")
+        )
+        val invalidCost = runCatching {
+            repository.saveProjectCost(
+                com.example.data.local.ProjectCostEntity(
+                    projectId = projectId,
+                    description = "Invalid labour cost",
+                    amount = -100.0
+                )
+            )
+        }
+        assertTrue("Negative project costs must be rejected", invalidCost.isFailure)
+
+        val invalidPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                totalAmount = 1000.0,
+                paidAmount = 1200.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 1.0,
+                    unitCost = 1000.0,
+                    lineTotal = 1000.0
+                )
+            )
+        )
+        assertTrue("Purchase payment cannot exceed the purchase total", invalidPurchase.isFailure)
+        assertTrue(repository.allInventoryItems.first().isEmpty())
+        assertTrue(repository.allPurchases.first().isEmpty())
+    }
+
+    @Test
     fun `historical receivables exclude payments received after report date`() {
         val reportDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 30))
         val invoiceDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 1))
