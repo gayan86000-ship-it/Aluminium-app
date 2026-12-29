@@ -69,6 +69,7 @@ fun BusinessOperationsScreen(
     onDeleteCost: (Long) -> Unit,
     onSaveReminder: (BusinessReminderEntity) -> Unit,
     onDeleteReminder: (Long) -> Unit,
+    onOpenAssets: () -> Unit,
     onBack: () -> Unit
 ) {
     var section by remember { mutableStateOf(OperationsSection.STOCK) }
@@ -113,7 +114,10 @@ fun BusinessOperationsScreen(
                 Text("Business Management", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Stock • Projects • Purchases • Reminders", style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onBack) { Text("Back") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = onOpenAssets) { Text("Asset Register") }
+                TextButton(onClick = onBack) { Text("Back") }
+            }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(OperationsSection.entries) { tab ->
