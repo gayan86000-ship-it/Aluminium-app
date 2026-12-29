@@ -219,7 +219,7 @@ fun ReportsScreen(
                     Button(
                     onClick = {
                         onExportJpg(reportSection, profile) { file ->
-                            ShareHelper.shareImageJpg(context, file, "${reportSection.title} JPG")
+                            ShareHelper.shareImageJpgToWhatsApp(context, file, "${reportSection.title} JPG")
                         }
                     },
                     enabled = canExportAdvanced,
