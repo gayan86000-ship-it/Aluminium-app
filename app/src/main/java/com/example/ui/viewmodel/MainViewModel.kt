@@ -10,6 +10,7 @@ import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.FinanceType
 import com.example.data.sync.SyncStatusReport
+import com.example.data.subscription.SubscriptionSnapshot
 import com.example.ui.theme.ThemeMode
 import com.example.util.Formatters
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +100,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _cloudConnected = MutableStateFlow(false)
     val cloudConnected: StateFlow<Boolean> = _cloudConnected.asStateFlow()
 
+    private val _subscriptionSnapshot = MutableStateFlow<SubscriptionSnapshot?>(null)
+    val subscriptionSnapshot: StateFlow<SubscriptionSnapshot?> = _subscriptionSnapshot.asStateFlow()
+
+    private val _isSubscriptionBusy = MutableStateFlow(false)
+    val isSubscriptionBusy: StateFlow<Boolean> = _isSubscriptionBusy.asStateFlow()
+
     private val _isCloudBusy = MutableStateFlow(false)
     val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
 
@@ -114,7 +121,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             if (!currentPrefs.pinEnabled) {
                 _isUnlocked.value = true
             }
-            _cloudConnected.value = !cloudSessionStore.readToken().isNullOrBlank()
+            val token = cloudSessionStore.readToken()
+            _cloudConnected.value = !token.isNullOrBlank()
+            if (!token.isNullOrBlank()) {
+                runCatching {
+                    container.syncGateway.fetchSubscription(currentPrefs.backendBaseUrl, token)
+                }.onSuccess { _subscriptionSnapshot.value = it }
+            }
         }
     }
 
@@ -311,6 +324,48 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 _statusMessage.value = "Cloud login failed: " + (it.message ?: "Please check your username and password.")
             }
             _isCloudBusy.value = false
+        }
+    }
+
+    fun refreshSubscription() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Connect your cloud account before checking the subscription."
+                return@launch
+            }
+            _isSubscriptionBusy.value = true
+            runCatching {
+                container.syncGateway.fetchSubscription(preferences.value.backendBaseUrl, token)
+            }.onSuccess {
+                _subscriptionSnapshot.value = it
+                _statusMessage.value = "Subscription status refreshed from the server."
+            }.onFailure {
+                _statusMessage.value = "Could not check subscription: " + (it.message ?: "Please try again.")
+            }
+            _isSubscriptionBusy.value = false
+        }
+    }
+
+    fun startPremiumTrial() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) {
+                _cloudConnected.value = false
+                _statusMessage.value = "Connect your cloud account before starting the Premium trial."
+                return@launch
+            }
+            _isSubscriptionBusy.value = true
+            runCatching {
+                container.syncGateway.startPremiumTrial(preferences.value.backendBaseUrl, token)
+            }.onSuccess {
+                _subscriptionSnapshot.value = it
+                _statusMessage.value = "Your 7-day Premium trial has started."
+            }.onFailure {
+                _statusMessage.value = "Could not start Premium trial: " + (it.message ?: "Please try again.")
+            }
+            _isSubscriptionBusy.value = false
         }
     }
 
