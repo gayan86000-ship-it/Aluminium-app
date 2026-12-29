@@ -731,7 +731,16 @@ class BackupManager(
                     quotationItems = quotationItems,
                     employees = employees,
                     attendance = attendance,
-                    finance = finance
+                    finance = finance,
+                    financialPositionItems = financialPositionItems,
+                    suppliers = suppliers,
+                    inventory = inventory,
+                    projects = projects,
+                    projectCosts = projectCosts,
+                    purchases = purchases,
+                    purchaseItems = purchaseItems,
+                    movements = movements,
+                    reminders = reminders
                 )
 
                 db.withTransaction {
@@ -793,7 +802,16 @@ class BackupManager(
         quotationItems: List<QuotationItemEntity>,
         employees: List<EmployeeEntity>,
         attendance: List<AttendanceEntity>,
-        finance: List<FinanceTransactionEntity>
+        finance: List<FinanceTransactionEntity>,
+        financialPositionItems: List<FinancialPositionItemEntity>,
+        suppliers: List<SupplierEntity>,
+        inventory: List<InventoryItemEntity>,
+        projects: List<ProjectEntity>,
+        projectCosts: List<ProjectCostEntity>,
+        purchases: List<PurchaseEntity>,
+        purchaseItems: List<PurchaseItemEntity>,
+        movements: List<InventoryMovementEntity>,
+        reminders: List<BusinessReminderEntity>
     ) {
         require(profiles.isNotEmpty()) { "Backup must contain at least one business profile." }
         val profileIds = profiles.map { it.id }
@@ -838,6 +856,15 @@ class BackupManager(
         requireUniqueIds("employee", employees) { it.id }
         requireUniqueIds("attendance", attendance) { it.id }
         requireUniqueIds("finance transaction", finance) { it.id }
+        requireUniqueIds("financial position item", financialPositionItems) { it.id }
+        requireUniqueIds("supplier", suppliers) { it.id }
+        requireUniqueIds("inventory item", inventory) { it.id }
+        requireUniqueIds("project", projects) { it.id }
+        requireUniqueIds("project cost", projectCosts) { it.id }
+        requireUniqueIds("purchase", purchases) { it.id }
+        requireUniqueIds("purchase item", purchaseItems) { it.id }
+        requireUniqueIds("inventory movement", movements) { it.id }
+        requireUniqueIds("business reminder", reminders) { it.id }
 
         requireKnownBusinesses("customer", customers) { it.businessId }
         requireKnownBusinesses("invoice", invoices) { it.businessId }
@@ -848,6 +875,15 @@ class BackupManager(
         requireKnownBusinesses("employee", employees) { it.businessId }
         requireKnownBusinesses("attendance", attendance) { it.businessId }
         requireKnownBusinesses("finance transaction", finance) { it.businessId }
+        requireKnownBusinesses("financial position item", financialPositionItems) { it.businessId }
+        requireKnownBusinesses("supplier", suppliers) { it.businessId }
+        requireKnownBusinesses("inventory item", inventory) { it.businessId }
+        requireKnownBusinesses("project", projects) { it.businessId }
+        requireKnownBusinesses("project cost", projectCosts) { it.businessId }
+        requireKnownBusinesses("purchase", purchases) { it.businessId }
+        requireKnownBusinesses("purchase item", purchaseItems) { it.businessId }
+        requireKnownBusinesses("inventory movement", movements) { it.businessId }
+        requireKnownBusinesses("business reminder", reminders) { it.businessId }
 
         val customerBusinesses = customers.associate { it.id to it.businessId }
         val invoiceBusinesses = invoices.associate { it.id to it.businessId }
@@ -855,6 +891,10 @@ class BackupManager(
         val quotationBusinesses = quotations.associate { it.id to it.businessId }
         val employeeBusinesses = employees.associate { it.id to it.businessId }
         val attendanceBusinesses = attendance.associate { it.id to it.businessId }
+        val supplierBusinesses = suppliers.associate { it.id to it.businessId }
+        val inventoryBusinesses = inventory.associate { it.id to it.businessId }
+        val projectBusinesses = projects.associate { it.id to it.businessId }
+        val purchaseBusinesses = purchases.associate { it.id to it.businessId }
 
         require(invoices.all { invoice ->
             invoice.customerId?.let { customerBusinesses[it] == invoice.businessId } ?: true
@@ -884,6 +924,36 @@ class BackupManager(
         require(finance.all { row ->
             row.linkedAttendanceId?.let { attendanceBusinesses[it] == row.businessId } ?: true
         }) { "Backup contains a finance transaction linked to attendance from another business or missing attendance." }
+
+        require(projects.all { row ->
+            row.customerId?.let { customerBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a project linked to a customer from another business or a missing customer." }
+        requireParentBusiness("project cost", projectCosts, { it.businessId }) { projectBusinesses[it.projectId] }
+        require(projectCosts.all { row ->
+            row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a project cost linked to inventory from another business or missing inventory." }
+        require(purchases.all { row ->
+            row.supplierId?.let { supplierBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a purchase linked to a supplier from another business or a missing supplier." }
+        requireParentBusiness("purchase item", purchaseItems, { it.businessId }) { purchaseBusinesses[it.purchaseId] }
+        require(purchaseItems.all { row ->
+            row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a purchase item linked to inventory from another business or missing inventory." }
+        require(movements.all { row ->
+            inventoryBusinesses[row.inventoryItemId] == row.businessId
+        }) { "Backup contains an inventory movement linked to inventory from another business or missing inventory." }
+        require(movements.all { row ->
+            row.projectId?.let { projectBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains an inventory movement linked to a project from another business or a missing project." }
+        require(movements.all { row ->
+            row.purchaseId?.let { purchaseBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains an inventory movement linked to a purchase from another business or a missing purchase." }
+        require(reminders.all { row ->
+            row.relatedProjectId?.let { projectBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a reminder linked to a project from another business or a missing project." }
+        require(reminders.all { row ->
+            row.relatedCustomerId?.let { customerBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a reminder linked to a customer from another business or a missing customer." }
     }
 
     private fun <T> parseArray(arr: JSONArray, mapper: (JSONObject) -> T): List<T> {
