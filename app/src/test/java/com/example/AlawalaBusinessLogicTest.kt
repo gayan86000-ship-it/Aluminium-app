@@ -77,6 +77,36 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `invoice and quotation numbers are generated per business and year`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        val date = Formatters.localDateToEpochMillis(LocalDate.of(2026, 12, 29))
+
+        val firstInvoiceId = repository.saveInvoice(
+            InvoiceEntity(invoiceNumber = "", invoiceDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        val secondInvoiceId = repository.saveInvoice(
+            InvoiceEntity(invoiceNumber = "", invoiceDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        assertEquals("INV-2026-0001", repository.getInvoice(firstInvoiceId)!!.invoice.invoiceNumber)
+        assertEquals("INV-2026-0002", repository.getInvoice(secondInvoiceId)!!.invoice.invoiceNumber)
+
+        val firstQuoteId = repository.saveQuotation(
+            QuotationEntity(quotationNumber = "", quotationDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        val secondQuoteId = repository.saveQuotation(
+            QuotationEntity(quotationNumber = "", quotationDateMillis = date, customerName = "Numbering Client"),
+            emptyList()
+        )
+        assertEquals("QTN-2026-0001", repository.getQuotation(firstQuoteId)!!.quotation.quotationNumber)
+        assertEquals("QTN-2026-0002", repository.getQuotation(secondQuoteId)!!.quotation.quotationNumber)
+    }
+
+    @Test
     fun `invoice manual numbering calculations payments and finance sync without duplicates`() = runBlocking {
         val customerId = repository.saveCustomer(
             CustomerEntity(
