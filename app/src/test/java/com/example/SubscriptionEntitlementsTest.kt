@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.subscription.BizFlowPricing
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionFeature
 import com.example.data.subscription.SubscriptionPlan
@@ -12,6 +13,16 @@ import org.junit.Test
 
 class SubscriptionEntitlementsTest {
     private val now = 1_800_000_000_000L
+
+    @Test
+    fun `BizFlow launch pricing matches approved customer offer`() {
+        assertEquals(0, BizFlowPricing.FREE_PRICE_LKR)
+        assertEquals(1_990, BizFlowPricing.PREMIUM_MONTHLY_PRICE_LKR)
+        assertEquals(14_900, BizFlowPricing.PREMIUM_ANNUAL_PRICE_LKR)
+        assertEquals(1_490, BizFlowPricing.EARLY_CUSTOMER_MONTHLY_PRICE_LKR)
+        assertEquals(100, BizFlowPricing.EARLY_CUSTOMER_LIMIT)
+        assertEquals(6, BizFlowPricing.EARLY_CUSTOMER_MONTHS)
+    }
 
     @Test
     fun `legacy production API keeps existing features until subscription rollout`() {
