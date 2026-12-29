@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.AssetEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
@@ -81,6 +82,9 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     val allInventoryMovements: StateFlow<List<InventoryMovementEntity>> = repository.allInventoryMovements
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allBusinessReminders: StateFlow<List<BusinessReminderEntity>> = repository.allBusinessReminders
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allAssets: StateFlow<List<AssetEntity>> = repository.allAssets
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedYear = MutableStateFlow(LocalDate.now().year)
@@ -182,6 +186,21 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
                 .onFailure { _message.value = it.message ?: "Stock movement failed." }
         }
     }
+    fun saveAsset(item: AssetEntity) {
+        viewModelScope.launch {
+            runCatching { repository.saveAsset(item) }
+                .onSuccess { _message.value = "Asset saved." }
+                .onFailure { _message.value = "Could not save asset: " + it.message }
+        }
+    }
+    fun deleteAsset(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteAsset(id) }
+                .onSuccess { _message.value = "Asset deleted." }
+                .onFailure { _message.value = "Could not delete asset." }
+        }
+    }
+
     fun saveBusinessReminder(item: BusinessReminderEntity) {
         viewModelScope.launch { runCatching { repository.saveBusinessReminder(item) }.onSuccess { _message.value = "Reminder saved." }.onFailure { _message.value = "Could not save reminder." } }
     }
