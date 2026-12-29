@@ -500,6 +500,46 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `legacy backup without operations arrays restores to Alawala and clears newer assets`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        repository.saveCustomer(CustomerEntity(name = "Legacy Backup Customer"))
+        repository.saveAsset(
+            AssetEntity(
+                assetCode = "AST-CURRENT",
+                name = "Newer Asset",
+                quantity = 1,
+                purchasePrice = 25000.0,
+                currentValue = 20000.0
+            )
+        )
+
+        val backupManager = BackupManager(context, db, preferences)
+        val legacyRoot = org.json.JSONObject(backupManager.createBackupJsonString())
+        legacyRoot.remove("businessProfiles")
+        legacyRoot.remove("activeBusinessId")
+        legacyRoot.remove("businessAssets")
+        legacyRoot.remove("inventoryItems")
+        legacyRoot.remove("projects")
+        legacyRoot.remove("suppliers")
+        legacyRoot.remove("purchases")
+        legacyRoot.remove("businessReminders")
+        legacyRoot.remove("projectCosts")
+        legacyRoot.remove("purchaseItems")
+        legacyRoot.remove("inventoryMovements")
+        legacyRoot.getJSONArray("customers").getJSONObject(0).remove("businessId")
+
+        val restored = backupManager.restoreFromBackupJson(legacyRoot.toString()).getOrThrow()
+        assertTrue(restored.isValid)
+        assertEquals(1, repository.allCustomers.first().size)
+        assertEquals("Legacy Backup Customer", repository.allCustomers.first().single().name)
+        assertEquals(1, repository.allCustomers.first().single().businessId)
+        assertTrue("Assets absent from a legacy backup must not remain after restore", repository.allAssets.first().isEmpty())
+        assertEquals(1, preferences.preferencesFlow.first().activeBusinessId)
+    }
+
+    @Test
     fun `switching businesses isolates quotations employees attendance and finance`() = runBlocking {
         val preferences = PreferencesManager(context)
         preferences.setActiveBusinessId(1)
