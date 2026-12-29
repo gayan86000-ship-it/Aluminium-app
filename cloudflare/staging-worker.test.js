@@ -10,7 +10,12 @@ class FakeD1 {
     this.data = new Map();
     this.paymentRequests = new Map();
   }
-  async batch(statements) {\n    const results = [];\n    for (const statement of statements) results.push(await statement.run());\n    return results;\n  }\n  prepare(sql) {
+  async batch(statements) {
+    const results = [];
+    for (const statement of statements) results.push(await statement.run());
+    return results;
+  }
+  prepare(sql) {
     const db = this;
     const statement = {
       bind(...args) {
