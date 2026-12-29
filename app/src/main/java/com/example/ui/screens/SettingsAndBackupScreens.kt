@@ -535,6 +535,15 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    TextButton(
+                        onClick = { backendUrl = "https://bizflow-erp-staging-api.gayan86000.workers.dev" },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Use Isolated BizFlow Test Server") }
+                    Text(
+                        "Changing and saving the API URL disconnects the previous cloud session. The staging server uses a separate empty test database; it does not access production Alawala records.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onSaveBackendUrl(backendUrl) }, modifier = Modifier.weight(1f)) { Text("Save URL") }
                         Button(onClick = onCheckConnectivity, enabled = !isCheckingSync && !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Check API") }
