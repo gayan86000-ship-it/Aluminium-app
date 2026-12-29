@@ -347,6 +347,26 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         }
     }
 
+    fun exportReportJpg(
+        report: ReportPdfSection,
+        profile: BusinessProfileEntity,
+        onReady: (File) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching { container.reportExportGenerator.generateReportJpg(report, profile) }
+                .onSuccess(onReady)
+                .onFailure { _message.value = "Failed to export report JPG: ${it.message}" }
+        }
+    }
+
+    fun exportReportCsv(report: ReportPdfSection, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            runCatching { container.reportExportGenerator.generateReportCsv(report) }
+                .onSuccess(onReady)
+                .onFailure { _message.value = "Failed to export report CSV: ${it.message}" }
+        }
+    }
+
     fun clearMessage() {
         _message.value = null
     }
