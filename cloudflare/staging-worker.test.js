@@ -42,7 +42,7 @@ class FakeD1 {
               }
               return { success: true };
             }
-            if (sql.startsWith("UPDATE app_subscriptions")) {
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='trial'")) {
               const [started, ends, updated, user_id] = args;
               const row = db.subscriptions.get(user_id);
               if (row && row.trial_used === 0 && row.status === "free") {
