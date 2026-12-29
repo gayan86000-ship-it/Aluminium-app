@@ -328,6 +328,28 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun registerStagingCloudAccount(username: String, password: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val baseUrl = preferences.value.backendBaseUrl
+                require(baseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev")) {
+                    "New account registration is available only on the isolated BizFlow staging API."
+                }
+                val result = container.syncGateway.register(baseUrl, username, password)
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "Staging cloud account created successfully."
+                refreshSubscription()
+            }.onFailure {
+                _statusMessage.value = "Account creation failed: " + (it.message ?: "Please check the details and try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
     fun refreshSubscription() {
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
