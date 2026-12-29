@@ -999,6 +999,9 @@ class BusinessRepository(
                 require(items.all { it.description.isNotBlank() && it.quantity > 0.0 && it.unitCost >= 0.0 && it.lineTotal >= 0.0 }) {
                     "Purchase items need a description, positive quantity and non-negative costs."
                 }
+                require(items.all { kotlin.math.abs((it.quantity * it.unitCost) - it.lineTotal) <= 0.01 }) {
+                    "Each purchase line total must equal quantity multiplied by unit cost."
+                }
                 purchase.supplierId?.let { supplierId ->
                     require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) {
                         "Supplier not found for the active business"
