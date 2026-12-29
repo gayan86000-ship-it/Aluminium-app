@@ -54,6 +54,7 @@ fun AssetRegisterScreen(
     currencyCode: String,
     onSave: (AssetEntity) -> Unit,
     onDelete: (Long) -> Unit,
+    readOnly: Boolean = false,
     onBack: () -> Unit
 ) {
     var search by remember { mutableStateOf("") }
@@ -71,10 +72,12 @@ fun AssetRegisterScreen(
             title = { Text("Asset Management") },
             navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
             actions = {
-                FilledTonalButton(onClick = { editing = null; showEditor = true }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add Asset")
+                if (!readOnly) {
+                    FilledTonalButton(onClick = { editing = null; showEditor = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add Asset")
+                    }
                 }
             }
         )
@@ -84,6 +87,18 @@ fun AssetRegisterScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (readOnly) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(
+                            "Premium feature — existing asset records remain available to view. Start or renew Premium to add, edit or delete assets.",
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
             item {
                 Text("FIXED ASSETS", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text("Asset register and valuation overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -114,7 +129,7 @@ fun AssetRegisterScreen(
                             Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text("No assets found", fontWeight = FontWeight.Bold)
                             Text("Add chairs, desks, tools, machines and other business assets.")
-                            Button(onClick = { editing = null; showEditor = true }) { Text("Add first asset") }
+                            if (!readOnly) Button(onClick = { editing = null; showEditor = true }) { Text("Add first asset") }
                         }
                     }
                 }
@@ -127,9 +142,11 @@ fun AssetRegisterScreen(
                                     Text(asset.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Text(asset.assetCode.ifBlank { "No asset code" } + " • " + asset.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                                 }
-                                Row {
-                                    IconButton(onClick = { editing = asset; showEditor = true }) { Icon(Icons.Default.Edit, contentDescription = "Edit asset") }
-                                    IconButton(onClick = { onDelete(asset.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete asset") }
+                                if (!readOnly) {
+                                    Row {
+                                        IconButton(onClick = { editing = asset; showEditor = true }) { Icon(Icons.Default.Edit, contentDescription = "Edit asset") }
+                                        IconButton(onClick = { onDelete(asset.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete asset") }
+                                    }
                                 }
                             }
                             Divider()
@@ -153,7 +170,7 @@ fun AssetRegisterScreen(
         }
     }
 
-    if (showEditor) {
+    if (showEditor && !readOnly) {
         AssetEditorDialog(
             initial = editing,
             currencyCode = currencyCode,
