@@ -80,8 +80,19 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 7. Never store card numbers or CVV in BizFlow. Let the payment provider handle card entry.
 8. Refunds, cancellations, failed renewals, grace periods, invoices/receipts and customer notifications need explicit policies before public billing.
 
-### Not yet decided
-- BizFlow Free/Premium/Business prices and billing periods.
+### Approved proposed launch pricing (owner-selected)
+
+The initial customer-facing pricing decision is:
+- Free: LKR 0 forever.
+- Premium monthly: LKR 1,990 per month.
+- Premium annual: LKR 14,900 per year.
+- Early-customer offer: first 100 eligible paying customers receive the first 6 monthly billing periods at LKR 1,490 per month. The offer is limited to the first 100 qualifying accounts, applies only to monthly billing, and must be clearly shown before checkout. Do not silently convert an annual plan or change an existing customer's agreed price.
+- The 7-day Premium trial remains separate, free and non-renewing. Trial does not require a payment card.
+- Prices are customer-facing proposed launch prices; gateway fees/taxes and any legally required tax treatment must be checked before checkout is enabled.
+- Show the billing period, amount due now, renewal amount/date, cancellation instructions and refund policy before the user confirms payment.
+- No automatic recurring charge until the customer has explicitly opted in and the chosen merchant plan/provider supports it. Until then, use user-initiated payment and verified server-side payment confirmation.
+
+### Still to be decided
 - Whether to use PayHere or WEBXPAY.
 - Merchant account and live credentials.
 - Official BizFlow WhatsApp support number.
