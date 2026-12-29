@@ -82,6 +82,7 @@ import com.example.ui.screens.InvoiceEditorScreen
 import com.example.ui.screens.InvoicePreviewScreen
 import com.example.ui.screens.MonthlyPayrollReportScreen
 import com.example.ui.screens.PayrollHubScreen
+import com.example.ui.screens.PremiumAccessRequiredScreen
 import com.example.ui.screens.QuotationEditorScreen
 import com.example.ui.screens.QuotationPreviewScreen
 import com.example.ui.screens.ReportsScreen
@@ -742,15 +743,22 @@ fun AppNavigation(
                             arguments = listOf(navArgument("attendanceId") { type = NavType.LongType; defaultValue = -1L })
                         ) { entry ->
                             val attId = entry.arguments?.getLong("attendanceId")?.takeIf { it > 0L }
-                            DailyAttendanceScreen(
-                                editAttendanceId = attId,
-                                employees = allEmployees,
-                                currencyCode = profile.currencyCode,
-                                loadAttendanceById = peopleFinanceViewModel::getAttendanceById,
-                                findExistingByDate = peopleFinanceViewModel::findExistingAttendance,
-                                onSaveAttendance = peopleFinanceViewModel::saveAttendance,
-                                onBack = { navController.popBackStack() }
-                            )
+                            if (premiumFeaturesEnabled) {
+                                DailyAttendanceScreen(
+                                    editAttendanceId = attId,
+                                    employees = allEmployees,
+                                    currencyCode = profile.currencyCode,
+                                    loadAttendanceById = peopleFinanceViewModel::getAttendanceById,
+                                    findExistingByDate = peopleFinanceViewModel::findExistingAttendance,
+                                    onSaveAttendance = peopleFinanceViewModel::saveAttendance,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            } else {
+                                PremiumAccessRequiredScreen(
+                                    featureName = "Daily Attendance",
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
                         }
 
                         composable(Routes.MONTHLY_PAYROLL) {
@@ -825,7 +833,7 @@ fun AppNavigation(
         }
     }
 
-    if (showQuickAdvanceDialog) {
+    if (showQuickAdvanceDialog && premiumFeaturesEnabled) {
         QuickAdvanceDialog(
             employees = allEmployees,
             onDismiss = { showQuickAdvanceDialog = false },
