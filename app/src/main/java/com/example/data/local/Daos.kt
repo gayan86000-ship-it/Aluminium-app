@@ -486,6 +486,21 @@ interface BusinessOperationsDao {
     @Query("DELETE FROM business_reminders WHERE id = :id")
     suspend fun deleteReminder(id: Long)
 
+    @Query("SELECT * FROM business_assets WHERE businessId = :businessId ORDER BY name COLLATE NOCASE, id")
+    fun observeAssetsForBusiness(businessId: Int): Flow<List<AssetEntity>>
+    @Query("SELECT * FROM business_assets ORDER BY id")
+    suspend fun getAssets(): List<AssetEntity>
+    @Query("SELECT * FROM business_assets WHERE id = :id AND businessId = :businessId")
+    suspend fun getAssetForBusiness(id: Long, businessId: Int): AssetEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAsset(item: AssetEntity): Long
+    @Update
+    suspend fun updateAsset(item: AssetEntity)
+    @Query("DELETE FROM business_assets WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteAssetForBusiness(id: Long, businessId: Int)
+    @Query("DELETE FROM business_assets")
+    suspend fun deleteAllAssets()
+
     @Query("DELETE FROM purchase_items")
     suspend fun deleteAllPurchaseItems()
     @Query("DELETE FROM inventory_movements")
