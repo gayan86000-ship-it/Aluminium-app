@@ -293,8 +293,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveBackendUrl(url: String) {
         viewModelScope.launch {
-            prefs.setBackendUrl(url)
-            _statusMessage.value = "Sync URL updated."
+            val previousUrl = preferences.value.backendBaseUrl.trimEnd('/')
+            val nextUrl = url.trim().trimEnd('/')
+            if (nextUrl.isNotBlank() && nextUrl != previousUrl) {
+                val token = cloudSessionStore.readToken()
+                if (!token.isNullOrBlank()) {
+                    runCatching { container.syncGateway.logout(previousUrl, token) }
+                }
+                cloudSessionStore.clearToken()
+                prefs.setCloudUsername("")
+                _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+            }
+            prefs.setBackendUrl(nextUrl)
+            _statusMessage.value = if (nextUrl != previousUrl) {
+                "Cloud API URL updated. Connect again to the selected server."
+            } else {
+                "Sync URL updated."
+            }
         }
     }
 
