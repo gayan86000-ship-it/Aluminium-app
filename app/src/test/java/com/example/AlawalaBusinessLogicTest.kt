@@ -189,6 +189,26 @@ class AlawalaBusinessLogicTest {
             )
         )
         assertTrue("Purchase payment cannot exceed the purchase total", invalidPurchase.isFailure)
+
+        val inconsistentPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                subtotal = 1000.0,
+                discount = 100.0,
+                totalAmount = 950.0,
+                paidAmount = 0.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 1.0,
+                    unitCost = 1000.0,
+                    lineTotal = 1000.0
+                )
+            )
+        )
+        assertTrue("Purchase subtotal and discount must reconcile with item lines and total", inconsistentPurchase.isFailure)
         assertTrue(repository.allInventoryItems.first().isEmpty())
         assertTrue(repository.allPurchases.first().isEmpty())
     }
