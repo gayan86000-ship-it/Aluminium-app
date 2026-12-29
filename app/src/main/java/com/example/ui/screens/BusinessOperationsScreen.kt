@@ -187,13 +187,20 @@ fun BusinessOperationsScreen(
                     if (projects.isEmpty()) item { EmptyOperationsCard("Create a project for each customer job.") }
                     items(projects, key = { it.id }) { p ->
                         val spent = costs.filter { it.projectId == p.id }.sumOf { it.amount }
+                        val estimatedProfit = p.quotedAmount - spent
+                        val estimatedMargin = if (p.quotedAmount > 0.0) estimatedProfit / p.quotedAmount * 100.0 else null
                         Card {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(p.name, fontWeight = FontWeight.Bold)
                                 Text(p.customerName + " • " + p.location)
                                 Text("Status: " + p.status + " • Due: " + (p.dueDateMillis?.let { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Not set"))
-                                Text("Quoted: " + p.quotedAmount + " " + currencyCode + " • Recorded costs: " + spent + " " + currencyCode)
-                                Text("Estimated balance: " + (p.quotedAmount - spent) + " " + currencyCode, color = if (p.quotedAmount - spent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                Text("Quoted: " + Formatters.formatCurrency(p.quotedAmount, currencyCode) + " • Recorded costs: " + Formatters.formatCurrency(spent, currencyCode))
+                                Text(
+                                    "Estimated profit: " + Formatters.formatCurrency(estimatedProfit, currencyCode) +
+                                        (estimatedMargin?.let { " • Margin: " + String.format(java.util.Locale.getDefault(), "%.1f%%", it) } ?: " • Margin: —"),
+                                    color = if (estimatedProfit >= 0.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                                 if (!readOnly) Row { TextButton(onClick = { onSaveProject(p.copy(status = when (p.status) { "PENDING" -> "STARTED"; "STARTED" -> "IN_PROGRESS"; "IN_PROGRESS" -> "COMPLETED"; else -> "PENDING" })) }) { Text("Next Status") }; TextButton(onClick = { projectId = p.id; resetForm("cost"); projectId = p.id }) { Text("Add Cost") }; TextButton(onClick = { onDeleteProject(p.id) }) { Text("Delete") } }
                             }
                         }
