@@ -103,7 +103,7 @@ object SubscriptionEntitlements {
             effectivePlan = if (premiumEnabled) SubscriptionPlan.PREMIUM else SubscriptionPlan.FREE,
             isTrial = activeTrial,
             canStartTrial = !premiumEnabled &&
-                snapshot.status != SubscriptionStatus.EXPIRED &&
+                snapshot.status == SubscriptionStatus.FREE &&
                 snapshot.trialAvailable,
             trialRemainingMillis = remaining,
             premiumFeaturesEnabled = premiumEnabled
