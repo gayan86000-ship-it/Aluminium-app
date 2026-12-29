@@ -99,6 +99,10 @@ class AlawalaBusinessLogicTest {
         )
         assertEquals(1, repository.allAssets.first().size)
         assertEquals(50000.0, repository.allAssets.first().sumOf { it.purchasePrice * it.quantity }, 0.01)
+        val duplicateCodeAttempt = runCatching {
+            repository.saveAsset(AssetEntity(assetCode = "ast-0001", name = "Duplicate Chair", quantity = 1, purchasePrice = 1000.0, currentValue = 900.0))
+        }
+        assertTrue("Asset codes must be unique within one business, ignoring case", duplicateCodeAttempt.isFailure)
 
         preferences.setActiveBusinessId(2)
         assertTrue(repository.allAssets.first().isEmpty())
