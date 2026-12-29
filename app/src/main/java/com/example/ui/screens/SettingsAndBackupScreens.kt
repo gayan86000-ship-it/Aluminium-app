@@ -193,7 +193,11 @@ fun SettingsScreen(
 
         item {
             val access = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it) }
-            val planLabel = if (access?.effectivePlan == SubscriptionPlan.PREMIUM) "Premium" else "Free"
+            val planLabel = when {
+                subscriptionSnapshot?.serverVerified != true -> "Not verified"
+                access?.effectivePlan == SubscriptionPlan.PREMIUM -> "Premium"
+                else -> "Free"
+            }
             val trialDays = access?.trialRemainingMillis?.let { remaining ->
                 ((remaining + 86_399_999L) / 86_400_000L).toInt()
             } ?: 0
@@ -216,7 +220,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         !subscriptionSnapshot.serverVerified -> Text(
-                            "The server has not verified this plan. Premium features remain locked until verification succeeds.",
+                            "The server has not verified this plan. Premium access cannot be activated until verification succeeds.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
