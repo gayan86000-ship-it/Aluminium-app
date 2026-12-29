@@ -200,8 +200,9 @@ fun ReportsScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
                     onClick = {
                         onExportJpg(reportSection, profile) { file ->
                             ShareHelper.shareImageJpg(context, file, "${reportSection.title} JPG")
@@ -224,6 +225,7 @@ fun ReportsScreen(
                     Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("CSV")
+                    }
                 }
             }
 
