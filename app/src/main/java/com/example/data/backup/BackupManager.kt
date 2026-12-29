@@ -7,6 +7,7 @@ import com.example.data.local.AlawalaDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.local.AttendanceEntity
 import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.AssetEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
@@ -82,6 +83,7 @@ class BackupManager(
         val purchaseItems = ops.getPurchaseItems()
         val inventoryMovements = ops.getInventoryMovements()
         val reminders = ops.getReminders()
+        val assets = ops.getAssets()
 
         val root = JSONObject().apply {
             put("appIdentifier", APP_IDENTIFIER)
@@ -382,6 +384,16 @@ class BackupManager(
                     put("dueAtMillis", x.dueAtMillis); put("relatedProjectId", x.relatedProjectId ?: JSONObject.NULL)
                     put("relatedCustomerId", x.relatedCustomerId ?: JSONObject.NULL); put("isCompleted", x.isCompleted)
                     put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
+                }) }
+            })
+            put("businessAssets", JSONArray().apply {
+                assets.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("assetCode", x.assetCode)
+                    put("name", x.name); put("category", x.category); put("location", x.location)
+                    put("quantity", x.quantity); put("condition", x.condition)
+                    put("acquisitionDateMillis", x.acquisitionDateMillis)
+                    put("purchasePrice", x.purchasePrice); put("currentValue", x.currentValue)
+                    put("notes", x.notes); put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
                 }) }
             })
         }
@@ -695,7 +707,7 @@ class BackupManager(
                 }
 
 
-                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders")
+                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders") || root.has("businessAssets")
                 val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
                     SupplierEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
@@ -720,6 +732,24 @@ class BackupManager(
                 val reminders = parseArray(root.optJSONArray("businessReminders") ?: JSONArray()) { o ->
                     BusinessReminderEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), title=o.optString("title"), description=o.optString("description"), reminderType=o.optString("reminderType", "GENERAL"), dueAtMillis=o.optLong("dueAtMillis"), relatedProjectId=if(o.isNull("relatedProjectId")) null else o.optLong("relatedProjectId"), relatedCustomerId=if(o.isNull("relatedCustomerId")) null else o.optLong("relatedCustomerId"), isCompleted=o.optBoolean("isCompleted", false), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
+                val assets = parseArray(root.optJSONArray("businessAssets") ?: JSONArray()) { o ->
+                    AssetEntity(
+                        id = o.optLong("id"),
+                        businessId = o.optInt("businessId", 1),
+                        assetCode = o.optString("assetCode"),
+                        name = o.optString("name"),
+                        category = o.optString("category", "Equipment"),
+                        location = o.optString("location"),
+                        quantity = o.optInt("quantity", 1),
+                        condition = o.optString("condition", "GOOD"),
+                        acquisitionDateMillis = o.optLong("acquisitionDateMillis"),
+                        purchasePrice = o.optDouble("purchasePrice", 0.0),
+                        currentValue = o.optDouble("currentValue", 0.0),
+                        notes = o.optString("notes"),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt")
+                    )
+                }
 
                 validateRestoreTenantIntegrity(
                     profiles = profiles,
@@ -740,13 +770,15 @@ class BackupManager(
                     purchases = purchases,
                     purchaseItems = purchaseItems,
                     movements = movements,
-                    reminders = reminders
+                    reminders = reminders,
+                    assets = assets
                 )
 
                 db.withTransaction {
                     db.financeDao().deleteAll()
                     if (hasOperationsData) {
                         db.businessOperationsDao().deleteAllBusinessOperations()
+                        db.businessOperationsDao().deleteAllAssets()
                     }
                     db.financialPositionDao().deleteAll()
                     db.attendanceDao().deleteAll()
@@ -776,6 +808,7 @@ class BackupManager(
                         if (purchaseItems.isNotEmpty()) db.businessOperationsDao().insertPurchaseItems(purchaseItems)
                         movements.forEach { db.businessOperationsDao().insertInventoryMovement(it) }
                         reminders.forEach { db.businessOperationsDao().insertReminder(it) }
+                        assets.forEach { db.businessOperationsDao().insertAsset(it) }
                     }
                 }
                 val restoredActiveId = root.optInt("activeBusinessId", 1)
@@ -811,7 +844,8 @@ class BackupManager(
         purchases: List<PurchaseEntity>,
         purchaseItems: List<PurchaseItemEntity>,
         movements: List<InventoryMovementEntity>,
-        reminders: List<BusinessReminderEntity>
+        reminders: List<BusinessReminderEntity>,
+        assets: List<AssetEntity>
     ) {
         require(profiles.isNotEmpty()) { "Backup must contain at least one business profile." }
         val profileIds = profiles.map { it.id }
@@ -865,6 +899,7 @@ class BackupManager(
         requireUniqueIds("purchase item", purchaseItems) { it.id }
         requireUniqueIds("inventory movement", movements) { it.id }
         requireUniqueIds("business reminder", reminders) { it.id }
+        requireUniqueIds("business asset", assets) { it.id }
 
         requireKnownBusinesses("customer", customers) { it.businessId }
         requireKnownBusinesses("invoice", invoices) { it.businessId }
@@ -884,6 +919,10 @@ class BackupManager(
         requireKnownBusinesses("purchase item", purchaseItems) { it.businessId }
         requireKnownBusinesses("inventory movement", movements) { it.businessId }
         requireKnownBusinesses("business reminder", reminders) { it.businessId }
+        requireKnownBusinesses("business asset", assets) { it.businessId }
+        require(assets.all { it.name.isNotBlank() && it.quantity > 0 && it.purchasePrice >= 0.0 && it.currentValue >= 0.0 }) {
+            "Backup contains an invalid asset record."
+        }
 
         val customerBusinesses = customers.associate { it.id to it.businessId }
         val invoiceBusinesses = invoices.associate { it.id to it.businessId }
