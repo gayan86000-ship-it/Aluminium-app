@@ -658,7 +658,8 @@ fun AppNavigation(
                                 onRecordPayment = documentsViewModel::recordPayment,
                                 onDeletePayment = documentsViewModel::deletePayment,
                                 onGenerateJpg = documentsViewModel::generateInvoiceJpg,
-                                onGeneratePdf = documentsViewModel::generateInvoicePdf
+                                onGeneratePdf = documentsViewModel::generateInvoicePdf,
+                                canUseWhatsAppShare = premiumFeaturesEnabled
                             )
                         }
 
@@ -684,7 +685,8 @@ fun AppNavigation(
                                     }
                                 },
                                 onGenerateJpg = documentsViewModel::generateQuotationJpg,
-                                onGeneratePdf = documentsViewModel::generateQuotationPdf
+                                onGeneratePdf = documentsViewModel::generateQuotationPdf,
+                                canUseWhatsAppShare = premiumFeaturesEnabled
                             )
                         }
 
