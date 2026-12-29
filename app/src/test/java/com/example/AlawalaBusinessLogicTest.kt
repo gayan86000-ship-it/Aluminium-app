@@ -209,6 +209,24 @@ class AlawalaBusinessLogicTest {
             )
         )
         assertTrue("Purchase subtotal and discount must reconcile with item lines and total", inconsistentPurchase.isFailure)
+
+        val mismatchedLineTotal = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierName = "Test supplier",
+                subtotal = 1000.0,
+                totalAmount = 1000.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0,
+                    description = "Aluminium profile",
+                    quantity = 2.0,
+                    unitCost = 500.0,
+                    lineTotal = 900.0
+                )
+            )
+        )
+        assertTrue("Each purchase line total must equal quantity multiplied by unit cost", mismatchedLineTotal.isFailure)
         assertTrue(repository.allInventoryItems.first().isEmpty())
         assertTrue(repository.allPurchases.first().isEmpty())
     }
