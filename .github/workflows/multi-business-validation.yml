@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run subscription API tests
-        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js
+        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/payment-api.test.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
