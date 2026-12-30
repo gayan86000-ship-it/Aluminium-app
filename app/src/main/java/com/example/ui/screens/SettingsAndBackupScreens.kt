@@ -152,7 +152,9 @@ fun SettingsScreen(
     var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
     var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
     var cloudUsername by remember(preferences.cloudUsername) { mutableStateOf(preferences.cloudUsername) }
-    var cloudPassword by remember { mutableStateOf("") }\n    var cloudEmail by remember { mutableStateOf("") }\n    var cloudEmailCode by remember { mutableStateOf("") }
+    var cloudPassword by remember { mutableStateOf("") }
+    var cloudEmail by remember { mutableStateOf("") }
+    var cloudEmailCode by remember { mutableStateOf("") }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
