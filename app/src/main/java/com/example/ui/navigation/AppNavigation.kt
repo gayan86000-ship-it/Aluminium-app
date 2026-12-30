@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Badge
@@ -38,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -160,6 +162,24 @@ private val mainTabs = listOf(
     BottomNavTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
+private val mobileTabs = listOf(
+    mainTabs[0],
+    mainTabs[1],
+    mainTabs[2],
+    mainTabs[4]
+)
+
+private val mobileMoreTabs = listOf(
+    BottomNavTab(Routes.PAYROLL, "Payroll & Attendance", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
+    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Business Operations", Icons.Filled.Work, Icons.Outlined.Work, "nav_work"),
+    BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
+    BottomNavTab(Routes.FINANCIAL_STATEMENTS, "Financial Statements", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_financial_statements"),
+    BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
+    BottomNavTab(Routes.ACCOUNTS_MENU, "Accounts", Icons.Filled.People, Icons.Outlined.People, "nav_accounts"),
+    BottomNavTab(Routes.BACKUP_RESTORE, "Backup & Restore", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore"),
+    BottomNavTab(Routes.SETTINGS, "Admin & Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
+)
+
 @Composable
 fun AppNavigation(
     mainViewModel: MainViewModel,
@@ -215,6 +235,7 @@ fun AppNavigation(
     var openAddCustomerDialog by remember { mutableStateOf(false) }
     var openAddEmployeeDialog by remember { mutableStateOf(false) }
     var showQuickAdvanceDialog by remember { mutableStateOf(false) }
+    var showMobileMenu by remember { mutableStateOf(false) }
 
     val allCustomers by peopleFinanceViewModel.allCustomers.collectAsStateWithLifecycle()
     val allEmployees by peopleFinanceViewModel.allEmployees.collectAsStateWithLifecycle()
@@ -255,32 +276,78 @@ fun AppNavigation(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (isMainTabRoute && !useNavigationRail) {
-                    NavigationBar(
-                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
-                        mainTabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                if (isMainTabRoute && !useNavigationRail && !useDesktopNavigation) {
+                    Column {
+                        NavigationBar(
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            mobileTabs.forEach { tab ->
+                                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { showMobileMenu = false; navigateToTab(tab.route) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = tab.label,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier.testTag(tab.tag)
+                                )
+                            }
+                            val moreSelected = showMobileMenu || mobileMoreTabs.any { tab ->
+                                currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            }
                             NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.label,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                modifier = Modifier.testTag(tab.tag)
+                                selected = moreSelected,
+                                onClick = { showMobileMenu = true },
+                                icon = { Icon(Icons.Filled.Menu, contentDescription = "More modules") },
+                                label = { Text("More", fontSize = 11.sp, maxLines = 1) },
+                                modifier = Modifier.testTag("nav_more")
                             )
+                        }
+                        if (showMobileMenu) {
+                            ModalBottomSheet(onDismissRequest = { showMobileMenu = false }) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "WORKSPACE MODULES",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
+                                    )
+                                    mobileMoreTabs.forEach { tab ->
+                                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                        NavigationDrawerItem(
+                                            selected = selected,
+                                            onClick = {
+                                                showMobileMenu = false
+                                                navigateToTab(tab.route)
+                                            },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                    contentDescription = tab.label
+                                                )
+                                            },
+                                            label = { Text(tab.label, maxLines = 1) },
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag(tab.tag)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                }
+                            }
                         }
                     }
                 }
