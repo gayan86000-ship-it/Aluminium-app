@@ -34,6 +34,7 @@ data class SubscriptionSnapshot(
     val plan: SubscriptionPlan = SubscriptionPlan.FREE,
     val status: SubscriptionStatus = SubscriptionStatus.FREE,
     val trialEndsAtMillis: Long? = null,
+    val premiumUntilMillis: Long? = null,
     val serverTimeMillis: Long? = null,
     val verifiedAtMillis: Long? = null,
     val trialAvailable: Boolean = false,
@@ -112,7 +113,8 @@ object SubscriptionEntitlements {
             trustedServerNowMillis < snapshot.trialEndsAtMillis
 
         val paidPremium = snapshot.plan == SubscriptionPlan.PREMIUM &&
-            snapshot.status == SubscriptionStatus.ACTIVE
+            snapshot.status == SubscriptionStatus.ACTIVE &&
+            (snapshot.premiumUntilMillis == null || trustedServerNowMillis < snapshot.premiumUntilMillis)
 
         val premiumEnabled = activeTrial || paidPremium
         val remaining = if (activeTrial) {
@@ -137,7 +139,7 @@ object SubscriptionEntitlements {
 }
 
 
-/** Customer-facing launch prices. Checkout remains disabled until a verified gateway is configured. */
+/** Customer-facing launch prices. Premium bank-transfer requests are server-priced and require owner approval. */
 object BizFlowPricing {
     const val FREE_PRICE_LKR = 0
     const val PREMIUM_MONTHLY_PRICE_LKR = 999
