@@ -4,16 +4,17 @@ The staging Worker supports email verification and email delivery of a saved clo
 
 ## Required secrets and sender
 
-Configure outbound email on the **BizFlow staging Worker only**. The Worker prefers the native Cloudflare Email Service binding and supports Resend as a fallback.
+Configure outbound email on the **BizFlow staging Worker only**. The Worker supports Resend and the native Cloudflare Email Service binding. It uses Resend when `RESEND_API_KEY` is configured; otherwise it can use the `EMAIL` binding.
 
-Preferred Cloudflare setup:
+Resend option (recommended for account-specific recipients):
+- Set `RESEND_API_KEY` to the Resend API key.
+- Verify the sending domain in Resend and use a sender address from that domain for `BIZFLOW_EMAIL_FROM`.
+
+Cloudflare Email Service option:
 - Onboard the sending domain in Cloudflare Email Service and complete its SPF/DKIM DNS verification.
 - Add a Worker `send_email` binding named `EMAIL`.
-- Set `BIZFLOW_EMAIL_FROM` to a sender address on that onboarded domain, for example `BizFlow ERP <backups@your-verified-domain.example>`. Replace the example with the actual verified sender.
-
-Optional Resend fallback:
-- Set `RESEND_API_KEY` to the Resend API key.
-- Use a sender address verified in Resend for `BIZFLOW_EMAIL_FROM`.
+- Set `BIZFLOW_EMAIL_FROM` to a sender address on that onboarded domain.
+- Check the account's recipient eligibility before relying on this option. The current Cloudflare account reports `recipient_mode=verified_only`, so app-verified recipients may still need to be verified as Cloudflare destination addresses.
 
 Never commit API keys to this repository.
 
@@ -44,7 +45,7 @@ This runs daily at 18:30 UTC (00:00 Sri Lanka time). It emails each account that
 ## Deployment and verification checklist
 
 - Apply migration 0007 to the staging D1 database.
-- Configure the native `EMAIL` binding and `BIZFLOW_EMAIL_FROM`, or configure `RESEND_API_KEY` plus `BIZFLOW_EMAIL_FROM` for the fallback.
+- Configure `RESEND_API_KEY` plus `BIZFLOW_EMAIL_FROM` (recommended), or configure the native `EMAIL` binding plus `BIZFLOW_EMAIL_FROM` after confirming recipient eligibility.
 - Configure the Cron Trigger above.
 - Deploy only the staging Worker after reviewing the target Worker and D1 bindings.
 - Verify one test account receives a verification code.
