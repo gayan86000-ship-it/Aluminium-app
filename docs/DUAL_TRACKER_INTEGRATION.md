@@ -78,9 +78,9 @@ All routes require an authenticated session and verified allowlisted owner email
 
 ## Current truthful status
 - Existing Markdown checklist: available in this repository.
-- Android visual financial charts: committed on the feature branch; CI for that exact commit has not yet been observed.
-- In-app Development Tracker: not implemented.
-- Shared D1 task/status API: not implemented.
-- ChatGPT MCP/Action bridge: not implemented or connected.
-- Automatic GitHub-to-tracker status sync: not implemented.
+- Shared task D1 schema, stable task catalogue, owner-only Worker API, hashed/revocable MCP token storage, and a separate MCP server source file are committed to the feature branch.
+- These source changes are not live: migrations 0005/0006 are not applied and neither Worker has been deployed for this tracker.
+- Android in-app Tracker UI and ChatGPT deep-link handoff are not implemented yet.
+- GitHub Actions evidence ingestion is not implemented. MCP-submitted verification metadata is explicitly untrusted and does not mark tasks completed.
+- ChatGPT custom MCP connection availability is account/workspace dependent. Current OpenAI Help Center states custom MCP connections are available on ChatGPT Business and Enterprise/Edu, and connection setup is web-only; this user's current Free plan may not be eligible. Do not promise a direct connection until the Plugins page confirms availability.
 - No staging migration or Worker deployment has been performed for this tracker.
