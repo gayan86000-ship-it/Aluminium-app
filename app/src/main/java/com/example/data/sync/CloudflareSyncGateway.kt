@@ -34,6 +34,11 @@ data class AdminPayment(
     val amountLkr: Int, val payerName: String, val transferReference: String,
     val paymentDate: String, val status: String
 )
+data class AdminAuditEvent(
+    val id: String, val action: String, val targetUserId: String?,
+    val targetPaymentId: String?, val detailsJson: String?,
+    val createdAtMillis: Long, val actorUsername: String?
+)
 data class CustomerPaymentRequest(
     val id: String, val billingPeriod: String, val amountLkr: Int,
     val payerName: String, val transferReference: String, val paymentDate: String,
@@ -275,6 +280,25 @@ class CloudflareSyncGateway {
                         emailVerified = row.optLong("email_verified_at_ms") > 0L,
                         premiumCode = row.optString("premium_code").takeIf { it.isNotBlank() },
                         plan = row.optString("plan", "free"), status = row.optString("status", "free")
+                    )
+                }
+            }
+        }
+
+    suspend fun fetchAdminAuditEvents(baseUrl: String, token: String): List<AdminAuditEvent> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/admin/audit", "GET", token = token)
+                .optJSONArray("events") ?: org.json.JSONArray()
+            (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    AdminAuditEvent(
+                        id = row.optString("id"),
+                        action = row.optString("action"),
+                        targetUserId = row.optString("target_user_id").takeIf { it.isNotBlank() },
+                        targetPaymentId = row.optString("target_payment_id").takeIf { it.isNotBlank() },
+                        detailsJson = row.optString("details_json").takeIf { it.isNotBlank() },
+                        createdAtMillis = row.optLong("created_at_ms"),
+                        actorUsername = row.optString("actor_username").takeIf { it.isNotBlank() }
                     )
                 }
             }
