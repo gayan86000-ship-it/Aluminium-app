@@ -16,6 +16,7 @@ import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
 import com.example.data.sync.AdminPayment
+import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionSnapshot
@@ -129,6 +130,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
     private val _adminPayments = MutableStateFlow<List<AdminPayment>>(emptyList())
     val adminPayments: StateFlow<List<AdminPayment>> = _adminPayments.asStateFlow()
+    private val _customerPaymentRequests = MutableStateFlow<List<CustomerPaymentRequest>>(emptyList())
+    val customerPaymentRequests: StateFlow<List<CustomerPaymentRequest>> = _customerPaymentRequests.asStateFlow()
     private val _trackerTasks = MutableStateFlow<List<TrackerTask>>(emptyList())
     val trackerTasks: StateFlow<List<TrackerTask>> = _trackerTasks.asStateFlow()
     private val _trackerSummary = MutableStateFlow<TrackerSummary?>(null)
@@ -498,6 +501,35 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                     subscriptionVerifiedAtElapsedRealtime = null
                 }
                 _statusMessage.value = "Could not check subscription: " + (it.message ?: "Please try again.")
+            }
+            _isSubscriptionBusy.value = false
+        }
+    }
+
+    fun refreshCustomerPaymentRequests() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) { _customerPaymentRequests.value = emptyList(); return@launch }
+            runCatching { container.syncGateway.fetchMyPaymentRequests(preferences.value.backendBaseUrl, token) }
+                .onSuccess { _customerPaymentRequests.value = it }
+                .onFailure { _statusMessage.value = "Could not load payment requests: " + (it.message ?: "Please try again.") }
+        }
+    }
+
+    fun submitPremiumPaymentRequest(billingPeriod: String, payerName: String, reference: String, paymentDate: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account before submitting a payment."; return@launch }
+            _isSubscriptionBusy.value = true
+            runCatching {
+                container.syncGateway.submitPremiumPaymentRequest(
+                    preferences.value.backendBaseUrl, token, billingPeriod, payerName, reference, paymentDate
+                )
+            }.onSuccess {
+                _statusMessage.value = "Bank transfer request submitted: LKR ${it.amountLkr}. It will remain pending until the owner verifies the transfer."
+                refreshCustomerPaymentRequests()
+            }.onFailure {
+                _statusMessage.value = "Could not submit payment request: " + (it.message ?: "Please check the details.")
             }
             _isSubscriptionBusy.value = false
         }
