@@ -198,16 +198,29 @@ fun SettingsScreen(
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val languageOptions = listOf(
+                        "en" to "English", "si" to "සිංහල", "ta" to "தமிழ்", "hi" to "हिन्दी",
+                        "ar" to "العربية", "fr" to "Français", "es" to "Español", "de" to "Deutsch",
+                        "pt" to "Português", "it" to "Italiano", "zh" to "中文", "ja" to "日本語",
+                        "ko" to "한국어", "ru" to "Русский", "tr" to "Türkçe", "ms" to "Bahasa Melayu",
+                        "id" to "Bahasa Indonesia", "th" to "ไทย", "bn" to "বাংলা", "ur" to "اردو",
+                        "nl" to "Nederlands", "vi" to "Tiếng Việt", "pl" to "Polski",
+                        "sv" to "Svenska", "ne" to "नेपाली"
+                    )
+                    val selectedLanguage = languageOptions.firstOrNull { it.first == preferences.appLanguage }?.second ?: "English"
                     Text("App Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(if (preferences.appLanguage == "si") "සිංහල" else "English", style = MaterialTheme.typography.bodyMedium)
                     androidx.compose.material3.OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (preferences.appLanguage == "si") "සිංහල" else "English")
+                        Text(selectedLanguage)
                     }
                     DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("English") }, onClick = { onSetAppLanguage("en"); languageMenuExpanded = false })
-                        DropdownMenuItem(text = { Text("සිංහල") }, onClick = { onSetAppLanguage("si"); languageMenuExpanded = false })
+                        languageOptions.forEach { (code, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = { onSetAppLanguage(code); languageMenuExpanded = false }
+                            )
+                        }
                     }
-                    Text("Language preference is saved on this device. Full screen translation is being added in the localization stage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Choose from 25 languages. Full interface translations are being added progressively.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
