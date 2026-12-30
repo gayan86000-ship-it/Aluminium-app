@@ -68,6 +68,12 @@ object ReminderNotificationScheduler {
 internal fun reminderPendingIntentData(reminderId: Long): String =
     "bizflow-reminder://reminder/$reminderId"
 
+/**
+ * SQLite-generated reminder IDs remain within the Int range in normal app use.
+ * Using the low 32 bits avoids the much more frequent XOR collisions from Long.hashCode().
+ */
+internal fun reminderNotificationId(reminderId: Long): Int = reminderId.toInt()
+
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -101,6 +107,6 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setContentIntent(openApp)
             .build()
-        NotificationManagerCompat.from(context).notify(intent.getLongExtra("reminder_id", 0L).hashCode(), notification)
+        NotificationManagerCompat.from(context).notify(reminderNotificationId(intent.getLongExtra("reminder_id", 0L)), notification)
     }
 }
