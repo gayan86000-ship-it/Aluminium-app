@@ -19,9 +19,21 @@ async function sendBackup(env,userId) {
 
 
 async function sendSamagiBackupEmail(env,backup){if(!backup||backup.app!=='samagi-welfare'||backup.format_version!==1||!backup.data||typeof backup.data!=='object')throw new Error('Invalid Samagi backup payload');if(!env.RESEND_API_KEY)throw new Error('Email sender is not configured');const content=JSON.stringify(backup,null,2);if(content.length>6500000)throw new Error('Backup file too large');const bytes=new TextEncoder().encode(content);let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));const stamp=new Date().toISOString().slice(0,10);const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:'Alawala Aluminium <onboarding@resend.dev>',to:['gayan75000@gmail.com'],subject:'Samagi Welfare Society — Data Backup '+stamp,text:'Attached is the latest Samagi Welfare Society database backup. Keep this JSON file safely.',attachments:[{filename:'Samagi_Welfare_Backup_'+stamp+'.json',content:btoa(binary)}]})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||result.error||('Email provider HTTP '+response.status));return {ok:true,email:'gayan75000@gmail.com',filename:'Samagi_Welfare_Backup_'+stamp+'.json',messageId:result.id||null};}
-async function isOwnerAdmin(session, env) {
- const firstAccount=await env.DB.prepare("SELECT id FROM app_users ORDER BY rowid ASC LIMIT 1").first();
- return !!firstAccount && firstAccount.id===session.user_id;
+const OWNER_EMAILS=new Set(["gayan86000@gmail.com","gayan75000@gmail.com"]);
+const normalizeEmail=value=>String(value||"").trim().toLowerCase();
+async function sha256Hex(value){
+ const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+ return Array.from(digest).map(byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+async function constantTimeHexEqual(left,right){
+ if(typeof left!=="string"||typeof right!=="string"||left.length!==right.length) return false;
+ let difference=0;
+ for(let i=0;i<left.length;i++) difference|=left.charCodeAt(i)^right.charCodeAt(i);
+ return difference===0;
+}
+async function isOwnerAdmin(session,env){
+ const row=await env.DB.prepare("SELECT email,email_verified_at_ms FROM app_users WHERE id=?").bind(session.user_id).first();
+ return !!row?.email_verified_at_ms && OWNER_EMAILS.has(normalizeEmail(row.email));
 }
 
 export default {
@@ -73,8 +85,38 @@ export default {
    const session=await env.DB.prepare("SELECT user_id FROM sessions WHERE token=? AND expires_at>datetime('now')").bind(auth).first();
    if(!session) return json({error:"Session expired. Please login again."},401);
 
-   // The first account created through the one-time /setup flow is the workspace owner.
-   // This preserves the existing production account and does not require new credentials.
+   if(path==="/account/email/request" && request.method==="POST"){
+    const body=await request.json();
+    const email=normalizeEmail(body.email);
+    if(!OWNER_EMAILS.has(email)) return json({ok:false,error:"Only the registered owner email addresses can be verified for admin access."},403);
+    if(!env.RESEND_API_KEY) return json({ok:false,error:"Email verification is unavailable because the sender is not configured."},503);
+    const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
+    const expires=Date.now()+10*60*1000;
+    await env.DB.prepare("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=?,email_verification_attempts=0 WHERE id=?")
+     .bind(email,await sha256Hex(otp),expires,session.user_id).run();
+    const response=await fetch("https://api.resend.com/emails",{
+     method:"POST",
+     headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},
+     body:JSON.stringify({from:"Alawala Aluminium <onboarding@resend.dev>",to:[email],subject:"BizFlow ERP owner verification code",text:"Your BizFlow ERP owner verification code is "+otp+". It expires in 10 minutes. If you did not request this, ignore this email."})
+    });
+    if(!response.ok) return json({ok:false,error:"Verification email could not be sent. Check the email sender configuration and try again."},502);
+    return json({ok:true,message:"Verification code sent. It expires in 10 minutes."});
+   }
+   if(path==="/account/email/verify" && request.method==="POST"){
+    const body=await request.json();
+    const code=String(body.code||"").trim();
+    if(!/^\\d{6}$/.test(code)) return json({ok:false,error:"Enter the six-digit verification code."},400);
+    const user=await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms,email_verification_attempts FROM app_users WHERE id=?").bind(session.user_id).first();
+    if(Number(user?.email_verification_attempts||0)>=5) return json({ok:false,error:"Too many incorrect attempts. Request a new verification code."},429);
+    if(!user?.email||!user.email_verification_code_hash||Number(user.email_verification_expires_at_ms||0)<Date.now()) return json({ok:false,error:"Verification code is invalid or expired."},400);
+    if(!(await constantTimeHexEqual(await sha256Hex(code),user.email_verification_code_hash))){
+     await env.DB.prepare("UPDATE app_users SET email_verification_attempts=COALESCE(email_verification_attempts,0)+1 WHERE id=?").bind(session.user_id).run();
+     return json({ok:false,error:"Verification code is invalid or expired."},400);
+    }
+    await env.DB.prepare("UPDATE app_users SET email_verified_at_ms=?,email_verification_code_hash=NULL,email_verification_expires_at_ms=NULL,email_verification_attempts=0 WHERE id=?").bind(Date.now(),session.user_id).run();
+    return json({ok:true,emailVerified:true});
+   }
+
    if(path==="/admin/overview" && request.method==="GET"){
     if(!(await isOwnerAdmin(session,env))) return json({ok:false,error:"Owner administrator access required."},403);
     const users=await env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first();
