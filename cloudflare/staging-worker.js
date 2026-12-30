@@ -236,7 +236,7 @@ export default {
         return json({ ok: true, users: rows.results || [] });
       }
 
-      const premiumMatch = path.match(/^\\/admin\\/users\\/([0-9a-f-]+)\\/premium\\/(activate|deactivate)$/i);
+      const premiumMatch = path.match(/^\/admin\/users\/([0-9a-f-]+)\/premium\/(activate|deactivate)$/i);
       if (premiumMatch && request.method === "POST") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const [, targetUserId, action] = premiumMatch;
