@@ -57,7 +57,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -66,7 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment\nimport androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,7 +83,7 @@ import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionPlan
 import com.example.data.subscription.SubscriptionSnapshot
-import com.example.documents.ShareHelper
+import com.example.documents.ShareHelper\nimport com.example.documents.DocumentDesign\nimport com.example.documents.DocumentDesignType
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.theme.TealSecondary
 import com.example.ui.theme.ThemeMode
@@ -130,7 +130,7 @@ fun SettingsScreen(
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,\n    onSaveDocumentDesign: (DocumentDesignType, DocumentDesign) -> Unit,\n    onResetDocumentDesign: (DocumentDesignType) -> Unit,
     onSetAppLanguage: (String) -> Unit,
     onSetAppPin: (String) -> Unit,
     onDisableAppPin: () -> Unit,
@@ -362,6 +362,128 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+        }
+
+
+        // Business-scoped visual customization for each document family
+        item {
+            val si = preferences.appLanguage == "si"
+            val ta = preferences.appLanguage == "ta"
+            val heading = when { si -> "ලේඛන නිර්මාණය"; ta -> "ஆவண வடிவமைப்பு"; else -> "Document Design" }
+            val subtitle = when { si -> "Invoice, Quotation සහ Reports වල වර්ණ හා පෙනුම වෙන වෙනම සකසන්න."; ta -> "விலைப்பட்டியல், மேற்கோள் மற்றும் அறிக்கைகளின் தோற்றத்தைத் தனித்தனியாக அமைக்கவும்."; else -> "Customize invoice, quotation and report appearance independently for this business." }
+            var selectedType by remember { mutableStateOf(DocumentDesignType.INVOICE) }
+            val current = when (selectedType) {
+                DocumentDesignType.INVOICE -> preferences.invoiceDesign
+                DocumentDesignType.QUOTATION -> preferences.quotationDesign
+                DocumentDesignType.REPORT -> preferences.reportDesign
+            }
+            var headerHex by remember(selectedType, current.headerColor) { mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.headerColor)) }
+            var accentHex by remember(selectedType, current.accentColor) { mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.accentColor)) }
+            var template by remember(selectedType, current.template) { mutableStateOf(current.template) }
+            var fontScale by remember(selectedType, current.fontScale) { mutableStateOf(current.fontScale) }
+            var compact by remember(selectedType, current.compact) { mutableStateOf(current.compact) }
+            val header = runCatching { android.graphics.Color.parseColor(headerHex) }.getOrDefault(current.headerColor)
+            val accent = runCatching { android.graphics.Color.parseColor(accentHex) }.getOrDefault(current.accentColor)
+            val palette = listOf(
+                Triple("Navy / Teal", 0xFF0F2744.toInt(), 0xFF0D7C7B.toInt()),
+                Triple("Royal Blue", 0xFF173B70.toInt(), 0xFF2878C8.toInt()),
+                Triple("Forest", 0xFF174D3C.toInt(), 0xFF2E8B57.toInt()),
+                Triple("Burgundy", 0xFF64243A.toInt(), 0xFFB34A65.toInt()),
+                Triple("Charcoal", 0xFF292D32.toInt(), 0xFF6B7280.toInt())
+            )
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(heading, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            DocumentDesignType.INVOICE to "Invoice",
+                            DocumentDesignType.QUOTATION to "Quotation",
+                            DocumentDesignType.REPORT to "Reports"
+                        ).forEach { (type, label) ->
+                            FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(label) })
+                        }
+                    }
+                    Text(if (si) "සූදානම් වර්ණ රටා" else if (ta) "வண்ண முன்வடிவங்கள்" else "Color presets", fontWeight = FontWeight.SemiBold)
+                    palette.forEach { preset ->
+                        FilterChip(
+                            selected = header == preset.second && accent == preset.third,
+                            onClick = {
+                                headerHex = "#%06X".format(Locale.US, 0xFFFFFF and preset.second)
+                                accentHex = "#%06X".format(Locale.US, 0xFFFFFF and preset.third)
+                            },
+                            label = { Text(preset.first) }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = headerHex,
+                        onValueChange = { headerHex = it.uppercase(Locale.US).take(7) },
+                        label = { Text(if (si) "ශීර්ෂ වර්ණය (#RRGGBB)" else if (ta) "தலைப்பு நிறம் (#RRGGBB)" else "Header color (#RRGGBB)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = accentHex,
+                        onValueChange = { accentHex = it.uppercase(Locale.US).take(7) },
+                        label = { Text(if (si) "වගු / Highlight වර්ණය" else if (ta) "அட்டவணை / சிறப்பு நிறம்" else "Table / accent color") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(if (si) "Template" else if (ta) "வார்ப்புரு" else "Layout template", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("classic", "modern", "minimal").forEach { value ->
+                            FilterChip(selected = template == value, onClick = { template = value }, label = { Text(value.replaceFirstChar { it.uppercase() }) })
+                        }
+                    }
+                    Text("${if (si) "අකුරු ප්‍රමාණය" else if (ta) "எழுத்து அளவு" else "Font size"}: ${(fontScale * 100).toInt()}%")
+                    Slider(value = fontScale, onValueChange = { fontScale = it }, valueRange = 0.85f..1.2f)
+                    FilterChip(
+                        selected = compact,
+                        onClick = { compact = !compact },
+                        label = { Text(if (si) "Compact Layout" else if (ta) "சுருக்கமான அமைப்பு" else "Compact layout") }
+                    )
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(current.surfaceColor))) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(profile.businessName, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(header)).padding(12.dp))
+                            Text(
+                                when (selectedType) {
+                                    DocumentDesignType.INVOICE -> "INVOICE  •  INV-0001"
+                                    DocumentDesignType.QUOTATION -> "QUOTATION  •  QUO-0001"
+                                    DocumentDesignType.REPORT -> "BUSINESS REPORT  •  SUMMARY"
+                                },
+                                color = Color(header),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(modifier = Modifier.fillMaxWidth().background(Color(accent)).padding(8.dp)) {
+                                Text("Item / Description", color = Color.White, modifier = Modifier.weight(1f))
+                                Text("Amount", color = Color.White)
+                            }
+                            Text("Preview • ${template.replaceFirstChar { it.uppercase() }} • ${(fontScale * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val parsedHeader = runCatching { android.graphics.Color.parseColor(headerHex) }.getOrNull()
+                                val parsedAccent = runCatching { android.graphics.Color.parseColor(accentHex) }.getOrNull()
+                                if (parsedHeader != null && parsedAccent != null && parsedHeader != parsedAccent) {
+                                    onSaveDocumentDesign(selectedType, DocumentDesign(template, parsedHeader, parsedAccent, current.surfaceColor, fontScale, compact))
+                                }
+                            },
+                            enabled = headerHex.matches(Regex("#[0-9A-Fa-f]{6}")) && accentHex.matches(Regex("#[0-9A-Fa-f]{6}")) && header != accent,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (si) "සුරකින්න" else if (ta) "சேமி" else "Save Design") }
+                        OutlinedButton(onClick = { onResetDocumentDesign(selectedType) }, modifier = Modifier.weight(1f)) {
+                            Text(if (si) "Default" else if (ta) "இயல்புநிலை" else "Reset")
+                        }
+                    }
+                    Text(
+                        if (si) "මෙම සැකසුම් තෝරාගත් ව්‍යාපාරයට පමණක් සුරැකේ." else if (ta) "இந்த அமைப்புகள் தேர்ந்தெடுக்கப்பட்ட வணிகத்திற்கு மட்டுமே சேமிக்கப்படும்." else "Design settings are saved separately for the selected business.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
