@@ -65,6 +65,7 @@ data class EditableLineItem(
     val locationLabel: String = "",
     val description: String = "",
     val qtyText: String = "1",
+    val unit: String = "",
     val unitPriceText: String = ""
 ) {
     val qty: Double get() = Formatters.parseNonNegativeDouble(qtyText) ?: 0.0
@@ -142,6 +143,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unit = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -175,6 +177,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unit = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -205,6 +208,7 @@ fun InvoiceEditorScreen(
                                 locationLabel = it.locationLabel,
                                 description = it.description,
                                 qtyText = Formatters.formatQuantity(it.quantity).replace(",", ""),
+                                unit = it.unit,
                                 unitPriceText = it.unitPrice.toString()
                             )
                         )
@@ -434,15 +438,22 @@ fun InvoiceEditorScreen(
                             label = { Text("Qty") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.width(82.dp).testTag("invoice_item_qty_$index")
+                            modifier = Modifier.width(76.dp).testTag("invoice_item_qty_$index")
+                        )
+                        OutlinedTextField(
+                            value = item.unit,
+                            onValueChange = { lineItems[index] = item.copy(unit = it) },
+                            label = { Text("Unit") },
+                            singleLine = true,
+                            modifier = Modifier.width(90.dp).testTag("invoice_item_unit_$index")
                         )
                         OutlinedTextField(
                             value = item.unitPriceText,
                             onValueChange = { lineItems[index] = item.copy(unitPriceText = it) },
-                            label = { Text("Unit Price") },
+                            label = { Text("Price") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.width(118.dp).testTag("invoice_item_price_$index")
+                            modifier = Modifier.width(112.dp).testTag("invoice_item_price_$index")
                         )
                         Column(modifier = Modifier.width(125.dp)) {
                             Text("Line Total", style = MaterialTheme.typography.labelSmall)
@@ -600,6 +611,7 @@ fun InvoiceEditorScreen(
                                         locationLabel = li.locationLabel.trim(),
                                         description = li.description.trim(),
                                         quantity = li.qty,
+                                        unit = li.unit.trim(),
                                         unitPrice = li.unitPrice,
                                         lineTotal = li.lineTotal,
                                         sortOrder = idx
