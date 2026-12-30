@@ -513,7 +513,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun refreshCustomerPaymentRequests() {
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
-            if (token.isNullOrBlank()) { _customerPaymentRequests.value = emptyList(); return@launch }
+            if (token.isNullOrBlank() || SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.value.backendBaseUrl, subscriptionSnapshot.value)) {
+                _customerPaymentRequests.value = emptyList()
+                return@launch
+            }
             runCatching { container.syncGateway.fetchMyPaymentRequests(preferences.value.backendBaseUrl, token) }
                 .onSuccess { _customerPaymentRequests.value = it }
                 .onFailure { _statusMessage.value = "Could not load payment requests: " + (it.message ?: "Please try again.") }
@@ -684,7 +687,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
                 val tasks = container.syncGateway.fetchTrackerTasks(baseUrl, token)
                 val summary = container.syncGateway.fetchTrackerSummary(baseUrl, token)
-                val audit = container.syncGateway.fetchAdminAuditEvents(baseUrl, token)
+                val audit = runCatching { container.syncGateway.fetchAdminAuditEvents(baseUrl, token) }.getOrDefault(emptyList())
                 listOf(overview, users, payments, tasks, summary, audit)
             }.onSuccess {
                 _adminOverview.value = it[0] as AdminOverview
