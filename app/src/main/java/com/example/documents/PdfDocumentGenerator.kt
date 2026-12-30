@@ -48,7 +48,7 @@ class PdfDocumentGenerator(private val context: Context) {
         private val COLOR_GOLD: Int get() = activeDesign.get()?.accentColor ?: Color.parseColor("#C89B3C")
         private val COLOR_TEXT = Color.parseColor("#101828")
         private val COLOR_MUTED = Color.parseColor("#475467")
-        private val COLOR_SURFACE = Color.parseColor("#F5F7FA")
+        private val COLOR_SURFACE: Int get() = activeDesign.get()?.surfaceColor ?: Color.parseColor("#F5F7FA")
         private val COLOR_BORDER = Color.parseColor("#D0D5DD")
     }
 
@@ -798,7 +798,8 @@ class PdfDocumentGenerator(private val context: Context) {
     }
 
     private fun textPaint(size: Float, color: Int, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.textSize = size * (activeDesign.get()?.fontScale ?: 1f)
+        val design = activeDesign.get()
+        this.textSize = size * (design?.fontScale ?: 1f) * if (design?.compact == true) 0.92f else 1f
         this.color = color
         this.typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
     }
