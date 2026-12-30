@@ -177,6 +177,9 @@ fun AppNavigation(
     val isCheckingSync by mainViewModel.isCheckingSync.collectAsStateWithLifecycle()
     val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
     val isCloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
+    val isOwnerAdmin by mainViewModel.isOwnerAdmin.collectAsStateWithLifecycle()
+    val adminOverview by mainViewModel.adminOverview.collectAsStateWithLifecycle()
+    val adminUsers by mainViewModel.adminUsers.collectAsStateWithLifecycle()
     val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
     val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
     val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
@@ -586,6 +589,13 @@ fun AppNavigation(
                                 isCheckingSync = isCheckingSync,
                                 cloudConnected = cloudConnected,
                                 isCloudBusy = isCloudBusy,
+                                isOwnerAdmin = isOwnerAdmin,
+                                adminOverview = adminOverview,
+                                adminUsers = adminUsers,
+                                onRequestEmailVerification = mainViewModel::requestCloudEmailVerification,
+                                onVerifyEmail = mainViewModel::verifyCloudEmail,
+                                onLoadAdminPanel = mainViewModel::loadOwnerAdminPanel,
+                                onSetCustomerPremium = mainViewModel::setCustomerPremium,
                                 subscriptionSnapshot = subscriptionSnapshot,
                                 isSubscriptionBusy = isSubscriptionBusy,
                                 onRefreshSubscription = mainViewModel::refreshSubscription,
