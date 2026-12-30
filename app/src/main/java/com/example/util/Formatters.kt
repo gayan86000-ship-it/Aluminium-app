@@ -29,8 +29,22 @@ object Formatters {
     fun formatCurrency(amount: Double, currencyCode: String = "LKR"): String {
         val safe = if (amount.isNaN() || amount.isInfinite()) 0.0 else amount
         val code = normalizeCurrencyCode(currencyCode)
-        val pattern = if (code == "INR") "#,##,##0.00" else "#,##0.00"
-        val number = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).format(safe)
+        val symbols = DecimalFormatSymbols(Locale.US)
+        val number = if (code == "INR") {
+            val plain = DecimalFormat("0.00", symbols).format(safe)
+            val negative = plain.startsWith("-")
+            val unsigned = plain.removePrefix("-")
+            val parts = unsigned.split(".")
+            val integer = parts[0]
+            val grouped = if (integer.length <= 3) integer else {
+                val lastThree = integer.takeLast(3)
+                val prefix = integer.dropLast(3)
+                prefix.reversed().chunked(2).joinToString(",").reversed() + "," + lastThree
+            }
+            (if (negative) "-" else "") + grouped + "." + parts.getOrElse(1) { "00" }
+        } else {
+            DecimalFormat("#,##0.00", symbols).format(safe)
+        }
         return when (code) {
             "USD" -> "$ " + number
             "INR" -> "₹ " + number
