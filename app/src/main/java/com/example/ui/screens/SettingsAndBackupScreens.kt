@@ -146,6 +146,7 @@ fun SettingsScreen(
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val trackerClipboardContext = LocalContext.current
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
@@ -797,7 +798,7 @@ fun SettingsScreen(
                                         OutlinedTextField(value = oneTimeToken, onValueChange = {}, readOnly = true, singleLine = true, modifier = Modifier.fillMaxWidth())
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             OutlinedButton(onClick = {
-                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                val clipboard = trackerClipboardContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BizFlow MCP token", oneTimeToken))
                                             }, modifier = Modifier.weight(1f)) { Text("Copy Token") }
                                             OutlinedButton(onClick = onRevokeTrackerMcpToken, enabled = !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Revoke Token") }
