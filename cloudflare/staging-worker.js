@@ -189,7 +189,15 @@ export default {
             !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
           return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
         }
-        const amountLkr = billingPeriod === "monthly" ? 999 : 14900;
+        // The first 100 registered cloud accounts keep the early-customer monthly rate.
+        // Registration order is stable in SQLite rowid; annual billing has one fixed price.
+        const customerRank = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM app_users WHERE rowid <= (SELECT rowid FROM app_users WHERE id=?)"
+        ).bind(session.user_id).first();
+        const isEarlyCustomer = Number(customerRank?.n || 0) <= 100;
+        const amountLkr = billingPeriod === "annual"
+          ? 10000
+          : isEarlyCustomer ? 499 : 999;
         const id = crypto.randomUUID();
         try {
           await env.DB.prepare(
