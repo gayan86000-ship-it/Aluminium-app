@@ -32,7 +32,7 @@ class DocumentDesignTest {
         val presets = listOf(
             DocumentDesign.Default,
             DocumentDesign(template = "modern", headerColor = 0xFF173B70.toInt(), accentColor = 0xFF2878C8.toInt()),
-            DocumentDesign(template = "minimal", headerColor = 0xFF174D3C.toInt(), accentColor = 0xFF2E8B57.toInt()),
+            DocumentDesign(template = "minimal", headerColor = 0xFF174D3C.toInt(), accentColor = 0xFF237347.toInt()),
             DocumentDesign(template = "classic", headerColor = 0xFF64243A.toInt(), accentColor = 0xFFB34A65.toInt()),
             DocumentDesign(template = "modern", headerColor = 0xFF292D32.toInt(), accentColor = 0xFF6B7280.toInt())
         )
