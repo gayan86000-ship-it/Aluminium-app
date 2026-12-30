@@ -222,13 +222,9 @@ fun SettingsScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val languageOptions = listOf(
-                        "en" to "English", "si" to "සිංහල", "ta" to "தமிழ்", "hi" to "हिन्दी",
-                        "ar" to "العربية", "fr" to "Français", "es" to "Español", "de" to "Deutsch",
-                        "pt" to "Português", "it" to "Italiano", "zh" to "中文", "ja" to "日本語",
-                        "ko" to "한국어", "ru" to "Русский", "tr" to "Türkçe", "ms" to "Bahasa Melayu",
-                        "id" to "Bahasa Indonesia", "th" to "ไทย", "bn" to "বাংলা", "ur" to "اردو",
-                        "nl" to "Nederlands", "vi" to "Tiếng Việt", "pl" to "Polski",
-                        "sv" to "Svenska", "ne" to "नेपाली"
+                        "en" to "English",
+                        "si" to "සිංහල",
+                        "ta" to "தமிழ்"
                     )
                     val selectedLanguage = languageOptions.firstOrNull { it.first == preferences.appLanguage }?.second ?: "English"
                     Text("App Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -243,7 +239,7 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Text("Choose from 25 languages. Full interface translations are being added progressively.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Available languages: Sinhala, English and Tamil.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -460,7 +456,7 @@ fun SettingsScreen(
                             Text("Business Currency", style = MaterialTheme.typography.labelMedium)
                             OutlinedButton(onClick = { currencyMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(currencyCode) }
                             DropdownMenu(expanded = currencyMenuExpanded, onDismissRequest = { currencyMenuExpanded = false }) {
-                                listOf("LKR", "USD", "EUR", "GBP", "INR", "AUD", "CAD", "AED", "SGD", "JPY", "NZD", "ZAR").forEach { code ->
+                                listOf("USD", "LKR", "INR").forEach { code ->
                                     DropdownMenuItem(text = { Text(code) }, onClick = { currencyCode = code; currencyMenuExpanded = false })
                                 }
                             }
