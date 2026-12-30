@@ -81,6 +81,7 @@ import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.CustomerPaymentRequest
+import com.example.data.sync.AdminAuditEvent
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
@@ -114,6 +115,7 @@ fun SettingsScreen(
     adminOverview: com.example.data.sync.AdminOverview?,
     adminUsers: List<com.example.data.sync.AdminUser>,
     adminPayments: List<com.example.data.sync.AdminPayment>,
+    adminAuditEvents: List<AdminAuditEvent>,
     customerPaymentRequests: List<CustomerPaymentRequest>,
     onRefreshCustomerPaymentRequests: () -> Unit,
     onSubmitPremiumPaymentRequest: (String, String, String, String) -> Unit,
@@ -920,6 +922,25 @@ fun SettingsScreen(
                                                 Button(onClick = { onReviewPayment(payment.id, true) }, enabled = !isCloudBusy) { Text("Approve") }
                                                 OutlinedButton(onClick = { onReviewPayment(payment.id, false) }, enabled = !isCloudBusy) { Text("Reject") }
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                            Text("Recent Owner Admin Actions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            if (adminAuditEvents.isEmpty()) {
+                                Text("No admin actions recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                adminAuditEvents.take(20).forEach { event ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(event.action.replace('_', ' ').uppercase(), fontWeight = FontWeight.Bold)
+                                            Text("By: ${event.actorUsername ?: "Owner"} • ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(event.createdAtMillis))}", style = MaterialTheme.typography.bodySmall)
+                                            event.targetUserId?.let { Text("Customer ID: $it", style = MaterialTheme.typography.bodySmall) }
+                                            event.targetPaymentId?.let { Text("Payment ID: $it", style = MaterialTheme.typography.bodySmall) }
+                                            event.detailsJson?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
                                         }
                                     }
                                 }
