@@ -659,7 +659,9 @@ fun AppNavigation(
                                 businessName = profile.businessName,
                                 loadInvoice = documentsViewModel::loadInvoice,
                                 loadQuotation = documentsViewModel::loadQuotation,
-                                onSaveInvoice = documentsViewModel::saveInvoice,
+                                onSaveInvoice = { invoice, items, onSaved ->
+                                    documentsViewModel.saveInvoice(invoice, items, premiumFeaturesEnabled, onSaved)
+                                },
                                 onNavigateToPreview = { savedId ->
                                     navController.navigate(Routes.invoicePreview(savedId)) {
                                         popUpTo(Routes.INVOICE_EDITOR) { inclusive = true }
@@ -688,7 +690,9 @@ fun AppNavigation(
                                 currencyCode = profile.currencyCode,
                                 businessName = profile.businessName,
                                 loadQuotation = documentsViewModel::loadQuotation,
-                                onSaveQuotation = documentsViewModel::saveQuotation,
+                                onSaveQuotation = { quotation, items, onSaved ->
+                                    documentsViewModel.saveQuotation(quotation, items, premiumFeaturesEnabled, onSaved)
+                                },
                                 onNavigateToPreview = { savedId ->
                                     navController.navigate(Routes.quotationPreview(savedId)) {
                                         popUpTo(Routes.QUOTATION_EDITOR) { inclusive = true }
