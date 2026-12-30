@@ -22,9 +22,9 @@ class FakeD1 {
         return {
           async run() {
             if (sql.startsWith("INSERT INTO app_users")) {
-              const [id, username, password_hash] = args;
+              const [id, username, password_hash, premium_code] = args;
               if ([...db.users.values()].some(user => user.username === username)) throw new Error("UNIQUE constraint failed");
-              db.users.set(id, { id, username, password_hash });
+              db.users.set(id, { id, username, password_hash, premium_code, email: null, email_verified_at_ms: null });
               return { success: true };
             }
             if (sql.startsWith("INSERT INTO sessions")) {
@@ -58,6 +58,28 @@ class FakeD1 {
               const payment = db.paymentRequests.get(requestId);
               const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
               if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              return { success: true };
+            }
+            if (sql.startsWith("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=? WHERE id=?")) {
+              const [email, email_verification_code_hash, email_verification_expires_at_ms, id] = args;
+              Object.assign(db.users.get(id), { email, email_verified_at_ms: null, email_verification_code_hash, email_verification_expires_at_ms });
+              return { success: true };
+            }
+            if (sql.startsWith("UPDATE app_users SET email_verified_at_ms=?")) {
+              const [email_verified_at_ms, id] = args;
+              Object.assign(db.users.get(id), { email_verified_at_ms, email_verification_code_hash: null, email_verification_expires_at_ms: null });
+              return { success: true };
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")) {
+              const [updated_at_ms, user_id] = args;
+              const row = db.subscriptions.get(user_id);
+              if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              return { success: true };
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")) {
+              const [updated_at_ms, user_id] = args;
+              const row = db.subscriptions.get(user_id);
+              if (row) Object.assign(row, { plan: "free", status: "free", updated_at_ms });
               return { success: true };
             }
             if (sql.startsWith("DELETE FROM sessions")) {
@@ -105,12 +127,24 @@ class FakeD1 {
             throw new Error("Unexpected SQL run: " + sql);
           },
           async all() {
-            if (sql.startsWith("SELECT id,plan,billing_period")) return { results: [...db.paymentRequests.values()].filter(row => row.user_id === args[0]).sort((a,b) => b.created_at_ms-a.created_at_ms).slice(0,30).map(row => ({...row})) };
+            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results: [...db.users.values()].map(user => ({ ...user, plan: db.subscriptions.get(user.id)?.plan || "free", status: db.subscriptions.get(user.id)?.status || "free" })) };\n            if (sql.startsWith("SELECT id,plan,billing_period")) return { results: [...db.paymentRequests.values()].filter(row => row.user_id === args[0]).sort((a,b) => b.created_at_ms-a.created_at_ms).slice(0,30).map(row => ({...row})) };
             if (sql.startsWith("SELECT id,user_id,plan,billing_period")) return { results: [...db.paymentRequests.values()].sort((a,b) => a.created_at_ms-b.created_at_ms).slice(0,100).map(row => ({...row})) };
             throw new Error("Unexpected SQL all: " + sql);
           },
           async first() {
             if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
+            if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(user => user.premium_code === args[0]) || null;
+            if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users WHERE id=?")) {
+              const user = db.users.get(args[0]);
+              return user ? { email: user.email, email_verified_at_ms: user.email_verified_at_ms } : null;
+            }
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'")) return { n: [...db.paymentRequests.values()].filter(row => row.status === "pending").length };
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM app_subscriptions WHERE plan='premium'")) return { n: [...db.subscriptions.values()].filter(row => row.plan === "premium" && ["trial", "active"].includes(row.status)).length };
+            if (sql.startsWith("SELECT id FROM app_users WHERE lower(email)=? AND id<>?")) return [...db.users.values()].find(user => user.email?.toLowerCase() === String(args[0]).toLowerCase() && user.id !== args[1]) || null;
+            if (sql.startsWith("SELECT email,email_verification_code_hash,email_verification_expires_at_ms FROM app_users WHERE id=?")) {
+              const user = db.users.get(args[0]);
+              return user ? { email: user.email, email_verification_code_hash: user.email_verification_code_hash, email_verification_expires_at_ms: user.email_verification_expires_at_ms } : null;
+            }
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid <=")) {
               const rank = [...db.users.keys()].indexOf(args[0]);
               return { n: rank < 0 ? 0 : rank + 1 };
@@ -289,15 +323,16 @@ test("only configured admins can review payments; approval activates Premium", a
   const db = new FakeD1();
   const admin = await send(db, "/setup", "POST", { username: "adminuser", password: "correct-horse-battery" });
   const adminId = db.sessions.get(admin.body.token).user_id;
+  Object.assign(db.users.get(adminId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
   const customer = await send(db, "/register", "POST", { username: "customer1", password: "correct-horse-battery" });
   const payment = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Customer One", transferReference: "BANK-REF-3001", paymentDate: "2026-12-29"
   }, customer.body.token);
-  const denied = await send(db, "/admin/payments", "GET", undefined, customer.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const denied = await send(db, "/admin/payments", "GET", undefined, customer.body.token);
   assert.equal(denied.status, 403);
   const deniedApproval = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, customer.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
   assert.equal(deniedApproval.status, 403);
-  const queue = await send(db, "/admin/payments", "GET", undefined, admin.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const queue = await send(db, "/admin/payments", "GET", undefined, admin.body.token);
   assert.equal(queue.status, 200);
   assert.equal(queue.body.requests.length, 1);
   const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", { note: "Bank credit verified" }, admin.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
@@ -341,4 +376,30 @@ test("only the first 100 registered accounts receive the early monthly rate", as
     plan: "monthly", payerName: "Customer 101", transferReference: "BANK-101", paymentDate: "2026-12-30"
   }, hundredFirst.body.token);
   assert.equal(regularPayment.body.request.amountLkr, 999);
+});
+
+
+test("new accounts receive unique Premium codes and only verified owner emails can open admin panel", async () => {
+  const db = new FakeD1();
+  const owner = await send(db, "/register", "POST", { username: "owneradmin", password: "correct-horse-battery" });
+  const ownerId = db.sessions.get(owner.body.token).user_id;
+  const customer = await send(db, "/register", "POST", { username: "newcustomer", password: "correct-horse-battery" });
+  const ownerCode = db.users.get(ownerId).premium_code;
+  const customerCode = db.users.get(db.sessions.get(customer.body.token).user_id).premium_code;
+  assert.match(ownerCode, /^BFP-[A-F0-9]{16}$/);
+  assert.match(customerCode, /^BFP-[A-F0-9]{16}$/);
+  assert.notEqual(ownerCode, customerCode);
+
+  const unverified = await send(db, "/admin/users", "GET", undefined, owner.body.token);
+  assert.equal(unverified.status, 403);
+  Object.assign(db.users.get(ownerId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  const admin = await send(db, "/admin/users", "GET", undefined, owner.body.token);
+  assert.equal(admin.status, 200);
+  assert.equal(admin.body.users.length, 2);
+  assert.ok(admin.body.users.every(user => user.premium_code));
+  const otherEmail = await send(db, "/register", "POST", { username: "notowner", password: "correct-horse-battery" });
+  const otherId = db.sessions.get(otherEmail.body.token).user_id;
+  Object.assign(db.users.get(otherId), { email: "someone@example.com", email_verified_at_ms: Date.now() });
+  const denied = await send(db, "/admin/overview", "GET", undefined, otherEmail.body.token);
+  assert.equal(denied.status, 403);
 });
