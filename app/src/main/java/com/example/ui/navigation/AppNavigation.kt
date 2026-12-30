@@ -204,6 +204,7 @@ fun AppNavigation(
     val adminOverview by mainViewModel.adminOverview.collectAsStateWithLifecycle()
     val adminUsers by mainViewModel.adminUsers.collectAsStateWithLifecycle()
     val adminPayments by mainViewModel.adminPayments.collectAsStateWithLifecycle()
+    val customerPaymentRequests by mainViewModel.customerPaymentRequests.collectAsStateWithLifecycle()
     val trackerTasks by mainViewModel.trackerTasks.collectAsStateWithLifecycle()
     val trackerSummary by mainViewModel.trackerSummary.collectAsStateWithLifecycle()
     val trackerMcpToken by mainViewModel.trackerMcpToken.collectAsStateWithLifecycle()
@@ -668,6 +669,9 @@ fun AppNavigation(
                                 adminOverview = adminOverview,
                                 adminUsers = adminUsers,
                                 adminPayments = adminPayments,
+                                customerPaymentRequests = customerPaymentRequests,
+                                onRefreshCustomerPaymentRequests = mainViewModel::refreshCustomerPaymentRequests,
+                                onSubmitPremiumPaymentRequest = mainViewModel::submitPremiumPaymentRequest,
                                 trackerTasks = trackerTasks,
                                 trackerSummary = trackerSummary,
                                 trackerMcpToken = trackerMcpToken,
