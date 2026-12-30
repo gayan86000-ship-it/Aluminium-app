@@ -114,6 +114,22 @@ class SubscriptionEntitlementsTest {
     }
 
     @Test
+    fun `paid Premium expires at the server-provided date`() {
+        val expiry = now + 30L * 24L * 60L * 60L * 1000L
+        val snapshot = SubscriptionSnapshot(
+            plan = SubscriptionPlan.PREMIUM,
+            status = SubscriptionStatus.ACTIVE,
+            premiumUntilMillis = expiry,
+            serverTimeMillis = now,
+            serverVerified = true
+        )
+        assertTrue(SubscriptionEntitlements.resolve(snapshot).premiumFeaturesEnabled)
+        val expired = SubscriptionEntitlements.resolve(snapshot, expiry)
+        assertEquals(SubscriptionPlan.FREE, expired.effectivePlan)
+        assertFalse(expired.premiumFeaturesEnabled)
+    }
+
+    @Test
     fun `pending subscription cannot start a trial`() {
         val pending = SubscriptionSnapshot(
             status = SubscriptionStatus.PENDING,
