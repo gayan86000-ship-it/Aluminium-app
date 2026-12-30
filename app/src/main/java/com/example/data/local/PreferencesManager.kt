@@ -126,6 +126,7 @@ class PreferencesManager(private val context: Context) {
         require(businessId > 0) { "Business ID must be positive" }
         require(design.template in setOf("classic", "modern", "minimal"))
         require(design.fontScale in 0.85f..1.2f)
+        require(design.hasReadableContrast()) { "Choose darker colors so white document text stays readable." }
         context.dataStore.edit { it[Keys.documentDesign(businessId, type)] = design.encode() }
     }
 
