@@ -124,7 +124,7 @@ class PdfDocumentGenerator(private val context: Context) {
                 colWidths = colWidths,
                 locLayout = locLayout,
                 descLayout = descLayout,
-                qtyText = Formatters.formatQuantity(item.quantity),
+                qtyText = Formatters.formatQuantity(item.quantity) + item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty(),
                 unitPriceText = Formatters.formatCurrency(item.unitPrice, currency),
                 lineTotalText = Formatters.formatCurrency(item.lineTotal, currency)
             )
@@ -271,7 +271,7 @@ class PdfDocumentGenerator(private val context: Context) {
                 colWidths = colWidths,
                 locLayout = locLayout,
                 descLayout = descLayout,
-                qtyText = Formatters.formatQuantity(item.quantity),
+                qtyText = Formatters.formatQuantity(item.quantity) + item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty(),
                 unitPriceText = Formatters.formatCurrency(item.unitPrice, currency),
                 lineTotalText = Formatters.formatCurrency(item.lineTotal, currency)
             )
