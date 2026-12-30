@@ -16,6 +16,7 @@ import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
 import com.example.data.sync.AdminPayment
+import com.example.data.sync.AdminAuditEvent
 import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
@@ -130,6 +131,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
     private val _adminPayments = MutableStateFlow<List<AdminPayment>>(emptyList())
     val adminPayments: StateFlow<List<AdminPayment>> = _adminPayments.asStateFlow()
+    private val _adminAuditEvents = MutableStateFlow<List<AdminAuditEvent>>(emptyList())
+    val adminAuditEvents: StateFlow<List<AdminAuditEvent>> = _adminAuditEvents.asStateFlow()
     private val _customerPaymentRequests = MutableStateFlow<List<CustomerPaymentRequest>>(emptyList())
     val customerPaymentRequests: StateFlow<List<CustomerPaymentRequest>> = _customerPaymentRequests.asStateFlow()
     private val _trackerTasks = MutableStateFlow<List<TrackerTask>>(emptyList())
@@ -420,6 +423,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _adminOverview.value = null
         _adminUsers.value = emptyList()
         _adminPayments.value = emptyList()
+        _adminAuditEvents.value = emptyList()
         _trackerTasks.value = emptyList()
         _trackerSummary.value = null
         _trackerMcpToken.value = null
@@ -680,19 +684,22 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
                 val tasks = container.syncGateway.fetchTrackerTasks(baseUrl, token)
                 val summary = container.syncGateway.fetchTrackerSummary(baseUrl, token)
-                listOf(overview, users, payments, tasks, summary)
+                val audit = container.syncGateway.fetchAdminAuditEvents(baseUrl, token)
+                listOf(overview, users, payments, tasks, summary, audit)
             }.onSuccess {
                 _adminOverview.value = it[0] as AdminOverview
                 _adminUsers.value = it[1] as List<AdminUser>
                 _adminPayments.value = it[2] as List<AdminPayment>
                 _trackerTasks.value = it[3] as List<TrackerTask>
                 _trackerSummary.value = it[4] as TrackerSummary
+                _adminAuditEvents.value = it[5] as List<AdminAuditEvent>
                 _isOwnerAdmin.value = true
                 _statusMessage.value = "Owner Admin Panel loaded securely."
             }.onFailure {
                 _adminOverview.value = null
                 _adminUsers.value = emptyList()
                 _adminPayments.value = emptyList()
+                _adminAuditEvents.value = emptyList()
                 _trackerTasks.value = emptyList()
                 _trackerSummary.value = null
                 _isOwnerAdmin.value = false
