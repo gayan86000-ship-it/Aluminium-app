@@ -104,6 +104,13 @@ fun SettingsScreen(
     isCheckingSync: Boolean,
     cloudConnected: Boolean,
     isCloudBusy: Boolean,
+    isOwnerAdmin: Boolean,
+    adminOverview: com.example.data.sync.AdminOverview?,
+    adminUsers: List<com.example.data.sync.AdminUser>,
+    onRequestEmailVerification: (String) -> Unit,
+    onVerifyEmail: (String) -> Unit,
+    onLoadAdminPanel: () -> Unit,
+    onSetCustomerPremium: (String, Boolean) -> Unit,
     subscriptionSnapshot: SubscriptionSnapshot?,
     isSubscriptionBusy: Boolean,
     onRefreshSubscription: () -> Unit,
@@ -143,7 +150,7 @@ fun SettingsScreen(
     var bankBranch by remember(profile) { mutableStateOf(profile.bankBranch) }
     var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
     var cloudUsername by remember(preferences.cloudUsername) { mutableStateOf(preferences.cloudUsername) }
-    var cloudPassword by remember { mutableStateOf("") }
+    var cloudPassword by remember { mutableStateOf("") }\n    var cloudEmail by remember { mutableStateOf("") }\n    var cloudEmailCode by remember { mutableStateOf("") }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
@@ -661,6 +668,77 @@ fun SettingsScreen(
                         }
                     } else {
                         Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
+                        Divider()
+                        Text("Verify account email", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Owner Admin access is granted only after verifying one of the two approved owner email addresses.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = cloudEmail,
+                            onValueChange = { cloudEmail = it },
+                            label = { Text("Account email address") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = { onRequestEmailVerification(cloudEmail) },
+                            enabled = !isCloudBusy && cloudEmail.contains("@"),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Send Email Verification Code") }
+                        OutlinedTextField(
+                            value = cloudEmailCode,
+                            onValueChange = { cloudEmailCode = it.filter(Char::isDigit).take(6) },
+                            label = { Text("6-digit email verification code") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onVerifyEmail(cloudEmailCode); cloudEmailCode = "" },
+                            enabled = !isCloudBusy && cloudEmailCode.length == 6,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Verify Email Address") }
+                        OutlinedButton(
+                            onClick = onLoadAdminPanel,
+                            enabled = !isCloudBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Check Owner Admin Access") }
+                        if (isOwnerAdmin) {
+                            Divider()
+                            Text("BizFlow Owner Admin Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            adminOverview?.let { overview ->
+                                Text("Accounts: ${overview.totalAccounts}  •  Pending payments: ${overview.pendingPayments}  •  Active Premium: ${overview.activePremium}")
+                            }
+                            Text("Customer accounts and Premium activation codes", style = MaterialTheme.typography.titleSmall)
+                            adminUsers.forEach { account ->
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Text(account.username, fontWeight = FontWeight.Bold)
+                                        Text(account.email ?: "Email not added", style = MaterialTheme.typography.bodySmall)
+                                        Text(if (account.emailVerified) "Email verified" else "Email not verified", style = MaterialTheme.typography.bodySmall)
+                                        Text("Plan: ${account.plan.uppercase()} • ${account.status}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Premium Code: ${account.premiumCode ?: "Not generated"}", fontWeight = FontWeight.SemiBold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = { onSetCustomerPremium(account.id, true) },
+                                                enabled = !isCloudBusy && account.status != "active"
+                                            ) { Text("Activate Premium") }
+                                            OutlinedButton(
+                                                onClick = { onSetCustomerPremium(account.id, false) },
+                                                enabled = !isCloudBusy && account.status != "free"
+                                            ) { Text("Set Free") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Sync Now — Upload Phone Data")
                         }
