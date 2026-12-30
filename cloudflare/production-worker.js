@@ -302,21 +302,22 @@ export default {
           const currentExpiry = currentSubscription?.premium_until_ms == null ? now : Math.max(now, Number(currentSubscription.premium_until_ms));
           const durationMs = payment.billing_period === "annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
           const premiumUntil = currentExpiry + durationMs;
+          const decisionId = crypto.randomUUID();
           await env.DB.batch([
-            env.DB.prepare("UPDATE payment_requests SET status='approved',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'")
-              .bind(session.user_id, note, now, requestId),
-            env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms,premium_until_ms) SELECT user_id,'premium','active',1,?,? FROM payment_requests WHERE id=? AND status='approved'")
-              .bind(now, premiumUntil, requestId),
-            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
-              .bind(premiumUntil, now, requestId)
+            env.DB.prepare("UPDATE payment_requests SET status='approved',reviewer_user_id=?,decision_note=?,updated_at_ms=?,review_decision_id=? WHERE id=? AND status='pending'")
+              .bind(session.user_id, note, now, decisionId, requestId),
+            env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms,premium_until_ms) SELECT user_id,'premium','active',1,?,? FROM payment_requests WHERE id=? AND status='approved' AND review_decision_id=?")
+              .bind(now, premiumUntil, requestId, decisionId),
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved' AND review_decision_id=?)")
+              .bind(premiumUntil, now, requestId, decisionId)
           ]);
-          const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
-          if (reviewed?.status !== "approved") return json({ ok: false, error: "Payment approval could not be completed." }, 409);
+          const reviewed = await env.DB.prepare("SELECT status,review_decision_id FROM payment_requests WHERE id=?").bind(requestId).first();
+          if (reviewed?.status !== "approved" || reviewed?.review_decision_id !== decisionId) return json({ ok: false, error: "Payment request was already reviewed." }, 409);
           return json({ ok: true, status: "approved" });
         }
         const result = await env.DB.prepare(
-          "UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'"
-        ).bind(session.user_id, note, now, requestId).run();
+          "UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=?,review_decision_id=? WHERE id=? AND status='pending'"
+        ).bind(session.user_id, note, now, crypto.randomUUID(), requestId).run();
         if (!result.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
         return json({ ok: true, status: "rejected" });
       }
