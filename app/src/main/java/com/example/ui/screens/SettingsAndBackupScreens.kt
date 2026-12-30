@@ -154,7 +154,7 @@ fun SettingsScreen(
     var regNumber by remember(profile) { mutableStateOf(profile.registrationNumber) }
     var address by remember(profile) { mutableStateOf(profile.address) }
     var services by remember(profile) { mutableStateOf(profile.services) }
-    var currencyCode by remember(profile) { mutableStateOf(profile.currencyCode) }
+    var currencyCode by remember(profile) { mutableStateOf(profile.currencyCode.takeIf { it in setOf("USD", "LKR", "INR") } ?: "LKR") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var currencyMenuExpanded by remember { mutableStateOf(false) }
     var bankName by remember(profile) { mutableStateOf(profile.bankName) }
@@ -521,7 +521,7 @@ fun SettingsScreen(
                                     registrationNumber = regNumber.trim(),
                                     address = address.trim(),
                                     services = services.trim(),
-                                    currencyCode = currencyCode.trim().ifBlank { "LKR" },
+                                    currencyCode = currencyCode.trim().takeIf { it in setOf("USD", "LKR", "INR") } ?: "LKR",
                                     bankName = bankName.trim(),
                                     accountName = accountName.trim(),
                                     accountNumber = accountNumber.trim(),
