@@ -34,6 +34,14 @@ data class AdminPayment(
     val amountLkr: Int, val payerName: String, val transferReference: String,
     val paymentDate: String, val status: String
 )
+data class TrackerTask(
+    val id: String, val title: String, val description: String,
+    val category: String, val status: String, val updatedAtMillis: Long
+)
+data class TrackerSummary(
+    val total: Int, val completedPercent: Int,
+    val counts: Map<String, Int>
+)
 
 private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
     val data = optJSONObject("subscription") ?: JSONObject()
@@ -88,6 +96,7 @@ class CloudflareSyncGateway {
             "GET" -> builder.get()
             "POST" -> builder.post((body ?: JSONObject()).toString().toRequestBody(jsonType))
             "PUT" -> builder.put((body ?: JSONObject()).toString().toRequestBody(jsonType))
+            "DELETE" -> builder.delete((body ?: JSONObject()).toString().toRequestBody(jsonType))
             else -> error("Unsupported cloud request method.")
         }
         client.newCall(builder.build()).execute().use { response ->
@@ -254,6 +263,64 @@ class CloudflareSyncGateway {
             val action = if (active) "activate" else "deactivate"
             request(baseUrl, "/admin/users/" + userId + "/premium/" + action, "POST", JSONObject(), token)
         }
+
+    suspend fun fetchTrackerTasks(baseUrl: String, token: String): List<TrackerTask> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/owner/tracker/tasks", "GET", token = token)
+                .optJSONArray("tasks") ?: org.json.JSONArray()
+            (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    TrackerTask(
+                        id = row.optString("id"),
+                        title = row.optString("title"),
+                        description = row.optString("description"),
+                        category = row.optString("category"),
+                        status = row.optString("status"),
+                        updatedAtMillis = row.optLong("updated_at_ms")
+                    )
+                }
+            }
+        }
+
+    suspend fun fetchTrackerSummary(baseUrl: String, token: String): TrackerSummary =
+        withContext(Dispatchers.IO) {
+            val data = request(baseUrl, "/owner/tracker/summary", "GET", token = token)
+                .optJSONObject("summary") ?: JSONObject()
+            val countsJson = data.optJSONObject("counts") ?: JSONObject()
+            val counts = listOf("pending", "in_progress", "blocked", "verification", "completed")
+                .associateWith { countsJson.optInt(it, 0) }
+            TrackerSummary(data.optInt("total"), data.optInt("completedPercent"), counts)
+        }
+
+    suspend fun createTrackerMcpToken(baseUrl: String, token: String): String =
+        withContext(Dispatchers.IO) {
+            val result = request(baseUrl, "/owner/tracker/mcp-token", "POST", JSONObject(), token)
+            result.optString("token").also {
+                require(it.startsWith("bft_")) { "The server did not return a valid one-time Tracker token." }
+            }
+        }
+
+    suspend fun revokeTrackerMcpToken(baseUrl: String, token: String) =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/owner/tracker/mcp-token", "DELETE", JSONObject(), token)
+        }
+
+    suspend fun startTrackerTask(baseUrl: String, token: String, taskId: String, note: String = "") =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/owner/tracker/tasks/$taskId/start", "POST", JSONObject().put("note", note), token)
+        }
+
+    suspend fun updateTrackerTaskStatus(baseUrl: String, token: String, taskId: String, status: String, note: String) =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/owner/tracker/tasks/$taskId/status", "POST",
+                JSONObject().put("status", status).put("note", note), token)
+        }
+
+    suspend fun addTrackerTaskNote(baseUrl: String, token: String, taskId: String, note: String) =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/owner/tracker/tasks/$taskId/notes", "POST", JSONObject().put("note", note), token)
+        }
+
     suspend fun logout(baseUrl: String, token: String) =
         withContext(Dispatchers.IO) {
             request(baseUrl, "/logout", "POST", JSONObject(), token)
