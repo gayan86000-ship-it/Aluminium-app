@@ -180,6 +180,7 @@ fun AppNavigation(
     val isOwnerAdmin by mainViewModel.isOwnerAdmin.collectAsStateWithLifecycle()
     val adminOverview by mainViewModel.adminOverview.collectAsStateWithLifecycle()
     val adminUsers by mainViewModel.adminUsers.collectAsStateWithLifecycle()
+    val adminPayments by mainViewModel.adminPayments.collectAsStateWithLifecycle()
     val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
     val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
     val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
@@ -592,6 +593,8 @@ fun AppNavigation(
                                 isOwnerAdmin = isOwnerAdmin,
                                 adminOverview = adminOverview,
                                 adminUsers = adminUsers,
+                                adminPayments = adminPayments,
+                                onReviewPayment = mainViewModel::reviewCustomerPayment,
                                 onRequestEmailVerification = mainViewModel::requestCloudEmailVerification,
                                 onVerifyEmail = mainViewModel::verifyCloudEmail,
                                 onLoadAdminPanel = mainViewModel::loadOwnerAdminPanel,
