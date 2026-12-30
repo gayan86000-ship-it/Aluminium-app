@@ -25,6 +25,8 @@ class DocumentDesignTest {
     fun invalidOrUnknownStoredDesignFallsBackToDefault() {
         assertEquals(DocumentDesign.Default, DocumentDesign.decode(null))
         assertEquals(DocumentDesign.Default, DocumentDesign.decode("broken|value"))
+        val pale = DocumentDesign(headerColor = 0xFFEFEFEF.toInt(), accentColor = 0xFFDDEEFF.toInt())
+        assertEquals(DocumentDesign.Default, DocumentDesign.decode(pale.encode()))
     }
 
     @Test
