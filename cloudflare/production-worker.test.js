@@ -96,7 +96,12 @@ class AdminTestD1 {
               if(row) Object.assign(row,{status,updated_at_ms:updated,verification_json:evidence||row.verification_json});
               return {success:true,meta:{changes:row?1:0}};
             }
-            if (sql.startsWith("INSERT INTO admin_action_audit")) {\n              if(sql.includes(" SELECT ?,?")) { const [id,actor,details,created,requestId,decisionId]=args; const payment=db.payments.get(requestId); if(payment?.review_decision_id===decisionId) db.audit.push({id,actor_user_id:actor,action:"payment_approved",target_payment_id:requestId,details_json:details,created_at_ms:created}); }\n              else { const [id,actor,action,targetUser,targetPayment,details,created]=args; db.audit.push({id,actor_user_id:actor,action,target_user_id:targetUser,target_payment_id:targetPayment,details_json:details,created_at_ms:created}); }\n              return {success:true};\n            }\n            if (sql.startsWith("INSERT INTO tracker_task_events")) { db.events.push({id:args[0],task_id:args[1]}); return {success:true}; }
+            if (sql.startsWith("INSERT INTO admin_action_audit")) {
+              if(sql.includes(" SELECT ?,?")) { const [id,actor,details,created,requestId,decisionId]=args; const payment=db.payments.get(requestId); if(payment?.review_decision_id===decisionId) db.audit.push({id,actor_user_id:actor,action:"payment_approved",target_payment_id:requestId,details_json:details,created_at_ms:created}); }
+              else { const [id,actor,action,targetUser,targetPayment,details,created]=args; db.audit.push({id,actor_user_id:actor,action,target_user_id:targetUser,target_payment_id:targetPayment,details_json:details,created_at_ms:created}); }
+              return {success:true};
+            }
+            if (sql.startsWith("INSERT INTO tracker_task_events")) { db.events.push({id:args[0],task_id:args[1]}); return {success:true}; }
             if (sql.startsWith("UPDATE tracker_api_tokens SET revoked_at_ms")) return {success:true};
             if (sql.startsWith("INSERT INTO tracker_api_tokens")) { db.tokens.set(args[0],{id:args[0],owner_email:args[1],token_hash:args[2]}); return {success:true}; }
             throw new Error("Unexpected run SQL: "+sql);
