@@ -809,7 +809,7 @@ fun SettingsScreen(
                             Text("MCP endpoint", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp", style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                val clipboard = trackerClipboardContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BizFlow MCP endpoint", "https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Copy MCP Endpoint") }
                             trackerTasks.forEach { task ->
