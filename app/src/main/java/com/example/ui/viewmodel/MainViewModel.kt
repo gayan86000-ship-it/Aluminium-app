@@ -14,6 +14,8 @@ import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
 import com.example.data.sync.AdminPayment
+import com.example.data.sync.TrackerTask
+import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionSnapshot
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
@@ -125,6 +127,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
     private val _adminPayments = MutableStateFlow<List<AdminPayment>>(emptyList())
     val adminPayments: StateFlow<List<AdminPayment>> = _adminPayments.asStateFlow()
+    private val _trackerTasks = MutableStateFlow<List<TrackerTask>>(emptyList())
+    val trackerTasks: StateFlow<List<TrackerTask>> = _trackerTasks.asStateFlow()
+    private val _trackerSummary = MutableStateFlow<TrackerSummary?>(null)
+    val trackerSummary: StateFlow<TrackerSummary?> = _trackerSummary.asStateFlow()
+    private val _trackerMcpToken = MutableStateFlow<String?>(null)
+    val trackerMcpToken: StateFlow<String?> = _trackerMcpToken.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -391,6 +399,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _adminOverview.value = null
         _adminUsers.value = emptyList()
         _adminPayments.value = emptyList()
+        _trackerTasks.value = emptyList()
+        _trackerSummary.value = null
+        _trackerMcpToken.value = null
     }
 
     fun loginCloudAccount(username: String, password: String) {
@@ -617,22 +628,98 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val overview = container.syncGateway.fetchAdminOverview(baseUrl, token)
                 val users = container.syncGateway.fetchAdminUsers(baseUrl, token)
                 val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
-                Triple(overview, users, payments)
+                val tasks = container.syncGateway.fetchTrackerTasks(baseUrl, token)
+                val summary = container.syncGateway.fetchTrackerSummary(baseUrl, token)
+                listOf(overview, users, payments, tasks, summary)
             }.onSuccess {
                 _adminOverview.value = it.first
                 _adminUsers.value = it.second
-                _adminPayments.value = it.third
+                _adminPayments.value = it[2] as List<AdminPayment>
+                _trackerTasks.value = it[3] as List<TrackerTask>
+                _trackerSummary.value = it[4] as TrackerSummary
                 _isOwnerAdmin.value = true
                 _statusMessage.value = "Owner Admin Panel loaded securely."
             }.onFailure {
                 _adminOverview.value = null
                 _adminUsers.value = emptyList()
                 _adminPayments.value = emptyList()
+                _trackerTasks.value = emptyList()
+                _trackerSummary.value = null
                 _isOwnerAdmin.value = false
                 if (it.message?.contains("Verified owner administrator", ignoreCase = true) == true) {
                     _statusMessage.value = "This verified email is not one of the two owner administrator accounts."
                 } else _statusMessage.value = "Admin access check failed: " + (it.message ?: "Please try again.")
             }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun refreshDevelopmentTracker() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching {
+                val baseUrl = preferences.value.backendBaseUrl
+                Pair(container.syncGateway.fetchTrackerTasks(baseUrl, token), container.syncGateway.fetchTrackerSummary(baseUrl, token))
+            }.onSuccess {
+                _trackerTasks.value = it.first
+                _trackerSummary.value = it.second
+                _statusMessage.value = "Development Tracker refreshed."
+            }.onFailure { _statusMessage.value = "Tracker refresh failed: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun createDevelopmentTrackerMcpToken() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.createTrackerMcpToken(preferences.value.backendBaseUrl, token) }
+                .onSuccess { _trackerMcpToken.value = it; _statusMessage.value = "One-time ChatGPT Tracker token created. Copy it now; it will not be shown again." }
+                .onFailure { _statusMessage.value = "Could not create Tracker token: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun revokeDevelopmentTrackerMcpToken() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.revokeTrackerMcpToken(preferences.value.backendBaseUrl, token) }
+                .onSuccess { _trackerMcpToken.value = null; _statusMessage.value = "All active ChatGPT Tracker tokens for this owner were revoked." }
+                .onFailure { _statusMessage.value = "Could not revoke Tracker token: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun startDevelopmentTrackerTask(taskId: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching {
+                container.syncGateway.startTrackerTask(preferences.value.backendBaseUrl, token, taskId)
+                container.syncGateway.fetchTrackerTasks(preferences.value.backendBaseUrl, token)
+            }.onSuccess { _trackerTasks.value = it; _statusMessage.value = "Task moved to In Progress." }
+                .onFailure { _statusMessage.value = "Could not start task: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun updateDevelopmentTrackerTask(taskId: String, status: String, note: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            if (note.isBlank()) { _statusMessage.value = "Add a note before changing a task status."; return@launch }
+            _isCloudBusy.value = true
+            runCatching {
+                container.syncGateway.updateTrackerTaskStatus(preferences.value.backendBaseUrl, token, taskId, status, note)
+                container.syncGateway.fetchTrackerTasks(preferences.value.backendBaseUrl, token)
+            }.onSuccess { _trackerTasks.value = it; _statusMessage.value = "Tracker task status updated." }
+                .onFailure { _statusMessage.value = "Could not update task: " + (it.message ?: "Please try again.") }
             _isCloudBusy.value = false
         }
     }
