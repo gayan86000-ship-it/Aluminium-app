@@ -171,6 +171,7 @@ class BackupManager(
                         put("locationLabel", item.locationLabel)
                         put("description", item.description)
                         put("quantity", item.quantity)
+                        put("unit", item.unit)
                         put("unitPrice", item.unitPrice)
                         put("lineTotal", item.lineTotal)
                         put("sortOrder", item.sortOrder)
@@ -230,6 +231,7 @@ class BackupManager(
                         put("locationLabel", item.locationLabel)
                         put("description", item.description)
                         put("quantity", item.quantity)
+                        put("unit", item.unit)
                         put("unitPrice", item.unitPrice)
                         put("lineTotal", item.lineTotal)
                         put("sortOrder", item.sortOrder)
@@ -569,6 +571,7 @@ class BackupManager(
                         locationLabel = o.optString("locationLabel"),
                         description = o.getString("description"),
                         quantity = o.optDouble("quantity", 1.0),
+                        unit = o.optString("unit", ""),
                         unitPrice = o.optDouble("unitPrice", 0.0),
                         lineTotal = o.optDouble("lineTotal", 0.0),
                         sortOrder = o.optInt("sortOrder", 0)
@@ -622,6 +625,7 @@ class BackupManager(
                         locationLabel = o.optString("locationLabel"),
                         description = o.getString("description"),
                         quantity = o.optDouble("quantity", 1.0),
+                        unit = o.optString("unit", ""),
                         unitPrice = o.optDouble("unitPrice", 0.0),
                         lineTotal = o.optDouble("lineTotal", 0.0),
                         sortOrder = o.optInt("sortOrder", 0)
