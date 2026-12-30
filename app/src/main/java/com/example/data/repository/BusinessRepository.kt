@@ -460,7 +460,7 @@ class BusinessRepository(
     suspend fun saveQuotation(
         quotation: QuotationEntity,
         items: List<QuotationItemEntity>,
-        canCreateBeyondFreeLimit: Boolean
+        canCreateBeyondFreeLimit: Boolean = false
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
