@@ -74,7 +74,7 @@ function setupDb({ verified = true, backup = true, lastSent = 0 } = {}) {
     email_verification_code_hash: null, email_verification_expires_at_ms: null,
     email_verification_attempts: 0, last_email_backup_at_ms: lastSent
   });
-  if (backup) db.data.set("user-1", { data_json: JSON.stringify({ appIdentifier: "BizFlowTest", records: [1, 2, 3] }) });
+  if (backup) db.data.set("user-1", { data_json: JSON.stringify({ androidAppBackup: { appIdentifier: "AlawalaAluminiumBackup", records: [1, 2, 3] }, cloudMetadata: { source: "test" } }) });
   return db;
 }
 
@@ -101,7 +101,7 @@ test("manual cloud backup emails a JSON attachment to the verified account email
     assert.deepEqual(payload.to, ["owner@example.com"]);
     assert.equal(payload.attachments[0].filename.startsWith("BizFlow_ERP_Backup_"), true);
     assert.deepEqual(JSON.parse(Buffer.from(payload.attachments[0].content, "base64").toString("utf8")), {
-      appIdentifier: "BizFlowTest", records: [1, 2, 3]
+      appIdentifier: "AlawalaAluminiumBackup", records: [1, 2, 3]
     });
     assert.ok(db.users.get("user-1").last_email_backup_at_ms > 0);
   } finally {
@@ -128,7 +128,7 @@ test("daily scheduler emails every verified account with a saved cloud copy", as
     id: "user-2", email: "second@example.com", email_verified_at_ms: Date.now(),
     last_email_backup_at_ms: 0
   });
-  db.data.set("user-2", { data_json: JSON.stringify({ records: ["second"] }) });
+  db.data.set("user-2", { data_json: JSON.stringify({ androidAppBackup: { appIdentifier: "AlawalaAluminiumBackup", records: ["second"] } }) });
   db.users.set("user-3", {
     id: "user-3", email: "unverified@example.com", email_verified_at_ms: null,
     last_email_backup_at_ms: 0
