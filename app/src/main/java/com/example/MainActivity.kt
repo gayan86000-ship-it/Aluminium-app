@@ -7,9 +7,11 @@ import androidx.core.app.ActivityCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.screens.PinLockScreen
 import com.example.ui.theme.AlawalaTheme
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
             val pinError by mainViewModel.pinError.collectAsStateWithLifecycle()
 
             AlawalaTheme(themeMode = preferences.themeMode) {
+                CompositionLocalProvider(LocalAppLanguage provides preferences.appLanguage) {
                 if (preferences.pinEnabled && !isUnlocked) {
                     PinLockScreen(
                         profile = profile,
@@ -52,6 +55,7 @@ class MainActivity : ComponentActivity() {
                         documentsViewModel = documentsViewModel,
                         peopleFinanceViewModel = peopleFinanceViewModel
                     )
+                }
                 }
             }
         }
