@@ -368,6 +368,82 @@ export default {
         return json({ ok: true, status: "rejected" });
       }
 
+
+      // Owner-only shared development tracker API. All mutations are audited.
+      if (path === "/owner/tracker/summary" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare("SELECT status,COUNT(*) AS total FROM tracker_tasks GROUP BY status").all();
+        const counts = { pending: 0, in_progress: 0, blocked: 0, verification: 0, completed: 0 };
+        for (const row of (rows.results || [])) if (Object.hasOwn(counts, row.status)) counts[row.status] = Number(row.total || 0);
+        const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+        return json({ ok: true, summary: { total, counts, completedPercent: total ? Math.round(counts.completed * 100 / total) : 0 } });
+      }
+
+      if (path === "/owner/tracker/tasks" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const status = url.searchParams.get("status");
+        const allowed = new Set(["pending", "in_progress", "blocked", "verification", "completed"]);
+        const rows = status && allowed.has(status)
+          ? await env.DB.prepare("SELECT id,title,description,category,status,updated_at_ms,verification_json FROM tracker_tasks WHERE status=? ORDER BY sort_order,id").bind(status).all()
+          : await env.DB.prepare("SELECT id,title,description,category,status,updated_at_ms,verification_json FROM tracker_tasks ORDER BY sort_order,id").all();
+        return json({ ok: true, tasks: rows.results || [] });
+      }
+
+      const trackerTaskMatch = path.match(/^\\/owner\\/tracker\\/tasks\\/([a-z0-9-]+)(?:\\/(start|notes|status|verification))?$/i);
+      if (trackerTaskMatch && request.method === "GET" && !trackerTaskMatch[2]) {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const task = await env.DB.prepare("SELECT * FROM tracker_tasks WHERE id=?").bind(trackerTaskMatch[1]).first();
+        if (!task) return json({ ok: false, error: "Task not found." }, 404);
+        const events = await env.DB.prepare("SELECT id,actor_email,event_type,previous_status,new_status,note,evidence_json,created_at_ms FROM tracker_task_events WHERE task_id=? ORDER BY created_at_ms DESC LIMIT 100").bind(task.id).all();
+        return json({ ok: true, task, events: events.results || [] });
+      }
+
+      if (trackerTaskMatch && request.method === "POST" && trackerTaskMatch[2]) {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const taskId = trackerTaskMatch[1], action = trackerTaskMatch[2];
+        const task = await env.DB.prepare("SELECT id,status FROM tracker_tasks WHERE id=?").bind(taskId).first();
+        if (!task) return json({ ok: false, error: "Task not found." }, 404);
+        const body = await request.json().catch(() => ({}));
+        const note = String(body.note || "").trim().slice(0, 1000);
+        const actor = normalizeEmail((await env.DB.prepare("SELECT email FROM app_users WHERE id=?").bind(session.user_id).first())?.email);
+        const now = Date.now();
+        let nextStatus = task.status, eventType = action, evidenceJson = null;
+
+        if (action === "start") {
+          if (task.status === "completed") return json({ ok: false, error: "Completed tasks cannot be restarted." }, 409);
+          nextStatus = "in_progress";
+        } else if (action === "notes") {
+          if (!note) return json({ ok: false, error: "A note is required." }, 400);
+        } else if (action === "status") {
+          const requested = String(body.status || "");
+          if (!["pending", "in_progress", "blocked", "verification"].includes(requested)) {
+            return json({ ok: false, error: "Manual status must be pending, in_progress, blocked, or verification. Completion requires verified evidence." }, 400);
+          }
+          if (!note) return json({ ok: false, error: "A note is required for manual status changes." }, 400);
+          nextStatus = requested;
+        } else if (action === "verification") {
+          const conclusion = String(body.conclusion || "");
+          const commitSha = String(body.commitSha || "").trim();
+          const runUrl = String(body.runUrl || "").trim();
+          const testSummary = String(body.testSummary || "").trim().slice(0, 1000);
+          if (!["success", "failure", "cancelled", "skipped"].includes(conclusion) || !/^[a-f0-9]{40}$/i.test(commitSha)) {
+            return json({ ok: false, error: "Provide a valid workflow conclusion and 40-character commit SHA." }, 400);
+          }
+          if (conclusion !== "success") nextStatus = "blocked";
+          else if (task.status === "verification" || task.status === "in_progress") nextStatus = "completed";
+          else return json({ ok: false, error: "Move the task to verification before submitting successful evidence." }, 409);
+          evidenceJson = JSON.stringify({ conclusion, commitSha, runUrl: /^https:\\/\\//.test(runUrl) ? runUrl.slice(0, 500) : "", testSummary, verifiedAtMillis: now });
+        }
+
+        await env.DB.batch([
+          env.DB.prepare("UPDATE tracker_tasks SET status=?,updated_at_ms=?,verification_json=CASE WHEN ? IS NULL THEN verification_json ELSE ? END WHERE id=?")
+            .bind(nextStatus, now, evidenceJson, evidenceJson, taskId),
+          env.DB.prepare("INSERT INTO tracker_task_events(id,task_id,actor_email,event_type,previous_status,new_status,note,evidence_json,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), taskId, actor, eventType, task.status, nextStatus, note || null, evidenceJson, now)
+        ]);
+        return json({ ok: true, taskId, status: nextStatus, updatedAtMillis: now });
+      }
+
       if (path === "/data" && request.method === "GET") {
         const row = await env.DB.prepare("SELECT data_json,updated_at FROM app_data WHERE user_id=?")
           .bind(session.user_id).first();
