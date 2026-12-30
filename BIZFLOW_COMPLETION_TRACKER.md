@@ -45,8 +45,10 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Complete all SAP-style screen layouts, mobile responsive behaviour, and navigation states.
 - [ ] Complete dashboard charts using real business-scoped data (never demo or mixed-tenant data).
 - [ ] Add an in-app Owner-only Development & Completion Tracker with status filters, progress charts, manual status update, notes, and timestamps.
-- [ ] Add a secure read-only GitHub Actions status sync for automatic verification updates; do not expose credentials in the APK.
-- [ ] Add automatic tracker refresh on opening and manual refresh.
+- [ ] Build the shared owner-authenticated task/status API so the App and ChatGPT use the same task IDs and status records.
+- [ ] Add a separately hosted, narrowly scoped ChatGPT MCP/Action bridge; connect it only after explicit owner authorization. Android cannot silently control an existing ChatGPT conversation.
+- [ ] Add a secure server-side GitHub Actions status sync for automatic verification updates; do not expose credentials in the APK.
+- [ ] Add automatic tracker refresh on opening and manual refresh, plus an App-to-ChatGPT task-specific handoff.
 - [ ] Complete language translation coverage and currency propagation.
 - [ ] Complete data isolation tests for every list, detail, search, export, report, backup, and sync operation.
 - [ ] Complete backup/restore, migration, and existing-data preservation tests.
@@ -74,3 +76,9 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 3. Manual changes require an owner/admin action and should record who changed it, when, and a short note.
 4. Tracker data must be owner-only and must not be visible to ordinary BizFlow customer accounts.
 5. Keep this file as the source checklist until the in-app tracker is implemented. Update it with each verified milestone; do not claim it is automatically synced yet.
+
+## Dual Tracker integration plan
+
+- [ ] Integration architecture documented in `docs/DUAL_TRACKER_INTEGRATION.md`.
+- [ ] Shared task API, D1 migration, Android Tracker UI, ChatGPT bridge, and GitHub verification sync remain pending until implemented and tested.
+- [ ] Do not describe App/ChatGPT synchronization as active until the bridge is deployed, connected, and a full round-trip test succeeds.
