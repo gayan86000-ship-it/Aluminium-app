@@ -20,7 +20,7 @@ jobs:
       - name: Check Cloudflare Worker JavaScript syntax
         run: node --check cloudflare/staging-worker.js && node --check cloudflare/mcp-worker.js
       - name: Run subscription API tests
-        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/payment-api.test.js
+        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/payment-api.test.js cloudflare/mcp-worker.test.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
