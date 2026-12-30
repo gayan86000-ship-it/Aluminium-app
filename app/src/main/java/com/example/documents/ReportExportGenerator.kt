@@ -51,15 +51,15 @@ class ReportExportGenerator(private val context: Context) {
         val pale = Color.rgb(245, 247, 250)
         val border = Color.rgb(208, 213, 221)
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = navy; textSize = 42f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = navy; textSize = 42f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; textSize = 24f }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; textSize = 24f * design.fontScale }
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textSize = 21f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = Color.WHITE; textSize = 21f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 24, 40); textSize = 20f }
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(16, 24, 40); textSize = 20f * design.fontScale }
         val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = navy; textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = navy; textSize = 23f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
         canvas.drawRoundRect(RectF(pad, 42f, width - pad, 150f), 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
