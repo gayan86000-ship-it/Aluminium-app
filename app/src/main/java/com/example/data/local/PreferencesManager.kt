@@ -27,6 +27,8 @@ data class AppPreferencesState(
     val appLanguage: String = "en"
 )
 
+val SUPPORTED_APP_LANGUAGES = setOf("en", "si", "ta", "hi", "ar", "fr", "es", "de", "pt", "it", "zh", "ja", "ko", "ru", "tr", "ms", "id", "th", "bn", "ur", "nl", "vi", "pl", "sv", "ne")
+
 class PreferencesManager(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -57,7 +59,7 @@ class PreferencesManager(private val context: Context) {
     }
 
     suspend fun setAppLanguage(language: String) {
-        require(language in setOf("en", "si")) { "Unsupported app language" }
+        require(language in SUPPORTED_APP_LANGUAGES) { "Unsupported app language" }
         context.dataStore.edit { it[Keys.APP_LANGUAGE] = language }
     }
 
