@@ -84,6 +84,9 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE businessId = :businessId ORDER BY invoiceDateMillis DESC, id DESC")
     suspend fun getInvoicesForBusiness(businessId: Int): List<InvoiceEntity>
 
+    @Query("SELECT COUNT(*) FROM invoices WHERE businessId = :businessId AND createdAt >= :startMillis AND createdAt < :endMillis")
+    suspend fun countCreatedInvoicesForBusiness(businessId: Int, startMillis: Long, endMillis: Long): Int
+
     @Transaction
     @Query("SELECT * FROM invoices ORDER BY invoiceDateMillis DESC, id DESC")
     fun observeAllInvoicesWithDetails(): Flow<List<InvoiceWithDetails>>
@@ -155,6 +158,9 @@ interface QuotationDao {
 
     @Query("SELECT * FROM quotations WHERE businessId = :businessId ORDER BY quotationDateMillis DESC, id DESC")
     suspend fun getQuotationsForBusiness(businessId: Int): List<QuotationEntity>
+
+    @Query("SELECT COUNT(*) FROM quotations WHERE businessId = :businessId AND createdAt >= :startMillis AND createdAt < :endMillis")
+    suspend fun countCreatedQuotationsForBusiness(businessId: Int, startMillis: Long, endMillis: Long): Int
 
     @Transaction
     @Query("SELECT * FROM quotations ORDER BY quotationDateMillis DESC, id DESC")
