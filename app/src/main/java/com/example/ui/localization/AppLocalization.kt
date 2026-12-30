@@ -228,6 +228,24 @@ private val sinhalaExtended = mapOf(
     "Balance Sheet Entries" to "ශේෂ පත්‍ර ඇතුළත් කිරීම්",
     "Income by category" to "වර්ගය අනුව ආදායම",
     "Expenses by category" to "වර්ගය අනුව වියදම්",
+    "Opening balances and position records" to "ආරම්භක ශේෂ සහ මූල්‍ය තත්ත්ව වාර්තා",
+    "Premium feature — existing asset records remain available to view. Start or renew Premium to add, edit or delete assets." to "Premium විශේෂාංගයකි — පවතින වත්කම් වාර්තා බැලිය හැක. වත්කම් එක් කිරීමට, සංස්කරණය කිරීමට හෝ මැකීමට Premium ආරම්භ කරන්න හෝ අලුත් කරන්න.",
+    "Premium feature — existing business records remain available to view. Start or renew Premium to add, edit or delete inventory, projects, purchases and job costs." to "Premium විශේෂාංගයකි — පවතින ව්‍යාපාර වාර්තා බැලිය හැක. තොග, ව්‍යාපෘති, මිලදී ගැනීම් සහ ව්‍යාපෘති වියදම් වෙනස් කිරීමට Premium ආරම්භ කරන්න හෝ අලුත් කරන්න.",
+    "Multiple businesses are a Premium feature. Existing businesses remain available and can still be selected." to "ව්‍යාපාර කිහිපයක් භාවිත කිරීම Premium විශේෂාංගයකි. පවතින ව්‍යාපාර තවදුරටත් තෝරා භාවිත කළ හැක.",
+    "Free is available forever: one business, customers, invoices, quotations, basic finance, reports and manual backup. Premium adds multi-business, inventory, purchases, project costing, payroll, assets, advanced reports and automated backup." to "Free සැලැස්ම සදහටම ලබාගත හැක: එක් ව්‍යාපාරයක්, පාරිභෝගිකයින්, ඉන්වොයිසි, මිල ගණන්, මූලික මූල්‍ය, වාර්තා සහ අතින් උපස්ථ. Premium මඟින් ව්‍යාපාර කිහිපයක්, තොග, මිලදී ගැනීම්, ව්‍යාපෘති පිරිවැය, වැටුප්, වත්කම්, උසස් වාර්තා සහ ස්වයංක්‍රීය උපස්ථ ලැබේ.",
+    "No card required. No automatic charge when the trial ends." to "කාඩ්පතක් අවශ්‍ය නැත. අත්හදා බැලීම අවසන් වූ විට ස්වයංක්‍රීය ගෙවීමක් සිදු නොවේ.",
+    "Your existing records are kept. Connect your cloud account and start the 7-day Premium trial to use this feature." to "ඔබගේ පවතින වාර්තා ආරක්ෂා වේ. මෙම විශේෂාංගය භාවිත කිරීමට Cloud ගිණුම සම්බන්ධ කර දින 7ක Premium අත්හදා බැලීම ආරම්භ කරන්න.",
+    "The server has not verified this plan. Premium access cannot be activated until verification succeeds." to "සේවාදායකය මෙම සැලැස්ම තවම තහවුරු කර නැත. තහවුරු කිරීම සාර්ථක වන තෙක් Premium ප්‍රවේශය සක්‍රිය කළ නොහැක.",
+    "Your 7-day Premium trial has ended. Free is active now; all saved records remain available to view." to "ඔබගේ දින 7ක Premium අත්හදා බැලීම අවසන් වී ඇත. දැන් Free සැලැස්ම සක්‍රියයි; සුරැකි සියලු වාර්තා බැලිය හැක.",
+    "Free accounts can export PDF reports. Premium unlocks JPG and CSV downloads." to "Free ගිණුම්වලට PDF වාර්තා Export කළ හැක. Premium මඟින් JPG සහ CSV බාගත කළ හැක.",
+    "This existing Alawala API has not been migrated to subscriptions yet. Your current features remain available. Use the isolated BizFlow test server to test the 7-day Premium trial." to "පවතින Alawala API එක තවම දායකත්ව පද්ධතියට යාවත්කාලීන කර නැත. ඔබගේ වත්මන් විශේෂාංග පවතී. දින 7ක Premium අත්හදා බැලීම පරීක්ෂා කිරීමට වෙන් කළ BizFlow පරීක්ෂණ සේවාදායකය භාවිත කරන්න.",
+    "Premium is active for this cloud account." to "මෙම Cloud ගිණුම සඳහා Premium සක්‍රියයි.",
+    "Application PIN" to "යෙදුමේ PIN අංකය",
+    "Unlock Application" to "යෙදුම අගුළු හරින්න",
+    "Search by number, customer, or project" to "අංකය, පාරිභෝගිකයා හෝ ව්‍යාපෘතිය අනුව සොයන්න",
+    "No records added yet." to "තවම වාර්තා එක් කර නැත.",
+    "No income recorded for this period." to "මෙම කාලය සඳහා ආදායමක් සටහන් කර නැත.",
+    "No expenses recorded for this period." to "මෙම කාලය සඳහා වියදම් සටහන් කර නැත.",
     "Opening balances and position records" to "ආරම්භක ශේෂ සහ මූල්‍ය තත්ත්ව වාර්තා"
 )
 
@@ -377,7 +395,22 @@ private val tamilExtended = mapOf(
     "Balance Sheet Entries" to "இருப்புநிலை பதிவுகள்",
     "Income by category" to "வகை வாரியான வருமானம்",
     "Expenses by category" to "வகை வாரியான செலவுகள்",
-    "Opening balances and position records" to "தொடக்க இருப்புகள் மற்றும் நிதிநிலை பதிவுகள்"
+    "Opening balances and position records" to "தொடக்க இருப்புகள் மற்றும் நிதிநிலை பதிவுகள்",
+    "Premium feature — existing asset records remain available to view. Start or renew Premium to add, edit or delete assets." to "Premium அம்சம் — ஏற்கனவே உள்ள சொத்துப் பதிவுகளைப் பார்க்கலாம். சொத்துகளைச் சேர்க்க, திருத்த அல்லது நீக்க Premium ஐத் தொடங்கவும் அல்லது புதுப்பிக்கவும்.",
+    "Premium feature — existing business records remain available to view. Start or renew Premium to add, edit or delete inventory, projects, purchases and job costs." to "Premium அம்சம் — ஏற்கனவே உள்ள வணிகப் பதிவுகளைப் பார்க்கலாம். சரக்கு, திட்டங்கள், கொள்முதல்கள் மற்றும் திட்டச் செலவுகளைச் சேர்க்க அல்லது திருத்த Premium ஐத் தொடங்கவும் அல்லது புதுப்பிக்கவும்.",
+    "Multiple businesses are a Premium feature. Existing businesses remain available and can still be selected." to "பல வணிகங்கள் Premium அம்சமாகும். ஏற்கனவே உள்ள வணிகங்களைத் தொடர்ந்து தேர்ந்தெடுத்து பயன்படுத்தலாம்.",
+    "Free is available forever: one business, customers, invoices, quotations, basic finance, reports and manual backup. Premium adds multi-business, inventory, purchases, project costing, payroll, assets, advanced reports and automated backup." to "Free திட்டம் எப்போதும் கிடைக்கும்: ஒரு வணிகம், வாடிக்கையாளர்கள், விலைப்பட்டியல்கள், விலைமதிப்பீடுகள், அடிப்படை நிதி, அறிக்கைகள் மற்றும் கைமுறை காப்புப்பிரதி. Premium பல வணிகங்கள், சரக்கு, கொள்முதல்கள், திட்டச் செலவுகள், ஊதியம், சொத்துகள், மேம்பட்ட அறிக்கைகள் மற்றும் தானியங்கி காப்புப்பிரதியை வழங்கும்.",
+    "Your existing records are kept. Connect your cloud account and start the 7-day Premium trial to use this feature." to "உங்கள் ஏற்கனவே உள்ள பதிவுகள் பாதுகாக்கப்படும். இந்த அம்சத்தைப் பயன்படுத்த Cloud கணக்கை இணைத்து 7 நாள் Premium சோதனையைத் தொடங்கவும்.",
+    "The server has not verified this plan. Premium access cannot be activated until verification succeeds." to "சேவையகம் இந்தத் திட்டத்தை இன்னும் சரிபார்க்கவில்லை. சரிபார்ப்பு வெற்றியடையும் வரை Premium அணுகலைச் செயல்படுத்த முடியாது.",
+    "Your 7-day Premium trial has ended. Free is active now; all saved records remain available to view." to "உங்கள் 7 நாள் Premium சோதனை முடிந்தது. இப்போது Free செயல்பாட்டில் உள்ளது; சேமித்த பதிவுகள் அனைத்தையும் பார்க்கலாம்.",
+    "This existing Alawala API has not been migrated to subscriptions yet. Your current features remain available. Use the isolated BizFlow test server to test the 7-day Premium trial." to "இந்த Alawala API இன்னும் சந்தா முறைக்கு மாற்றப்படவில்லை. தற்போதைய அம்சங்கள் தொடர்ந்து கிடைக்கும். 7 நாள் Premium சோதனையைப் பரிசோதிக்க தனிமைப்படுத்தப்பட்ட BizFlow சோதனைச் சேவையகத்தைப் பயன்படுத்தவும்.",
+    "Premium is active for this cloud account." to "இந்த Cloud கணக்கிற்கு Premium செயல்பாட்டில் உள்ளது.",
+    "Application PIN" to "செயலி PIN",
+    "Unlock Application" to "செயலியைத் திற",
+    "Search by number, customer, or project" to "எண், வாடிக்கையாளர் அல்லது திட்டத்தின் மூலம் தேடு",
+    "No records added yet." to "இதுவரை பதிவுகள் சேர்க்கப்படவில்லை.",
+    "No income recorded for this period." to "இந்தக் காலத்திற்கு வருமானம் பதிவு செய்யப்படவில்லை.",
+    "No expenses recorded for this period." to "இந்தக் காலத்திற்கு செலவுகள் பதிவு செய்யப்படவில்லை."
 )
 
 @Composable
@@ -397,7 +430,13 @@ fun localizedUiText(text: String): String {
             "Location: " to "ස්ථානය: ", "Qty: " to "ප්‍රමාණය: ", "Condition: " to "තත්ත්වය: ",
             "Purchase price" to "මිලදී ගැනීමේ මිල", "Current value" to "වත්මන් වටිනාකම",
             "Tel: " to "දුරකථන: ", "Reg: " to "ලියාපදිංචි: ", "Earned: " to "උපයාගත්: ",
-            "Advance: " to "අත්තිකාරම්: ", "Paid: " to "ගෙවූ: ", "Gross: " to "මුළු: "
+            "Advance: " to "අත්තිකාරම්: ", "Paid: " to "ගෙවූ: ", "Gross: " to "මුළු: ",
+            "Period: " to "කාලය: ", "Accounts: " to "ගිණුම්: ", "Pending payments: " to "ගෙවීමට ඇති මුදල්: ",
+            "Active Premium: " to "සක්‍රිය Premium: ", "Plan: " to "සැලැස්ම: ", "Premium Code: " to "Premium කේතය: ",
+            "Payer: " to "ගෙවන්නා: ", "Reference: " to "යොමු අංකය: ", "Date: " to "දිනය: ",
+            "Connected account: " to "සම්බන්ධිත ගිණුම: ", "Employee: " to "සේවකයා: ",
+            "Month Totals — " to "මාසික එකතුව — ", "In progress: " to "ක්‍රියාත්මකයි: ",
+            "Completed: " to "සම්පූර්ණයි: ", "Available: " to "ලබාගත හැක: "
         )
         "ta" -> listOf(
             "Total: " to "மொத்தம்: ", "Balance: " to "இருப்பு: ", "Phone: " to "தொலைபேசி: ",
@@ -405,7 +444,13 @@ fun localizedUiText(text: String): String {
             "Location: " to "இடம்: ", "Qty: " to "அளவு: ", "Condition: " to "நிலை: ",
             "Purchase price" to "கொள்முதல் விலை", "Current value" to "தற்போதைய மதிப்பு",
             "Tel: " to "தொலைபேசி: ", "Reg: " to "பதிவு: ", "Earned: " to "ஈட்டியது: ",
-            "Advance: " to "முன்பணம்: ", "Paid: " to "செலுத்தியது: ", "Gross: " to "மொத்தம்: "
+            "Advance: " to "முன்பணம்: ", "Paid: " to "செலுத்தியது: ", "Gross: " to "மொத்தம்: ",
+            "Period: " to "காலம்: ", "Accounts: " to "கணக்குகள்: ", "Pending payments: " to "நிலுவைக் கொடுப்பனவுகள்: ",
+            "Active Premium: " to "செயலில் உள்ள Premium: ", "Plan: " to "திட்டம்: ", "Premium Code: " to "Premium குறியீடு: ",
+            "Payer: " to "செலுத்துபவர்: ", "Reference: " to "குறிப்பு எண்: ", "Date: " to "தேதி: ",
+            "Connected account: " to "இணைக்கப்பட்ட கணக்கு: ", "Employee: " to "பணியாளர்: ",
+            "Month Totals — " to "மாத மொத்தம் — ", "In progress: " to "நடைபெறுகிறது: ",
+            "Completed: " to "முடிந்தது: ", "Available: " to "கிடைக்கிறது: "
         )
         else -> emptyList()
     }
