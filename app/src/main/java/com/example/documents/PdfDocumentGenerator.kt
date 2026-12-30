@@ -483,8 +483,9 @@ class PdfDocumentGenerator(private val context: Context) {
         docBadge: String
     ): Float {
         val headerHeight = 96f
+        val stripeHeight = when (activeDesign.get()?.template) { "minimal" -> 1.5f; "modern" -> 5f; else -> 3f }
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), headerHeight, fillPaint(COLOR_NAVY))
-        canvas.drawRect(0f, headerHeight, PAGE_WIDTH.toFloat(), headerHeight + 3f, fillPaint(COLOR_GOLD))
+        canvas.drawRect(0f, headerHeight, PAGE_WIDTH.toFloat(), headerHeight + stripeHeight, fillPaint(COLOR_GOLD))
 
         var textStartX = MARGIN_X
         if (logoBitmap != null) {
@@ -529,7 +530,7 @@ class PdfDocumentGenerator(private val context: Context) {
         val textW = badgePaint.measureText(docBadge)
         canvas.drawText(docBadge, badgeRect.centerX() - textW / 2f, 44f, badgePaint)
 
-        return headerHeight + 4f
+        return headerHeight + stripeHeight + 1f
     }
 
     private fun drawCompactContinuationHeader(
