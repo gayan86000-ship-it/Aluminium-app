@@ -54,10 +54,15 @@ class FakeD1 {
               return { success: true };
             }
             if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active'")) {
-              const [updated_at_ms, requestId] = args;
-              const payment = db.paymentRequests.get(requestId);
-              const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
-              if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              const [updated_at_ms, secondArg] = args;
+              if (sql.includes("WHERE user_id=?")) {
+                const row = db.subscriptions.get(secondArg);
+                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              } else {
+                const payment = db.paymentRequests.get(secondArg);
+                const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
+                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              }
               return { success: true };
             }
             if (sql.startsWith("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=? WHERE id=?")) {
