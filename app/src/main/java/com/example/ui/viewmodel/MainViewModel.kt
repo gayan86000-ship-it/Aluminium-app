@@ -647,7 +647,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 _trackerSummary.value = null
                 _isOwnerAdmin.value = false
                 if (it.message?.contains("Verified owner administrator", ignoreCase = true) == true) {
-                    _statusMessage.value = "This verified email is not one of the two owner administrator accounts."
+                    _statusMessage.value = "Admin access was denied. Verify your cloud account email first, and make sure it is one of the owner emails: gayan75000@gmail.com or gayan86000@gmail.com. Then try Admin Access again."
                 } else _statusMessage.value = "Admin access check failed: " + (it.message ?: "Please try again.")
             }
             _isCloudBusy.value = false
