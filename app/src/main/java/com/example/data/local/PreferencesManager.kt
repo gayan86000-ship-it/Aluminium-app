@@ -27,7 +27,7 @@ data class AppPreferencesState(
     val appLanguage: String = "en"
 )
 
-val SUPPORTED_APP_LANGUAGES = setOf("en", "si", "ta", "hi", "ar", "fr", "es", "de", "pt", "it", "zh", "ja", "ko", "ru", "tr", "ms", "id", "th", "bn", "ur", "nl", "vi", "pl", "sv", "ne")
+val SUPPORTED_APP_LANGUAGES = setOf("en", "si", "ta")
 
 class PreferencesManager(private val context: Context) {
     private object Keys {
@@ -54,7 +54,7 @@ class PreferencesManager(private val context: Context) {
             lastSyncCheckMillis = prefs[Keys.LAST_SYNC_CHECK] ?: 0L,
             lastBackupMillis = prefs[Keys.LAST_BACKUP] ?: 0L,
             activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 1,
-            appLanguage = prefs[Keys.APP_LANGUAGE] ?: "en"
+            appLanguage = (prefs[Keys.APP_LANGUAGE] ?: "en").takeIf { it in SUPPORTED_APP_LANGUAGES } ?: "en"
         )
     }
 
