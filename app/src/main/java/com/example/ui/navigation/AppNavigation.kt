@@ -42,7 +42,6 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +88,7 @@ import com.example.ui.screens.PremiumAccessRequiredScreen
 import com.example.ui.screens.QuotationEditorScreen
 import com.example.ui.screens.QuotationPreviewScreen
 import com.example.ui.screens.ReportsScreen
+import com.example.ui.screens.Text
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.viewmodel.DocumentsViewModel
 import com.example.ui.viewmodel.MainViewModel
