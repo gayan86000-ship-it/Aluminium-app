@@ -328,8 +328,6 @@ export default {
         return json({ ok: true, requests: rows.results || [] });
       }
 
-      const adminIds = String(env.BIZFLOW_ADMIN_USER_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
-      const isAdmin = adminIds.includes(session.user_id);
       if (path === "/admin/payments" && request.method === "GET") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const rows = await env.DB.prepare(
@@ -340,7 +338,7 @@ export default {
 
       const reviewMatch = path.match(/^\/admin\/payments\/([0-9a-f-]+)\/(approve|reject)$/i);
       if (reviewMatch && request.method === "POST") {
-        if (!isAdmin) return json({ ok: false, error: "Administrator access required." }, 403);
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const [, requestId, decision] = reviewMatch;
         const body = await request.json().catch(() => ({}));
         const note = String(body.note || "").trim().slice(0, 500);
