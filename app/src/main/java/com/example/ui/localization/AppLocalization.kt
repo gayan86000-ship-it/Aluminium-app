@@ -246,7 +246,7 @@ private val sinhalaExtended = mapOf(
     "No records added yet." to "තවම වාර්තා එක් කර නැත.",
     "No income recorded for this period." to "මෙම කාලය සඳහා ආදායමක් සටහන් කර නැත.",
     "No expenses recorded for this period." to "මෙම කාලය සඳහා වියදම් සටහන් කර නැත.",
-    "Opening balances and position records" to "ආරම්භක ශේෂ සහ මූල්‍ය තත්ත්ව වාර්තා"
+    "Subscription status has not been verified yet. Refresh to check the server." to "දායකත්ව තත්ත්වය තවම තහවුරු කර නැත. සේවාදායකය පරීක්ෂා කිරීමට යාවත්කාලීන කරන්න."
 )
 
 private val tamilExtended = mapOf(
@@ -410,7 +410,8 @@ private val tamilExtended = mapOf(
     "Search by number, customer, or project" to "எண், வாடிக்கையாளர் அல்லது திட்டத்தின் மூலம் தேடு",
     "No records added yet." to "இதுவரை பதிவுகள் சேர்க்கப்படவில்லை.",
     "No income recorded for this period." to "இந்தக் காலத்திற்கு வருமானம் பதிவு செய்யப்படவில்லை.",
-    "No expenses recorded for this period." to "இந்தக் காலத்திற்கு செலவுகள் பதிவு செய்யப்படவில்லை."
+    "No expenses recorded for this period." to "இந்தக் காலத்திற்கு செலவுகள் பதிவு செய்யப்படவில்லை.",
+    "Subscription status has not been verified yet. Refresh to check the server." to "சந்தா நிலை இன்னும் சரிபார்க்கப்படவில்லை. சேவையகத்தைச் சரிபார்க்க புதுப்பிக்கவும்."
 )
 
 @Composable
@@ -436,7 +437,9 @@ fun localizedUiText(text: String): String {
             "Payer: " to "ගෙවන්නා: ", "Reference: " to "යොමු අංකය: ", "Date: " to "දිනය: ",
             "Connected account: " to "සම්බන්ධිත ගිණුම: ", "Employee: " to "සේවකයා: ",
             "Month Totals — " to "මාසික එකතුව — ", "In progress: " to "ක්‍රියාත්මකයි: ",
-            "Completed: " to "සම්පූර්ණයි: ", "Available: " to "ලබාගත හැක: "
+            "Completed: " to "සම්පූර්ණයි: ", "Available: " to "ලබාගත හැක: ",
+            "Premium trial active — " to "Premium අත්හදා බැලීම සක්‍රියයි — ",
+            " day(s) remaining. After the trial, your account returns to Free; your saved records are kept." to " දින ඉතිරියි. අත්හදා බැලීමෙන් පසු ඔබගේ ගිණුම Free වෙත මාරු වන අතර සුරැකි වාර්තා ආරක්ෂා වේ."
         )
         "ta" -> listOf(
             "Total: " to "மொத்தம்: ", "Balance: " to "இருப்பு: ", "Phone: " to "தொலைபேசி: ",
@@ -450,7 +453,9 @@ fun localizedUiText(text: String): String {
             "Payer: " to "செலுத்துபவர்: ", "Reference: " to "குறிப்பு எண்: ", "Date: " to "தேதி: ",
             "Connected account: " to "இணைக்கப்பட்ட கணக்கு: ", "Employee: " to "பணியாளர்: ",
             "Month Totals — " to "மாத மொத்தம் — ", "In progress: " to "நடைபெறுகிறது: ",
-            "Completed: " to "முடிந்தது: ", "Available: " to "கிடைக்கிறது: "
+            "Completed: " to "முடிந்தது: ", "Available: " to "கிடைக்கிறது: ",
+            "Premium trial active — " to "Premium சோதனை செயல்பாட்டில் உள்ளது — ",
+            " day(s) remaining. After the trial, your account returns to Free; your saved records are kept." to " நாட்கள் மீதமுள்ளன. சோதனைக்குப் பிறகு உங்கள் கணக்கு Free திட்டத்திற்குத் திரும்பும்; சேமித்த பதிவுகள் பாதுகாக்கப்படும்."
         )
         else -> emptyList()
     }
