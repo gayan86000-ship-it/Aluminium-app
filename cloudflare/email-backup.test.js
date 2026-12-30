@@ -172,3 +172,23 @@ test("email verification sends a code and rejects malformed addresses", async ()
     mock.restoreAll();
   }
 });
+
+test("manual cloud backup supports the native Cloudflare Email binding", async () => {
+  const db = setupDb();
+  let message;
+  db.env = {
+    DB: db,
+    BIZFLOW_EMAIL_FROM: "BizFlow Tests <test@example.com>",
+    EMAIL: {
+      async send(value) {
+        message = value;
+        return { messageId: "cloudflare-email-1" };
+      }
+    }
+  };
+  const result = await request(db, "/backup");
+  assert.equal(result.status, 200);
+  assert.equal(message.to, "owner@example.com");
+  assert.equal(message.attachments[0].type, "application/json");
+  assert.equal(message.attachments[0].disposition, "attachment");
+});
