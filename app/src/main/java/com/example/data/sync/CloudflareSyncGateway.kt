@@ -34,6 +34,11 @@ data class AdminPayment(
     val amountLkr: Int, val payerName: String, val transferReference: String,
     val paymentDate: String, val status: String
 )
+data class CustomerPaymentRequest(
+    val id: String, val billingPeriod: String, val amountLkr: Int,
+    val payerName: String, val transferReference: String, val paymentDate: String,
+    val status: String, val decisionNote: String?
+)
 data class TrackerTask(
     val id: String, val title: String, val description: String,
     val category: String, val status: String, val updatedAtMillis: Long
@@ -200,6 +205,41 @@ class CloudflareSyncGateway {
     suspend fun startPremiumTrial(baseUrl: String, token: String): SubscriptionSnapshot =
         withContext(Dispatchers.IO) {
             request(baseUrl, "/trial/start", "POST", JSONObject(), token).toSubscriptionSnapshot()
+        }
+
+    suspend fun submitPremiumPaymentRequest(
+        baseUrl: String, token: String, billingPeriod: String, payerName: String,
+        transferReference: String, paymentDate: String
+    ): CustomerPaymentRequest = withContext(Dispatchers.IO) {
+        val response = request(
+            baseUrl, "/payments/request", "POST",
+            JSONObject().put("plan", billingPeriod).put("payerName", payerName.trim())
+                .put("transferReference", transferReference.trim()).put("paymentDate", paymentDate.trim()),
+            token
+        )
+        val row = response.optJSONObject("request") ?: JSONObject()
+        CustomerPaymentRequest(
+            id = row.optString("id"), billingPeriod = row.optString("billingPeriod", billingPeriod),
+            amountLkr = row.optInt("amountLkr"), payerName = payerName.trim(),
+            transferReference = transferReference.trim(), paymentDate = paymentDate.trim(),
+            status = row.optString("status", "pending"), decisionNote = null
+        )
+    }
+
+    suspend fun fetchMyPaymentRequests(baseUrl: String, token: String): List<CustomerPaymentRequest> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/payments/requests", "GET", token = token)
+                .optJSONArray("requests") ?: org.json.JSONArray()
+            (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    CustomerPaymentRequest(
+                        id = row.optString("id"), billingPeriod = row.optString("billing_period"),
+                        amountLkr = row.optInt("amount_lkr"), payerName = row.optString("payer_name"),
+                        transferReference = row.optString("transfer_reference"), paymentDate = row.optString("payment_date"),
+                        status = row.optString("status"), decisionNote = row.optString("decision_note").takeIf { it.isNotBlank() }
+                    )
+                }
+            }
         }
 
     suspend fun requestEmailVerification(baseUrl: String, token: String, email: String): String =
