@@ -81,7 +81,8 @@ export default {
   const cors = { "Access-Control-Allow-Origin":allowedOrigins.has(origin)?origin:"https://alawala-aluminium.gayan86000.workers.dev", "Vary":"Origin", "Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS", "Access-Control-Allow-Headers":"Content-Type,Authorization", "Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store" };
   const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:cors});
   if(request.method==="OPTIONS") return new Response(null,{headers:cors});
-  const url=new URL(request.url);\n  const path=url.pathname;
+  const url=new URL(request.url);
+  const path=url.pathname;
   if(!env.DB) return json({error:"Database binding DB is missing"},500);
   try {
    if(path==="/health") { await env.DB.prepare("SELECT 1 AS ok").first(); return json({ok:true}); }
