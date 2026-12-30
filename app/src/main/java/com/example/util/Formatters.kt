@@ -17,18 +17,25 @@ object Formatters {
     private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
     private val monthYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
 
-    private val lkrDecimalFormat = ThreadLocal.withInitial {
-        DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.US))
-    }
-
     private val qtyDecimalFormat = ThreadLocal.withInitial {
         DecimalFormat("#,##0.##", DecimalFormatSymbols(Locale.US))
     }
 
+    val supportedCurrencyCodes: Set<String> = setOf("USD", "LKR", "INR")
+
+    fun normalizeCurrencyCode(currencyCode: String?): String =
+        currencyCode?.trim()?.uppercase(Locale.US)?.takeIf { it in supportedCurrencyCodes } ?: "LKR"
+
     fun formatCurrency(amount: Double, currencyCode: String = "LKR"): String {
         val safe = if (amount.isNaN() || amount.isInfinite()) 0.0 else amount
-        val prefix = if (currencyCode.isBlank()) "LKR" else currencyCode.trim().uppercase(Locale.US)
-        return "$prefix ${lkrDecimalFormat.get()!!.format(safe)}"
+        val code = normalizeCurrencyCode(currencyCode)
+        val pattern = if (code == "INR") "#,##,##0.00" else "#,##0.00"
+        val number = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).format(safe)
+        return when (code) {
+            "USD" -> "$ " + number
+            "INR" -> "₹ " + number
+            else -> "LKR " + number
+        }
     }
 
     fun formatQuantity(qty: Double): String {
