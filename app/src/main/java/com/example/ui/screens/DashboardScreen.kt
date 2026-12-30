@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -307,6 +308,98 @@ fun DashboardScreen(
             }
         }
 
+        // Visual financial charts: values are derived from the selected business dashboard state.
+        item {
+            SectionHeader(title = "Business Performance")
+            Spacer(modifier = Modifier.height(8.dp))
+            val income = state.monthlyIncome.toFloat().coerceAtLeast(0f)
+            val expenses = state.monthlyExpenses.toFloat().coerceAtLeast(0f)
+            val maxAmount = maxOf(income, expenses, 1f)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Income vs Expenses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(state.currentMonthLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DashboardChartBar(
+                        label = "Income",
+                        value = Formatters.formatCurrency(state.monthlyIncome, currency),
+                        fraction = (income / maxAmount).coerceIn(0f, 1f),
+                        color = SuccessGreen
+                    )
+                    DashboardChartBar(
+                        label = "Expenses",
+                        value = Formatters.formatCurrency(state.monthlyExpenses, currency),
+                        fraction = (expenses / maxAmount).coerceIn(0f, 1f),
+                        color = ErrorRed
+                    )
+                    val net = state.monthlyIncome - state.monthlyExpenses
+                    Surface(
+                        color = if (net >= 0) SuccessGreen.copy(alpha = 0.10f) else ErrorRed.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Net for month", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                Formatters.formatCurrency(net, currency),
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                                fontWeight = FontWeight.Bold,
+                                color = if (net >= 0) SuccessGreen else ErrorRed
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = MaterialTheme.shapes.large,
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Documents Overview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val invoiceCount = state.totalInvoices.coerceAtLeast(0)
+                    val quotationCount = state.totalQuotations.coerceAtLeast(0)
+                    val documentMax = maxOf(invoiceCount, quotationCount, 1)
+                    DashboardChartBar(
+                        label = "Invoices",
+                        value = invoiceCount.toString(),
+                        fraction = invoiceCount.toFloat() / documentMax.toFloat(),
+                        color = NavyPrimary
+                    )
+                    DashboardChartBar(
+                        label = "Quotations",
+                        value = quotationCount.toString(),
+                        fraction = quotationCount.toFloat() / documentMax.toFloat(),
+                        color = GoldAccent
+                    )
+                    Text(
+                        text = "Document totals for this business",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         // Employee Payroll Summary Card
         item {
             Card(
@@ -491,6 +584,45 @@ fun DashboardScreen(
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+
+@Composable
+private fun DashboardChartBar(
+    label: String,
+    value: String,
+    fraction: Float,
+    color: Color
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                value,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction.coerceIn(0.025f, 1f))
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color)))
+            )
         }
     }
 }
