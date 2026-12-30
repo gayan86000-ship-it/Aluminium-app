@@ -62,12 +62,39 @@ enum class ReportType(val title: String) {
     DAILY_INCOME("Daily Income"),
     MONTHLY_INCOME("Monthly Income"),
     MONTHLY_EXPENSES("Monthly Expenses"),
+    PROFIT_LOSS("Profit & Loss"),
     OUTSTANDING_PAYMENTS("Outstanding Customer Payments"),
     INVOICE_REPORTS("Invoice Reports"),
     QUOTATION_REPORTS("Quotation Reports"),
     EMPLOYEE_PAYROLL("Employee Payroll"),
     ATTENDANCE_REPORTS("Attendance Reports"),
     ADVANCE_REPORTS("Advance Reports")
+}
+
+/** Totals for the selected finance period; only recorded income and expenses are included. */
+internal data class ProfitLossSummary(
+    val totalIncome: Double,
+    val totalExpenses: Double,
+    val netProfit: Double
+)
+
+internal fun calculateProfitLossSummary(
+    transactions: List<FinanceTransactionEntity>,
+    startMillis: Long,
+    endMillis: Long
+): ProfitLossSummary {
+    val periodTransactions = transactions.filter { it.transactionDateMillis in startMillis..endMillis }
+    val income = Formatters.roundCurrency(
+        periodTransactions.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }
+    )
+    val expenses = Formatters.roundCurrency(
+        periodTransactions.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount }
+    )
+    return ProfitLossSummary(
+        totalIncome = income,
+        totalExpenses = expenses,
+        netProfit = Formatters.roundCurrency(income - expenses)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -352,6 +379,38 @@ private fun buildReportSection(
                         Formatters.formatCurrency(it.amount, currency)
                     )
                 }
+            )
+        }
+
+        ReportType.PROFIT_LOSS -> {
+            val periodTransactions = finance.filter {
+                it.transactionDateMillis in startMillis..endMillis &&
+                    it.type in setOf(FinanceType.INCOME, FinanceType.EXPENSE)
+            }
+            val summary = calculateProfitLossSummary(finance, startMillis, endMillis)
+            val rows = periodTransactions
+                .groupBy { it.type to it.category }
+                .entries
+                .sortedWith(compareBy({ it.key.first }, { it.key.second.lowercase() }))
+                .map { (key, entries) ->
+                    listOf(
+                        if (key.first == FinanceType.INCOME) "Income" else "Expense",
+                        key.second,
+                        entries.size.toString(),
+                        Formatters.formatCurrency(entries.sumOf { it.amount }, currency)
+                    )
+                }
+            ReportPdfSection(
+                title = "Profit & Loss Statement",
+                dateRangeLabel = dateRangeText,
+                summaryMetrics = listOf(
+                    "Total Income" to Formatters.formatCurrency(summary.totalIncome, currency),
+                    "Total Expenses" to Formatters.formatCurrency(summary.totalExpenses, currency),
+                    "Net Profit / (Loss)" to Formatters.formatCurrency(summary.netProfit, currency)
+                ),
+                columnHeaders = listOf("Type", "Category", "Transactions", "Amount"),
+                columnWeights = listOf(0.8f, 1.3f, 0.9f, 1.1f),
+                rows = rows
             )
         }
 
