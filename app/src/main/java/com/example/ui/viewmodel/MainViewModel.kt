@@ -360,6 +360,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 cloudSessionStore.clearToken()
                 prefs.setCloudUsername("")
                 _cloudConnected.value = false
+                clearOwnerAdminState()
                 _subscriptionSnapshot.value = null
                 subscriptionServerTimeAtVerification = null
                 subscriptionVerifiedAtElapsedRealtime = null
@@ -385,7 +386,15 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
 
+    private fun clearOwnerAdminState() {
+        _isOwnerAdmin.value = false
+        _adminOverview.value = null
+        _adminUsers.value = emptyList()
+        _adminPayments.value = emptyList()
+    }
+
     fun loginCloudAccount(username: String, password: String) {
+        clearOwnerAdminState()
         viewModelScope.launch {
             _isCloudBusy.value = true
             runCatching {
@@ -404,6 +413,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun registerStagingCloudAccount(username: String, password: String) {
+        clearOwnerAdminState()
         viewModelScope.launch {
             _isCloudBusy.value = true
             runCatching {
@@ -570,6 +580,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun requestCloudEmailVerification(email: String) {
+        clearOwnerAdminState()
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account first."; return@launch }
@@ -651,6 +662,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun logoutCloudAccount() {
+        clearOwnerAdminState()
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (!token.isNullOrBlank()) {
