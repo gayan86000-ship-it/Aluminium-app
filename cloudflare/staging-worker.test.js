@@ -112,8 +112,11 @@ class FakeD1 {
           async first() {
             if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users")) return { n: db.users.size };
+            if (sql.startsWith("SELECT id FROM app_users WHERE lower(username)=?")) {
+              return [...db.users.values()].find(user => user.username.toLowerCase() === String(args[0]).toLowerCase()) || null;
+            }
             if (sql.startsWith("SELECT id,username,password_hash")) {
-              return [...db.users.values()].find(user => user.username === args[0]) || null;
+              return [...db.users.values()].find(user => user.username.toLowerCase() === String(args[0]).toLowerCase()) || null;
             }
             if (sql.startsWith("SELECT user_id FROM sessions")) {
               return db.sessions.get(args[0]) || null;
@@ -171,6 +174,26 @@ test("setup creates an account and login returns a valid session", async () => {
   assert.ok(login.body.token);
   const invalid = await send(db, "/login", "POST", { username: "trialuser", password: "wrong-password" });
   assert.equal(invalid.status, 401);
+});
+
+test("account usernames are case-insensitive at registration and login", async () => {
+  const db = new FakeD1();
+  const created = await send(db, "/register", "POST", {
+    username: "BizFlowOwner", password: "correct-horse-battery"
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.body.username, "bizflowowner");
+
+  const duplicate = await send(db, "/register", "POST", {
+    username: "BIZFLOWOWNER", password: "another-correct-password"
+  });
+  assert.equal(duplicate.status, 409);
+
+  const login = await send(db, "/login", "POST", {
+    username: "BIZFLOWOWNER", password: "correct-horse-battery"
+  });
+  assert.equal(login.status, 200);
+  assert.ok(login.body.token);
 });
 
 test("staging registration supports multiple isolated test accounts and rejects duplicate names", async () => {
