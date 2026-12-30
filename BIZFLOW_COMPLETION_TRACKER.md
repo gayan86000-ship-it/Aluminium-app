@@ -44,10 +44,10 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Complete finance and expense workflows and financial reports.
 - [ ] Complete all SAP-style screen layouts, mobile responsive behaviour, and navigation states.
 - [ ] Complete dashboard charts using real business-scoped data (never demo or mixed-tenant data).
-- [ ] Add an in-app Owner-only Development & Completion Tracker with status filters, progress charts, manual status update, notes, and timestamps.
-- [ ] Build the shared owner-authenticated task/status API so the App and ChatGPT use the same task IDs and status records.
-- [ ] Add a separately hosted, narrowly scoped ChatGPT MCP/Action bridge; connect it only after explicit owner authorization. Android cannot silently control an existing ChatGPT conversation.
-- [ ] Add a secure server-side GitHub Actions status sync for automatic verification updates; do not expose credentials in the APK.
+- [ ] Add an in-app Owner-only Development & Completion Tracker with status filters, progress charts, token rotation, manual status update, notes, and timestamps.
+- [x] Additive shared task/status D1 schema, stable task catalogue, and owner-verified Worker API source committed on the feature branch; staging D1 not migrated/deployed.
+- [x] Add a separate authenticated ChatGPT MCP server source with scoped hashed/revocable token support; not deployed or connected.
+- [ ] Add signed server-side GitHub Actions status sync; MCP-submitted evidence is not trusted and cannot complete a task.
 - [ ] Add automatic tracker refresh on opening and manual refresh, plus an App-to-ChatGPT task-specific handoff.
 - [ ] Complete language translation coverage and currency propagation.
 - [ ] Complete data isolation tests for every list, detail, search, export, report, backup, and sync operation.
@@ -56,9 +56,9 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Final release candidate build and APK install/upgrade validation.
 
 ## External blockers
-- [!] Apply `cloudflare/migrations/0004_owner_admin_email_verification.sql` to the isolated staging D1 database.
+- [!] Apply `cloudflare/migrations/0004_owner_admin_email_verification.sql`, `0005_shared_development_tracker.sql`, and `0006_tracker_mcp_tokens.sql` to the isolated staging D1 database.
 - [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` as Cloudflare Worker secrets/vars; use a verified sender. Never paste secrets into chat or commit them.
-- [!] Deploy the staging Worker only after explicit approval.
+- [!] Deploy the staging API Worker and separate MCP Worker only after configuration and verification.
 - [!] Verify owner OTP delivery and Owner Admin access against staging.
 - [!] Production deployment / release requires separate explicit approval.
 
