@@ -289,7 +289,7 @@ fun AppDatePickerField(
             val localDate = Formatters.epochMillisToLocalDate(dateMillis)
             localDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
         }
-        val state = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+        val state = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis, yearRange = 1900..2100)
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
             confirmButton = {
