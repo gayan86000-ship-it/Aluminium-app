@@ -40,6 +40,17 @@ function base64Utf8(value) {
   return btoa(binary);
 }
 
+function extractAndroidBackupJson(cloudDataJson) {
+  try {
+    const cloudData = JSON.parse(cloudDataJson);
+    const backup = cloudData?.androidAppBackup ||
+      (cloudData?.appIdentifier === "AlawalaAluminiumBackup" ? cloudData : null);
+    return backup && typeof backup === "object" ? JSON.stringify(backup) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function sendResendEmail(env, message) {
   if (!env.BIZFLOW_EMAIL_FROM) {
     throw new Error("Email service sender is not configured. Set BIZFLOW_EMAIL_FROM to a verified sender address.");
@@ -83,6 +94,8 @@ async function sendAccountBackup(env, account, now = Date.now(), enforceCooldown
     return { sent: false, reason: "verified_email_required" };
   }
   if (!account.data_json) return { sent: false, reason: "backup_not_found" };
+  const backupJson = extractAndroidBackupJson(account.data_json);
+  if (!backupJson) return { sent: false, reason: "backup_not_found" };
   const lastSent = Number(account.last_email_backup_at_ms || 0);
   if (enforceCooldown && lastSent > 0 && now - lastSent < 15 * 60 * 1000) {
     return { sent: false, reason: "cooldown" };
@@ -93,7 +106,7 @@ async function sendAccountBackup(env, account, now = Date.now(), enforceCooldown
     to: [email],
     subject: "BizFlow ERP cloud backup - " + date,
     text: "Your BizFlow ERP cloud backup is attached. Keep this file in a safe place. To restore it, use the app's Backup & Restore screen. This email was sent to your verified account address.",
-    attachments: [{ filename: backupName, content: base64Utf8(account.data_json) }]
+    attachments: [{ filename: backupName, content: base64Utf8(backupJson) }]
   });
   await env.DB.prepare("UPDATE app_users SET last_email_backup_at_ms=? WHERE id=?")
     .bind(now, account.id).run();
@@ -301,6 +314,9 @@ export default {
           const result = await sendAccountBackup(env, account, Date.now(), true);
           if (!result.sent && result.reason === "cooldown") {
             return json({ ok: false, error: "An email backup was sent recently. Please wait 15 minutes before requesting another." }, 429);
+          }
+          if (!result.sent && result.reason === "backup_not_found") {
+            return json({ ok: false, error: "The saved cloud copy does not contain a restorable Android backup. Press Sync Now and try again." }, 404);
           }
           return json({ ok: true, message: "Cloud backup email sent to your verified account address." });
         } catch {
