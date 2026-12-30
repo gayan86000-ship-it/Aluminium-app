@@ -42,9 +42,10 @@ class PdfDocumentGenerator(private val context: Context) {
         private const val FOOTER_Y = PAGE_HEIGHT - 36f
         private const val MAX_CONTENT_Y = PAGE_HEIGHT - 62f
 
-        private val COLOR_NAVY = Color.parseColor("#0F2744")
-        private val COLOR_TEAL = Color.parseColor("#0D7C7B")
-        private val COLOR_GOLD = Color.parseColor("#C89B3C")
+        private val activeDesign = ThreadLocal<DocumentDesign?>()
+        private val COLOR_NAVY: Int get() = activeDesign.get()?.headerColor ?: Color.parseColor("#0F2744")
+        private val COLOR_TEAL: Int get() = activeDesign.get()?.accentColor ?: Color.parseColor("#0D7C7B")
+        private val COLOR_GOLD: Int get() = activeDesign.get()?.accentColor ?: Color.parseColor("#C89B3C")
         private val COLOR_TEXT = Color.parseColor("#101828")
         private val COLOR_MUTED = Color.parseColor("#475467")
         private val COLOR_SURFACE = Color.parseColor("#F5F7FA")
@@ -53,7 +54,8 @@ class PdfDocumentGenerator(private val context: Context) {
 
     suspend fun generateInvoicePdf(
         invoiceWithDetails: InvoiceWithDetails,
-        profile: BusinessProfileEntity
+        profile: BusinessProfileEntity,
+        design: DocumentDesign = DocumentDesign.Default
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -207,7 +209,8 @@ class PdfDocumentGenerator(private val context: Context) {
 
     suspend fun generateQuotationPdf(
         quotationWithDetails: QuotationWithDetails,
-        profile: BusinessProfileEntity
+        profile: BusinessProfileEntity,
+        design: DocumentDesign = DocumentDesign.Default
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -363,7 +366,8 @@ class PdfDocumentGenerator(private val context: Context) {
 
     suspend fun generateReportPdf(
         report: ReportPdfSection,
-        profile: BusinessProfileEntity
+        profile: BusinessProfileEntity,
+        design: DocumentDesign = DocumentDesign.Default
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -794,7 +798,7 @@ class PdfDocumentGenerator(private val context: Context) {
     }
 
     private fun textPaint(size: Float, color: Int, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.textSize = size
+        this.textSize = size * (activeDesign.get()?.fontScale ?: 1f)
         this.color = color
         this.typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
     }
