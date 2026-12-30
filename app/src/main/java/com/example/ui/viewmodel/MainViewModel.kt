@@ -132,6 +132,23 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 runCatching {
                     container.syncGateway.fetchSubscription(currentPrefs.backendBaseUrl, token)
                 }.onSuccess { acceptSubscriptionSnapshot(it) }
+                    .onFailure { error ->
+                        // Keep a valid session available for offline use when the server
+                        // cannot be reached, but clear credentials rejected by the server.
+                        val message = error.message.orEmpty()
+                        val sessionRejected = message.contains("login required", ignoreCase = true) ||
+                            message.contains("session expired", ignoreCase = true) ||
+                            message.contains("unauthorized", ignoreCase = true)
+                        if (sessionRejected) {
+                            cloudSessionStore.clearToken()
+                            prefs.setCloudUsername("")
+                            _cloudConnected.value = false
+                            _subscriptionSnapshot.value = null
+                            subscriptionServerTimeAtVerification = null
+                            subscriptionVerifiedAtElapsedRealtime = null
+                            _statusMessage.value = "Your cloud session has expired. Please log in again."
+                        }
+                    }
             }
         }
         viewModelScope.launch {
