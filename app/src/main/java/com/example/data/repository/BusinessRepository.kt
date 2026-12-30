@@ -322,16 +322,21 @@ class BusinessRepository(
         paymentMethod: String,
         notes: String
     ): Result<Unit> = runCatching {
-        require(amount > 0.0) { "Payment amount must be greater than zero" }
+        val paymentAmount = Formatters.roundCurrency(amount)
+        require(paymentAmount > 0.0) { "Payment amount must be greater than zero" }
         db.withTransaction {
             val details = getInvoice(invoiceId)
                 ?: error("Invoice not found")
+            val outstanding = Formatters.roundCurrency(details.invoice.remainingBalance)
+            require(paymentAmount <= outstanding) {
+                "Payment amount cannot exceed the outstanding invoice balance"
+            }
             val paymentId = invoiceDao.insertPayment(
                 InvoicePaymentEntity(
                     businessId = details.invoice.businessId,
                     invoiceId = invoiceId,
                     paymentDateMillis = paymentDateMillis,
-                    amount = Formatters.roundCurrency(amount),
+                    amount = paymentAmount,
                     paymentMethod = paymentMethod.ifBlank { "Cash" },
                     notes = notes.trim()
                 )
@@ -347,7 +352,7 @@ class BusinessRepository(
                     transactionDateMillis = paymentDateMillis,
                     year = localDate.year,
                     month = localDate.monthValue,
-                    amount = Formatters.roundCurrency(amount),
+                    amount = paymentAmount,
                     description = "Payment for Invoice #${details.invoice.invoiceNumber} (${details.invoice.customerName})",
                     paymentMethod = paymentMethod.ifBlank { "Cash" },
                     notes = notes.trim(),
