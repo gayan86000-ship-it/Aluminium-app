@@ -80,6 +80,7 @@ import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
+import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
@@ -113,6 +114,9 @@ fun SettingsScreen(
     adminOverview: com.example.data.sync.AdminOverview?,
     adminUsers: List<com.example.data.sync.AdminUser>,
     adminPayments: List<com.example.data.sync.AdminPayment>,
+    customerPaymentRequests: List<CustomerPaymentRequest>,
+    onRefreshCustomerPaymentRequests: () -> Unit,
+    onSubmitPremiumPaymentRequest: (String, String, String, String) -> Unit,
     trackerTasks: List<TrackerTask>,
     trackerSummary: TrackerSummary?,
     trackerMcpToken: String?,
@@ -171,7 +175,13 @@ fun SettingsScreen(
     var cloudPassword by remember { mutableStateOf("") }
     var cloudEmail by remember { mutableStateOf("") }
     var cloudEmailCode by remember { mutableStateOf("") }
+    var paymentBillingPeriod by remember { mutableStateOf("monthly") }
+    var paymentPayerName by remember { mutableStateOf("") }
+    var paymentTransferReference by remember { mutableStateOf("") }
+    var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     val trackerNotes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+
+    LaunchedEffect(cloudConnected) { if (cloudConnected) onRefreshCustomerPaymentRequests() }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
@@ -277,11 +287,56 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        "Online payments are being prepared. No payment is collected from this screen yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (cloudConnected && !SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.backendBaseUrl, subscriptionSnapshot)) {
+                        HorizontalDivider()
+                        Text("Premium bank transfer request", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Make the bank transfer using the official BizFlow payment instructions, then submit the transfer reference below. Premium activates only after owner verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = paymentBillingPeriod == "monthly", onClick = { paymentBillingPeriod = "monthly" }, label = { Text("Monthly — LKR 499 / 999") })
+                            FilterChip(selected = paymentBillingPeriod == "annual", onClick = { paymentBillingPeriod = "annual" }, label = { Text("Annual — LKR 10,000") })
+                        }
+                        OutlinedTextField(
+                            value = paymentPayerName, onValueChange = { paymentPayerName = it.take(100) },
+                            label = { Text("Payer name") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = paymentTransferReference, onValueChange = { paymentTransferReference = it.take(80) },
+                            label = { Text("Bank transfer reference") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = paymentDate, onValueChange = { paymentDate = it.take(10) },
+                            label = { Text("Payment date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onSubmitPremiumPaymentRequest(paymentBillingPeriod, paymentPayerName.trim(), paymentTransferReference.trim(), paymentDate.trim())
+                                paymentTransferReference = ""
+                            },
+                            enabled = !isSubscriptionBusy && paymentPayerName.trim().length >= 2 &&
+                                paymentTransferReference.trim().length >= 4 && paymentDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Submit Bank Transfer Request") }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text("My payment requests", fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = onRefreshCustomerPaymentRequests) { Text("Refresh") }
+                        }
+                        customerPaymentRequests.forEach { request ->
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("LKR ${request.amountLkr} • ${request.billingPeriod.uppercase()}", fontWeight = FontWeight.Bold)
+                                    Text("Reference: ${request.transferReference} • ${request.paymentDate}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Status: ${request.status.uppercase()}", color = when (request.status) {
+                                        "approved" -> TealSecondary
+                                        "rejected" -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.tertiary
+                                    }, fontWeight = FontWeight.SemiBold)
+                                    request.decisionNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                }
+                            }
+                        }
+                    } else if (cloudConnected) {
+                        Text("Subscription and payment requests are not available on the legacy Alawala API.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Current plan", style = MaterialTheme.typography.bodyMedium)
                         Text(planLabel, style = MaterialTheme.typography.titleSmall, color = TealSecondary, fontWeight = FontWeight.Bold)
