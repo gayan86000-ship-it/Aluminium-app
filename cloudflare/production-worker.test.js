@@ -147,6 +147,8 @@ test("production payment approval activates Premium for the paying account",asyn
   const sub=db.subscriptions.get("00000000-0000-0000-0000-000000000002");
   assert.equal(sub.plan,"premium");
   assert.equal(sub.status,"active");
+  assert.equal(db.audit.length,1);
+  assert.equal(db.audit[0].action,"payment_approved");
   assert.ok(sub.premium_until_ms > Date.now());
   assert.ok(sub.premium_until_ms < Date.now() + 31 * 24 * 60 * 60 * 1000);
   const originalExpiry=sub.premium_until_ms;
@@ -161,9 +163,13 @@ test("production owner can activate and deactivate Premium",async()=>{
   let response=await call("/admin/users/"+id+"/premium/activate",{method:"POST",body:{}});
   assert.equal(response.status,200);
   assert.equal(db.subscriptions.get(id).status,"active");
+  assert.equal(db.audit[0].action,"premium_activated");
   response=await call("/admin/users/"+id+"/premium/deactivate",{method:"POST",body:{}});
   assert.equal(response.status,200);
   assert.equal(db.subscriptions.get(id).status,"free");
+  assert.equal(db.audit[1].action,"premium_deactivated");
+  const auditResponse=await call("/admin/audit");
+  assert.equal((await auditResponse.json()).events.length,2);
 });
 
 test("production subscription falls back to Free after paid expiry",async()=>{
