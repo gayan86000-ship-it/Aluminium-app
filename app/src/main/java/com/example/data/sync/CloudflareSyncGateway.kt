@@ -29,6 +29,11 @@ data class AdminUser(
     val emailVerified: Boolean, val premiumCode: String?,
     val plan: String, val status: String
 )
+data class AdminPayment(
+    val id: String, val userId: String, val billingPeriod: String,
+    val amountLkr: Int, val payerName: String, val transferReference: String,
+    val paymentDate: String, val status: String
+)
 
 private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
     val data = optJSONObject("subscription") ?: JSONObject()
@@ -220,6 +225,28 @@ class CloudflareSyncGateway {
                     )
                 }
             }
+        }
+
+    suspend fun fetchAdminPayments(baseUrl: String, token: String): List<AdminPayment> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/admin/payments", "GET", token = token).optJSONArray("requests") ?: org.json.JSONArray()
+            (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    AdminPayment(
+                        id = row.optString("id"), userId = row.optString("user_id"),
+                        billingPeriod = row.optString("billing_period"), amountLkr = row.optInt("amount_lkr"),
+                        payerName = row.optString("payer_name"), transferReference = row.optString("transfer_reference"),
+                        paymentDate = row.optString("payment_date"), status = row.optString("status")
+                    )
+                }
+            }
+        }
+
+    suspend fun reviewAdminPayment(baseUrl: String, token: String, paymentId: String, approve: Boolean): String =
+        withContext(Dispatchers.IO) {
+            val action = if (approve) "approve" else "reject"
+            request(baseUrl, "/admin/payments/" + paymentId + "/" + action, "POST", JSONObject(), token)
+                .optString("status", action)
         }
 
     suspend fun setAdminPremium(baseUrl: String, token: String, userId: String, active: Boolean) =
