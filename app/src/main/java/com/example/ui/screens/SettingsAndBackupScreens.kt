@@ -583,7 +583,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    HorizontalHorizontalDivider()
+                    HorizontalDivider()
 
                     Button(
                         onClick = onOpenBackupRestore,
@@ -1124,7 +1124,7 @@ fun BackupRestoreScreen(
                     if (result.exportedAtMillis > 0L) {
                         Text("Exported on: ${Formatters.formatDate(result.exportedAtMillis)}")
                     }
-                    HorizontalHorizontalDivider()
+                    HorizontalDivider()
                     Text("• Customers: ${result.customerCount}")
                     Text("• Invoices: ${result.invoiceCount}")
                     Text("• Quotations: ${result.quotationCount}")
