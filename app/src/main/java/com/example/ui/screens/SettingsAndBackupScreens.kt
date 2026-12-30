@@ -79,6 +79,8 @@ import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
+import com.example.data.sync.TrackerTask
+import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionPlan
 import com.example.data.subscription.SubscriptionSnapshot
@@ -108,6 +110,14 @@ fun SettingsScreen(
     adminOverview: com.example.data.sync.AdminOverview?,
     adminUsers: List<com.example.data.sync.AdminUser>,
     adminPayments: List<com.example.data.sync.AdminPayment>,
+    trackerTasks: List<TrackerTask>,
+    trackerSummary: TrackerSummary?,
+    trackerMcpToken: String?,
+    onRefreshTracker: () -> Unit,
+    onCreateTrackerMcpToken: () -> Unit,
+    onRevokeTrackerMcpToken: () -> Unit,
+    onStartTrackerTask: (String) -> Unit,
+    onUpdateTrackerTask: (String, String, String) -> Unit,
     onReviewPayment: (String, Boolean) -> Unit,
     onRequestEmailVerification: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
@@ -155,6 +165,7 @@ fun SettingsScreen(
     var cloudPassword by remember { mutableStateOf("") }
     var cloudEmail by remember { mutableStateOf("") }
     var cloudEmailCode by remember { mutableStateOf("") }
+    val trackerNotes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
@@ -758,6 +769,75 @@ fun SettingsScreen(
                                                 onClick = { onSetCustomerPremium(account.id, false) },
                                                 enabled = !isCloudBusy && account.status != "free"
                                             ) { Text("Set Free") }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+                            Text("Development Completion Tracker", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "This tracker is shared by the BizFlow app and the ChatGPT MCP connection. Only verified owner accounts can access it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            trackerSummary?.let { summary ->
+                                Text("Total: ${summary.total} • Completed: ${summary.counts["completed"] ?: 0} • Progress: ${summary.completedPercent}%")
+                                Text("In progress: ${summary.counts["in_progress"] ?: 0} • Blocked: ${summary.counts["blocked"] ?: 0} • Verification: ${summary.counts["verification"] ?: 0} • Pending: ${summary.counts["pending"] ?: 0}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = onRefreshTracker, enabled = !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Refresh Tasks") }
+                                Button(onClick = onCreateTrackerMcpToken, enabled = !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Create ChatGPT Token") }
+                            }
+                            trackerMcpToken?.let { oneTimeToken ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("One-time MCP token", fontWeight = FontWeight.Bold)
+                                        Text("Copy this token into the ChatGPT connection's Bearer authentication field. It is held only in this screen's memory and is not saved in the APK or database.")
+                                        OutlinedTextField(value = oneTimeToken, onValueChange = {}, readOnly = true, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = {
+                                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BizFlow MCP token", oneTimeToken))
+                                            }, modifier = Modifier.weight(1f)) { Text("Copy Token") }
+                                            OutlinedButton(onClick = onRevokeTrackerMcpToken, enabled = !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Revoke Token") }
+                                        }
+                                    }
+                                }
+                            }
+                            Text("MCP endpoint", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text("https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BizFlow MCP endpoint", "https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp"))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Copy MCP Endpoint") }
+                            trackerTasks.forEach { task ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(task.title, fontWeight = FontWeight.Bold)
+                                        Text("${task.category} • ${task.status.replace('_', ' ').uppercase()}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                        Text(task.description, style = MaterialTheme.typography.bodySmall)
+                                        if (task.status != "completed") {
+                                            OutlinedTextField(
+                                                value = trackerNotes[task.id].orEmpty(),
+                                                onValueChange = { trackerNotes[task.id] = it },
+                                                label = { Text("Progress note (required for verification)") },
+                                                minLines = 2,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                if (task.status != "in_progress") {
+                                                    Button(onClick = { onStartTrackerTask(task.id) }, enabled = !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Start / Resume") }
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onUpdateTrackerTask(task.id, "verification", trackerNotes[task.id].orEmpty())
+                                                        trackerNotes[task.id] = ""
+                                                    },
+                                                    enabled = !isCloudBusy && trackerNotes[task.id].orEmpty().isNotBlank(),
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Send to Verification") }
+                                            }
                                         }
                                     }
                                 }
