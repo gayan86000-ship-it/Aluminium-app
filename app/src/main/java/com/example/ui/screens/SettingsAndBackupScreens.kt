@@ -107,6 +107,8 @@ fun SettingsScreen(
     isOwnerAdmin: Boolean,
     adminOverview: com.example.data.sync.AdminOverview?,
     adminUsers: List<com.example.data.sync.AdminUser>,
+    adminPayments: List<com.example.data.sync.AdminPayment>,
+    onReviewPayment: (String, Boolean) -> Unit,
     onRequestEmailVerification: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
     onLoadAdminPanel: () -> Unit,
@@ -710,7 +712,27 @@ fun SettingsScreen(
                             adminOverview?.let { overview ->
                                 Text("Accounts: ${overview.totalAccounts}  •  Pending payments: ${overview.pendingPayments}  •  Active Premium: ${overview.activePremium}")
                             }
-                            Text("Customer accounts and Premium activation codes", style = MaterialTheme.typography.titleSmall)
+                            Text("Pending and completed bank transfers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            adminPayments.forEach { payment ->
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("LKR ${payment.amountLkr} • ${payment.billingPeriod.uppercase()}", fontWeight = FontWeight.Bold)
+                                        Text("Payer: ${payment.payerName}")
+                                        Text("Reference: ${payment.transferReference}")
+                                        Text("Date: ${payment.paymentDate} • ${payment.status.uppercase()}", style = MaterialTheme.typography.bodySmall)
+                                        if (payment.status == "pending") {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick = { onReviewPayment(payment.id, true) }, enabled = !isCloudBusy) { Text("Approve") }
+                                                OutlinedButton(onClick = { onReviewPayment(payment.id, false) }, enabled = !isCloudBusy) { Text("Reject") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text("Customer accounts and Premium activation codes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             adminUsers.forEach { account ->
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
