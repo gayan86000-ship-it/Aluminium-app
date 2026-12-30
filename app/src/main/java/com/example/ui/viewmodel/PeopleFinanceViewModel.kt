@@ -32,7 +32,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest\nimport kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -381,7 +382,8 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     ) {
         viewModelScope.launch {
             runCatching {
-                val design = container.preferencesManager.preferencesFlow.first().reportDesign\n                container.pdfGenerator.generateReportPdf(report, profile, design)
+                val design = container.preferencesManager.preferencesFlow.first().reportDesign
+                container.pdfGenerator.generateReportPdf(report, profile, design)
             }.onSuccess { file ->
                 onReady(file)
             }.onFailure {
@@ -396,7 +398,10 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         onReady: (File) -> Unit
     ) {
         viewModelScope.launch {
-            runCatching {\n                val design = container.preferencesManager.preferencesFlow.first().reportDesign\n                container.reportExportGenerator.generateReportJpg(report, profile, design)\n            }
+            runCatching {
+                val design = container.preferencesManager.preferencesFlow.first().reportDesign
+                container.reportExportGenerator.generateReportJpg(report, profile, design)
+            }
                 .onSuccess(onReady)
                 .onFailure { _message.value = "Failed to export report JPG: ${it.message}" }
         }
