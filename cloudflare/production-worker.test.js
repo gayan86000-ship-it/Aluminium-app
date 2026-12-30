@@ -5,10 +5,10 @@ import worker from "./production-worker.js";
 class AdminTestD1 {
   constructor() {
     this.users = new Map([
-      ["owner-0000-0000-0000-000000000001", { id:"owner-0000-0000-0000-000000000001", username:"owner", email:"gayan75000@gmail.com", email_verified_at_ms:100, premium_code:null, rowid:1 }],
-      ["user-0000-0000-0000-000000000002", { id:"user-0000-0000-0000-000000000002", username:"customer", email:"customer@example.com", email_verified_at_ms:null, premium_code:null, rowid:2 }]
+      ["00000000-0000-0000-0000-000000000001", { id:"00000000-0000-0000-0000-000000000001", username:"owner", email:"gayan75000@gmail.com", email_verified_at_ms:100, premium_code:null, rowid:1 }],
+      ["00000000-0000-0000-0000-000000000002", { id:"00000000-0000-0000-0000-000000000002", username:"customer", email:"customer@example.com", email_verified_at_ms:null, premium_code:null, rowid:2 }]
     ]);
-    this.sessions = new Map([["owner-token", { user_id:"owner-0000-0000-0000-000000000001" }],["customer-token",{user_id:"user-0000-0000-0000-000000000002"}]]);
+    this.sessions = new Map([["owner-token", { user_id:"00000000-0000-0000-0000-000000000001" }],["customer-token",{user_id:"00000000-0000-0000-0000-000000000002"}]]);
     this.subscriptions = new Map();
     this.payments = new Map([["payment-0000-0000-000000000001", {
       id:"payment-0000-0000-000000000001", user_id:"user-0000-0000-000000000002",
@@ -133,17 +133,17 @@ test("production admin users exposes verified state and issues a missing Premium
 
 test("production payment approval activates Premium for the paying account",async()=>{
   db=new AdminTestD1();
-  const response=await call("/admin/payments/payment-0000-0000-0000-000000000001/approve",{method:"POST",body:{}});
+  const response=await call("/admin/payments/11111111-1111-1111-1111-111111111111/approve",{method:"POST",body:{}});
   assert.equal(response.status,200);
   assert.equal((await response.json()).status,"approved");
-  const sub=db.subscriptions.get("user-0000-0000-0000-000000000002");
+  const sub=db.subscriptions.get("00000000-0000-0000-0000-000000000002");
   assert.equal(sub.plan,"premium");
   assert.equal(sub.status,"active");
 });
 
 test("production owner can activate and deactivate Premium",async()=>{
   db=new AdminTestD1();
-  const id="user-0000-0000-0000-000000000002";
+  const id="00000000-0000-0000-0000-000000000002";
   let response=await call("/admin/users/"+id+"/premium/activate",{method:"POST",body:{}});
   assert.equal(response.status,200);
   assert.equal(db.subscriptions.get(id).status,"active");
