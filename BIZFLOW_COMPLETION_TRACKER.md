@@ -48,6 +48,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [x] Additive shared task/status D1 schema, stable task catalogue, and owner-verified Worker API source committed on the feature branch; staging D1 not migrated/deployed.
 - [x] Add a separate authenticated ChatGPT MCP server source with scoped hashed/revocable token support; not deployed or connected.
 - [ ] Add signed server-side GitHub Actions status sync; MCP-submitted evidence is not trusted and cannot complete a task.
+- [!] Connect ChatGPT custom MCP only after confirming an eligible account/workspace. Current OpenAI documentation lists Business and Enterprise/Edu; this ChatGPT account is on Free.
 - [ ] Add automatic tracker refresh on opening and manual refresh, plus an App-to-ChatGPT task-specific handoff.
 - [ ] Complete language translation coverage and currency propagation.
 - [ ] Complete data isolation tests for every list, detail, search, export, report, backup, and sync operation.
@@ -56,10 +57,11 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Final release candidate build and APK install/upgrade validation.
 
 ## External blockers
-- [!] Apply `cloudflare/migrations/0004_owner_admin_email_verification.sql`, `0005_shared_development_tracker.sql`, and `0006_tracker_mcp_tokens.sql` to the isolated staging D1 database.
+- [x] Applied migrations 0004-0006 to isolated `bizflow-erp-staging` D1 (the database had zero user accounts, app-data rows, or sessions before migration).
 - [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` as Cloudflare Worker secrets/vars; use a verified sender. Never paste secrets into chat or commit them.
-- [!] Deploy the staging API Worker and separate MCP Worker only after configuration and verification.
-- [!] Verify owner OTP delivery and Owner Admin access against staging.
+- [x] Deployed updated `bizflow-erp-staging-api` and separate `bizflow-tracker-mcp` Workers to Cloudflare Staging; Production remains untouched.
+- [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` in the staging API Worker; owner email OTP is unavailable until this is done.
+- [!] Register and verify one of the two owner accounts, then mint a one-time MCP token through the app.
 - [!] Production deployment / release requires separate explicit approval.
 
 ## Subscription rules supplied by the owner
