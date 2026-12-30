@@ -9,7 +9,7 @@ import com.example.AppContainer
 import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
-import com.example.data.local.FinanceType
+import com.example.data.local.FinanceType\nimport com.example.documents.DocumentDesign\nimport com.example.documents.DocumentDesignType
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
