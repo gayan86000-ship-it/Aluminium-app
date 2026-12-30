@@ -59,6 +59,9 @@ private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
     val trialEnd = if (data.has("trialEndsAtMillis") && !data.isNull("trialEndsAtMillis")) {
         data.optLong("trialEndsAtMillis")
     } else null
+    val premiumUntil = if (data.has("premiumUntilMillis") && !data.isNull("premiumUntilMillis")) {
+        data.optLong("premiumUntilMillis")
+    } else null
     val serverTime = if (data.has("serverTimeMillis") && !data.isNull("serverTimeMillis")) {
         data.optLong("serverTimeMillis")
     } else null
@@ -66,6 +69,7 @@ private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
         plan = plan,
         status = status,
         trialEndsAtMillis = trialEnd,
+        premiumUntilMillis = premiumUntil,
         serverTimeMillis = serverTime,
         trialAvailable = data.optBoolean("trialAvailable", false),
         serverVerified = optBoolean("ok", false) && data.optBoolean("serverVerified", false) && serverTime != null
