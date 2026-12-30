@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
         BusinessReminderEntity::class,
         AssetEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -146,6 +146,14 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds measurement units to document line items; existing rows keep a blank unit. */
+        private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE invoice_items ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE quotation_items ADD COLUMN unit TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -161,7 +169,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
             return instance
         }
