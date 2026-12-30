@@ -360,6 +360,22 @@ class AlawalaBusinessLogicTest {
         val financeAfterFullPay = repository.allFinanceTransactions.first()
         assertEquals(2, financeAfterFullPay.size)
         assertEquals(120000.0, financeAfterFullPay.filter { it.type == FinanceType.INCOME }.sumOf { it.amount }, 0.01)
+
+        // A fully settled invoice must reject any additional receipt without creating a
+        // duplicate payment or inflating the linked finance income.
+        val overpayment = repository.recordInvoicePayment(
+            invoiceId, 1.0, dateMillis, "Cash", "Should be rejected"
+        )
+        assertTrue(overpayment.isFailure)
+        val afterRejectedOverpayment = repository.getInvoice(invoiceId)!!
+        assertEquals(0.0, afterRejectedOverpayment.invoice.remainingBalance, 0.01)
+        assertEquals(1, afterRejectedOverpayment.payments.size)
+        assertEquals(
+            120000.0,
+            repository.allFinanceTransactions.first()
+                .filter { it.type == FinanceType.INCOME }.sumOf { it.amount },
+            0.01
+        )
     }
 
     @Test
