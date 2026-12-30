@@ -1,11 +1,13 @@
 
 async function sendBackup(env,userId) {
- const email="gayan75000@gmail.com";
+ let email="";
  const log=async(status,details)=>{try{await env.DB.prepare("INSERT INTO backup_log(id,user_id,email_to,status,details) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),userId,email,status,String(details||"").slice(0,1000)).run();}catch(e){}};
  try {
   if(!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY secret is missing");
-  const row=await env.DB.prepare("SELECT u.username,d.data_json,d.updated_at FROM app_users u JOIN app_data d ON d.user_id=u.id WHERE u.id=?").bind(userId).first();
+  const row=await env.DB.prepare("SELECT u.username,u.email,u.email_verified_at_ms,d.data_json,d.updated_at FROM app_users u JOIN app_data d ON d.user_id=u.id WHERE u.id=?").bind(userId).first();
+  email=normalizeEmail(row?.email);
   if(!row) throw new Error("No saved app data found for this account");
+  if(!email || !row.email_verified_at_ms) throw new Error("A verified email address is required for email backup");
   const content=JSON.stringify({business:"Alawala Aluminium",username:row.username,backupDate:new Date().toISOString(),updatedAt:row.updated_at,data:JSON.parse(row.data_json)},null,2);
   const bytes=new TextEncoder().encode(content); let binary=""; for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
   const base64=btoa(binary), stamp=new Date().toISOString().slice(0,10);
