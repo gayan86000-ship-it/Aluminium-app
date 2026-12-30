@@ -812,6 +812,7 @@ fun SettingsScreen(
                                 val clipboard = trackerClipboardContext.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("BizFlow MCP endpoint", "https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp"))
                             }, modifier = Modifier.fillMaxWidth()) { Text("Copy MCP Endpoint") }
+                            OutlinedButton(onClick = onRevokeTrackerMcpToken, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) { Text("Revoke All Active ChatGPT Tokens") }
                             trackerTasks.forEach { task ->
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
