@@ -37,6 +37,34 @@ After the existing Worker validates its bearer token:
 
 The implementation module is `subscription-api.js`; the additive D1 migration is `migrations/0002_subscriptions.sql`. The Worker integration point is documented at the top of that module.
 
+
+## Owner Admin Panel and verified email access
+
+- Only these exact, verified email addresses can access owner administration: `gayan86000@gmail.com` and `gayan75000@gmail.com`.
+- Owner access is checked by the Worker against the authenticated session's database user record and its verified email timestamp. A username, client-side flag, or legacy `BIZFLOW_ADMIN_USER_IDS` value is not sufficient.
+- Customers cannot query the admin users list, Premium codes, account controls, or payment queue. These endpoints return HTTP 403 unless the server confirms one of the two verified owner emails.
+- Every newly registered cloud account receives a unique `BFP-<16 hex characters>` Premium reference code. It is returned only by the owner-only admin users endpoint. It is not a login credential or a customer-facing password.
+- Owners can review bank-transfer requests, approve/reject payments, and activate/deactivate Premium for a selected account from Settings → Cloud Backup & Sync → BizFlow Owner Admin Control.
+- An owner must connect their cloud account, request a verification email, enter the six-digit code, and then check Owner Admin access.
+
+### Staging setup still required
+
+1. Apply `migrations/0004_owner_admin_email_verification.sql` to the isolated `bizflow-erp-staging` D1 database only. It adds nullable columns and indexes; it does not delete or rewrite existing account, session, or business data.
+2. Configure Worker secrets/vars `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` for the staging Worker. The sender must be verified with Resend. Never commit the API key to Git.
+3. Deploy the Worker only after explicit approval. Until the migration and email sender configuration are applied to staging, email verification and admin access cannot operate against the live staging API.
+4. Verify each owner address by logging in with its own cloud account and completing the email OTP flow. The email must match exactly one of the two allowlisted addresses.
+5. Run the staging Worker tests and Android build before considering any Production rollout. No Production database or Worker is changed by this branch.
+
+### New owner/admin endpoints
+
+- `POST /account/email/request` — sends a six-digit, 10-minute verification code to the signed-in account's email address.
+- `POST /account/email/verify` — verifies the code for the signed-in account.
+- `GET /admin/overview` — owner-only account/payment/Premium counts.
+- `GET /admin/users` — owner-only customer list and Premium reference codes.
+- `GET /admin/payments` — owner-only bank transfer queue.
+- `POST /admin/payments/{id}/approve` or `/reject` — owner-only payment review.
+- `POST /admin/users/{id}/premium/activate` or `/deactivate` — owner-only manual Premium control.
+
 ## Android feature gating status
 
 - Free users can still open and read existing employee/payroll history, inventory, projects, purchases, job costs, reminders and asset records.
