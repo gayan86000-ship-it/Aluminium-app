@@ -41,8 +41,26 @@ function base64Utf8(value) {
 }
 
 async function sendResendEmail(env, message) {
-  if (!env.RESEND_API_KEY || !env.BIZFLOW_EMAIL_FROM) {
-    throw new Error("Email service is not configured. Set RESEND_API_KEY and BIZFLOW_EMAIL_FROM.");
+  if (!env.BIZFLOW_EMAIL_FROM) {
+    throw new Error("Email service sender is not configured. Set BIZFLOW_EMAIL_FROM to a verified sender address.");
+  }
+  if (env.EMAIL?.send) {
+    const result = await env.EMAIL.send({
+      to: message.to.length === 1 ? message.to[0] : message.to,
+      from: env.BIZFLOW_EMAIL_FROM,
+      subject: message.subject,
+      text: message.text,
+      attachments: (message.attachments || []).map(attachment => ({
+        filename: attachment.filename,
+        content: attachment.content,
+        type: "application/json",
+        disposition: "attachment"
+      }))
+    });
+    return { id: result?.messageId || null };
+  }
+  if (!env.RESEND_API_KEY) {
+    throw new Error("Email service is not configured. Add the Cloudflare EMAIL binding or set RESEND_API_KEY.");
   }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
