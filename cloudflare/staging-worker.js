@@ -389,7 +389,7 @@ export default {
         return json({ ok: true, tasks: rows.results || [] });
       }
 
-      const trackerTaskMatch = path.match(/^\\/owner\\/tracker\\/tasks\\/([a-z0-9-]+)(?:\\/(start|notes|status|verification))?$/i);
+      const trackerTaskMatch = path.match(/^\/owner\/tracker\/tasks\/([a-z0-9-]+)(?:\/(start|notes|status|verification))?$/i);
       if (trackerTaskMatch && request.method === "GET" && !trackerTaskMatch[2]) {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const task = await env.DB.prepare("SELECT * FROM tracker_tasks WHERE id=?").bind(trackerTaskMatch[1]).first();
@@ -429,10 +429,11 @@ export default {
           if (!["success", "failure", "cancelled", "skipped"].includes(conclusion) || !/^[a-f0-9]{40}$/i.test(commitSha)) {
             return json({ ok: false, error: "Provide a valid workflow conclusion and 40-character commit SHA." }, 400);
           }
-          if (conclusion !== "success") nextStatus = "blocked";
-          else if (task.status === "verification" || task.status === "in_progress") nextStatus = "completed";
-          else return json({ ok: false, error: "Move the task to verification before submitting successful evidence." }, 409);
-          evidenceJson = JSON.stringify({ conclusion, commitSha, runUrl: /^https:\\/\\//.test(runUrl) ? runUrl.slice(0, 500) : "", testSummary, verifiedAtMillis: now });
+          if (task.status !== "verification") return json({ ok: false, error: "Move the task to verification before submitting evidence." }, 409);
+          // Evidence submitted through this endpoint is recorded, not trusted as CI proof.
+          // A later signed GitHub webhook is required to mark the task completed.
+          nextStatus = conclusion === "success" ? "verification" : "blocked";
+          evidenceJson = JSON.stringify({ conclusion, commitSha, runUrl: /^https:\/\//.test(runUrl) ? runUrl.slice(0, 500) : "", testSummary, verifiedAtMillis: now });
         }
 
         await env.DB.batch([
