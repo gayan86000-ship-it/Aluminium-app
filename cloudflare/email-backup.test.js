@@ -105,7 +105,7 @@ test("manual cloud backup emails a JSON attachment to the verified account email
     });
     assert.ok(db.users.get("user-1").last_email_backup_at_ms > 0);
   } finally {
-    fetchMock.mockRestore();
+    mock.restoreAll();
   }
 });
 
@@ -149,7 +149,7 @@ test("daily scheduler emails every verified account with a saved cloud copy", as
     assert.ok(db.users.get("user-2").last_email_backup_at_ms > 0);
     assert.equal(db.users.get("user-3").last_email_backup_at_ms, 0);
   } finally {
-    fetchMock.mockRestore();
+    mock.restoreAll();
   }
 });
 
@@ -169,6 +169,6 @@ test("email verification sends a code and rejects malformed addresses", async ()
     assert.match(sentPayload.text, /six|verification code|BizFlow ERP/i);
     assert.ok(db.users.get("user-1").email_verification_code_hash);
   } finally {
-    fetchMock.mockRestore();
+    mock.restoreAll();
   }
 });
