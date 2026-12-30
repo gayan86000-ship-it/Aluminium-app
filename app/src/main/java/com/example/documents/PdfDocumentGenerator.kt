@@ -55,6 +55,9 @@ class PdfDocumentGenerator(private val context: Context) {
         invoiceWithDetails: InvoiceWithDetails,
         profile: BusinessProfileEntity
     ): File = withContext(Dispatchers.IO) {
+        val previousDesign = activeDesign.get()
+        activeDesign.set(design)
+        try {
         val inv = invoiceWithDetails.invoice
         val items = invoiceWithDetails.items.sortedBy { it.sortOrder }
         val currency = profile.currencyCode
@@ -197,12 +200,18 @@ class PdfDocumentGenerator(private val context: Context) {
         pdf.close()
         logoBitmap?.recycle()
         file
+        } finally {
+            activeDesign.set(previousDesign)
+        }
     }
 
     suspend fun generateQuotationPdf(
         quotationWithDetails: QuotationWithDetails,
         profile: BusinessProfileEntity
     ): File = withContext(Dispatchers.IO) {
+        val previousDesign = activeDesign.get()
+        activeDesign.set(design)
+        try {
         val q = quotationWithDetails.quotation
         val items = quotationWithDetails.items.sortedBy { it.sortOrder }
         val currency = profile.currencyCode
@@ -347,12 +356,18 @@ class PdfDocumentGenerator(private val context: Context) {
         pdf.close()
         logoBitmap?.recycle()
         file
+        } finally {
+            activeDesign.set(previousDesign)
+        }
     }
 
     suspend fun generateReportPdf(
         report: ReportPdfSection,
         profile: BusinessProfileEntity
     ): File = withContext(Dispatchers.IO) {
+        val previousDesign = activeDesign.get()
+        activeDesign.set(design)
+        try {
         val pdf = PdfDocument()
         val logoBitmap = loadLogoBitmap(profile.logoPath)
 
@@ -452,6 +467,9 @@ class PdfDocumentGenerator(private val context: Context) {
         pdf.close()
         logoBitmap?.recycle()
         file
+        } finally {
+            activeDesign.set(previousDesign)
+        }
     }
 
     private fun drawFullBusinessHeader(
