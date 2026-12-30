@@ -4,11 +4,11 @@
 
 The deployed `alawala-aluminium-api` Worker did not expose the owner-admin endpoints used by the current Android app. Its `app_users` table contains only the original account fields (`id`, `username`, `password_hash`, `created_at`), and the production database currently has one registered cloud account.
 
-This source adds read-only owner-admin endpoints without changing the existing account records or requiring email verification columns.
+This source adds owner-email OTP verification and read-only owner-admin endpoints. The additive migration is required before deployment; existing account and cloud data rows are preserved.
 
 ## Owner authorization
 
-The first account created through the one-time `/setup` flow is the workspace owner. The Worker compares the authenticated session's user ID with the earliest `app_users.rowid`. It does not trust a client-provided role or username.
+Only `gayan86000@gmail.com` and `gayan75000@gmail.com` are owner-admin emails. The user must sign in, request an OTP for one of those addresses, and verify it. The Worker checks both the authenticated account's stored email and `email_verified_at_ms`; it does not trust a client-provided role or username. Migration `0008_production_owner_admin_email.sql` adds these fields without deleting or rewriting existing account/data rows.
 
 ## Endpoints
 
