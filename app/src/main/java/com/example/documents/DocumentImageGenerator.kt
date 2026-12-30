@@ -46,6 +46,9 @@ class DocumentImageGenerator(private val context: Context) {
         invoiceWithDetails: InvoiceWithDetails,
         profile: BusinessProfileEntity
     ): File = withContext(Dispatchers.IO) {
+        val previousDesign = activeDesign.get()
+        activeDesign.set(design)
+        try {
         val inv = invoiceWithDetails.invoice
         val items = invoiceWithDetails.items.sortedBy { it.sortOrder }
         val currency = profile.currencyCode
@@ -229,12 +232,18 @@ class DocumentImageGenerator(private val context: Context) {
         bitmap.recycle()
         logo?.recycle()
         outFile
+        } finally {
+            activeDesign.set(previousDesign)
+        }
     }
 
     suspend fun generateQuotationJpg(
         quotationWithDetails: QuotationWithDetails,
         profile: BusinessProfileEntity
     ): File = withContext(Dispatchers.IO) {
+        val previousDesign = activeDesign.get()
+        activeDesign.set(design)
+        try {
         val q = quotationWithDetails.quotation
         val items = quotationWithDetails.items.sortedBy { it.sortOrder }
         val currency = profile.currencyCode
@@ -383,6 +392,9 @@ class DocumentImageGenerator(private val context: Context) {
         bitmap.recycle()
         logo?.recycle()
         outFile
+        } finally {
+            activeDesign.set(previousDesign)
+        }
     }
 
     private fun drawHeader(
