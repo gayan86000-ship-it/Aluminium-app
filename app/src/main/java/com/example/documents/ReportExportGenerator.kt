@@ -30,7 +30,8 @@ object ReportExportFormatter {
 class ReportExportGenerator(private val context: Context) {
     suspend fun generateReportJpg(
         report: ReportPdfSection,
-        profile: BusinessProfileEntity
+        profile: BusinessProfileEntity,
+        design: DocumentDesign = DocumentDesign.Default
     ): File = withContext(Dispatchers.IO) {
         val width = 1600
         val pad = 64f
@@ -45,10 +46,10 @@ class ReportExportGenerator(private val context: Context) {
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
 
-        val navy = Color.rgb(15, 39, 68)
-        val teal = Color.rgb(13, 124, 123)
+        val navy = design.headerColor
+        val teal = design.accentColor
         val muted = Color.rgb(71, 84, 103)
-        val pale = Color.rgb(245, 247, 250)
+        val pale = design.surfaceColor
         val border = Color.rgb(208, 213, 221)
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = navy; textSize = 42f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -64,10 +65,10 @@ class ReportExportGenerator(private val context: Context) {
 
         canvas.drawRoundRect(RectF(pad, 42f, width - pad, 150f), 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
         val businessPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textSize = 28f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            color = Color.WHITE; textSize = 28f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText(profile.businessName.take(54), pad + 26f, 88f, businessPaint)
-        canvas.drawText("BUSINESS REPORT", pad + 26f, 126f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.LTGRAY; textSize = 20f })
+        canvas.drawText("BUSINESS REPORT", pad + 26f, 126f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.LTGRAY; textSize = 20f * design.fontScale })
         canvas.drawText(report.title.take(64), pad, 210f, titlePaint)
         canvas.drawText("Period: ${report.dateRangeLabel}", pad, 252f, bodyPaint)
 
