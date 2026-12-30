@@ -241,6 +241,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _pinError.value = null
     }
 
+    fun setAppLanguage(language: String) {
+        viewModelScope.launch { prefs.setAppLanguage(language) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { prefs.setThemeMode(mode) }
     }
