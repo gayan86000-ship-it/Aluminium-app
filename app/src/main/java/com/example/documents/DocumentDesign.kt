@@ -14,9 +14,9 @@ data class DocumentDesign(
 ) {
     fun encode(): String = listOf(
         template,
-        headerColor.toUInt().toString(16),
-        accentColor.toUInt().toString(16),
-        surfaceColor.toUInt().toString(16),
+        Integer.toHexString(headerColor),
+        Integer.toHexString(accentColor),
+        Integer.toHexString(surfaceColor),
         fontScale.coerceIn(0.85f, 1.2f).toString(),
         compact.toString()
     ).joinToString("|")
