@@ -1,0 +1,76 @@
+# BizFlow ERP — Completion Tracker
+
+> Working branch: `feature/multi-business-system`  
+> Safety: do not merge to `main`, deploy, or publish a release without separate explicit approval. Preserve the existing Alawala Aluminium business (ID 1), Room database, and all customer data.
+
+## Status definitions
+- [x] Implemented and verified by repository evidence / tests / CI.
+- [~] Partially implemented; remaining work is listed.
+- [ ] Not yet completed or not yet verified.
+- [!] Blocked by an external setup, credential, or approval.
+
+A feature is not marked complete merely because code exists. Build, relevant tests, and integration behaviour must be checked. When a change is pushed, GitHub Actions results should be used to update the verification status. Manual status changes must retain a note and date.
+
+## Completed / verified foundations
+- [x] BizFlow app branding and base logo.
+- [x] SAP Fiori-inspired base palette and initial grouped navigation.
+- [x] Language selection control (25 language options); full UI translations remain incomplete.
+- [x] Currency selection control in business profile; global calculation/report propagation remains incomplete.
+- [x] Core account registration/login/session foundations.
+- [x] Multi-business foundation and separation work on the feature branch; full isolation audit and regression verification remain required.
+- [x] Subscription API foundations and bank-transfer payment workflow foundations.
+- [x] Owner Admin email allowlist for gayan86000@gmail.com and gayan75000@gmail.com.
+- [x] Owner Admin email OTP and Premium reference-code generation implementation.
+- [x] Owner Admin APIs and Android settings UI foundations.
+- [x] Owner Admin-related Android build and validation workflows passed for commit 60475043853791de307d67f32c3160e1531920cb.
+
+## Partially implemented — finish and verify
+- [~] Full SAP-style responsive screens and consistent navigation across phone/tablet/desktop.
+- [~] Dashboard cards, charts, visual hierarchy, and business-specific summaries.
+- [~] Multi-language translations across every screen and report.
+- [~] Currency formatting and calculations across invoices, quotations, finance, and reports.
+- [~] Invoice and quotation workflows, numbering, compact item rows, PDF/JPG output.
+- [~] Customer/supplier ledgers, receipts, payments, and balances.
+- [~] Finance, expenses, profit/loss, cash flow, and financial statements.
+- [~] Reports, year filters, separate report calculations, and export permissions.
+- [~] Backup/restore and email/cloud backup reliability.
+- [~] Reminder and notification workflows.
+- [~] Subscription screens, trial expiry, plan enforcement, and payment approval integration.
+- [~] Owner Admin Panel end-to-end operation after staging setup.
+
+## Pending implementation / verification
+- [ ] Complete all invoice and quotation screens and validation.
+- [ ] Complete customer and supplier account history and statements.
+- [ ] Complete finance and expense workflows and financial reports.
+- [ ] Complete all SAP-style screen layouts, mobile responsive behaviour, and navigation states.
+- [ ] Complete dashboard charts using real business-scoped data (never demo or mixed-tenant data).
+- [ ] Add an in-app Owner-only Development & Completion Tracker with status filters, progress charts, manual status update, notes, and timestamps.
+- [ ] Add a secure read-only GitHub Actions status sync for automatic verification updates; do not expose credentials in the APK.
+- [ ] Add automatic tracker refresh on opening and manual refresh.
+- [ ] Complete language translation coverage and currency propagation.
+- [ ] Complete data isolation tests for every list, detail, search, export, report, backup, and sync operation.
+- [ ] Complete backup/restore, migration, and existing-data preservation tests.
+- [ ] Complete end-to-end and regression testing on Android devices.
+- [ ] Final release candidate build and APK install/upgrade validation.
+
+## External blockers
+- [!] Apply `cloudflare/migrations/0004_owner_admin_email_verification.sql` to the isolated staging D1 database.
+- [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` as Cloudflare Worker secrets/vars; use a verified sender. Never paste secrets into chat or commit them.
+- [!] Deploy the staging Worker only after explicit approval.
+- [!] Verify owner OTP delivery and Owner Admin access against staging.
+- [!] Production deployment / release requires separate explicit approval.
+
+## Subscription rules supplied by the owner
+- 7-day trial with all features.
+- Free plan: 20 invoices per calendar year and 20 quotations per calendar year, counted separately.
+- Free reports: PDF only; no JPG export and no WhatsApp Share.
+- Reset annual document limits on January 1; never delete existing documents or business data.
+- Premium: LKR 999 monthly; first 100 customers LKR 499 monthly; LKR 10,000 annually.
+- Bank transfer followed by manual Admin approval; no PayHere or automatic charge.
+
+## Automation and manual update rules
+1. The tracker must distinguish implementation from verification. A successful build alone does not prove feature completion.
+2. GitHub Actions can automatically update build/test verification after a push. Feature status should only move to completed when the relevant checks pass and required integration evidence exists.
+3. Manual changes require an owner/admin action and should record who changed it, when, and a short note.
+4. Tracker data must be owner-only and must not be visible to ordinary BizFlow customer accounts.
+5. Keep this file as the source checklist until the in-app tracker is implemented. Update it with each verified milestone; do not claim it is automatically synced yet.
