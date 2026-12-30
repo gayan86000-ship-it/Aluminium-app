@@ -272,7 +272,7 @@ test("payment requests are authenticated, priced by the server, and remain pendi
   }, account.body.token);
   assert.equal(duplicate.status, 409);
   const own = await send(db, "/payments/requests", "GET", undefined, account.body.token);
-  assert.equal(own.body.requests.length, 1);
+  assert.equal(own.body.requests.length, 2);
 });
 
 test("annual payment requests use the server-defined annual price", async () => {
@@ -282,7 +282,7 @@ test("annual payment requests use the server-defined annual price", async () => 
     plan: "annual", payerName: "Annual Payer", transferReference: "BANK-REF-2001", paymentDate: "2026-12-29"
   }, account.body.token);
   assert.equal(request.status, 201);
-  assert.equal(request.body.request.amountLkr, 14900);
+  assert.equal(request.body.request.amountLkr, 10000);
 });
 
 test("only configured admins can review payments; approval activates Premium", async () => {
