@@ -867,6 +867,7 @@ fun AppNavigation(
                                 onExportJpg = peopleFinanceViewModel::exportReportJpg,
                                 onExportCsv = peopleFinanceViewModel::exportReportCsv,
                                 onOpenFinancialStatements = { navController.navigate(Routes.FINANCIAL_STATEMENTS) },
+                                canExportAdvanced = premiumFeaturesEnabled,
                                 onBack = { navController.popBackStack() }
                             )
                         }
