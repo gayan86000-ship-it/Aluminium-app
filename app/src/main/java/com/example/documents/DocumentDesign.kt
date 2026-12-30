@@ -19,9 +19,9 @@ data class DocumentDesign(
             val normalized = value / 255.0
             return if (normalized <= 0.04045) normalized / 12.92 else Math.pow((normalized + 0.055) / 1.055, 2.4)
         }
-        val luminance = 0.2126 * channel(android.graphics.Color.red(color)) +
-            0.7152 * channel(android.graphics.Color.green(color)) +
-            0.0722 * channel(android.graphics.Color.blue(color))
+        val luminance = 0.2126 * channel((color shr 16) and 0xFF) +
+            0.7152 * channel((color shr 8) and 0xFF) +
+            0.0722 * channel(color and 0xFF)
         return 1.05 / (luminance + 0.05)
     }
 
