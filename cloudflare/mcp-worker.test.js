@@ -17,6 +17,10 @@ class FakeD1 {
   prepare(sql) {
     const db = this;
     return {
+      async all() {
+        if (sql.includes("FROM tracker_tasks")) return { results: db.tasks };
+        return { results: [] };
+      },
       bind(...args) {
         return {
           async first() {
