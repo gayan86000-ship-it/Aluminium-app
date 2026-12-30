@@ -14,7 +14,7 @@ const textResult = value => ({ content: [{ type: "text", text: JSON.stringify(va
 const toolError = message => ({ isError: true, content: [{ type: "text", text: message }] });
 
 async function authenticate(request, env) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token || !token.startsWith("bft_")) return null;
   return env.DB.prepare(
     "SELECT owner_email FROM tracker_api_tokens WHERE token_hash=? AND revoked_at_ms IS NULL"
