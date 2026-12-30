@@ -57,7 +57,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold\nimport androidx.compose.material3.Slider
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -66,7 +67,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment\nimport androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,7 +85,9 @@ import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionPlan
 import com.example.data.subscription.SubscriptionSnapshot
-import com.example.documents.ShareHelper\nimport com.example.documents.DocumentDesign\nimport com.example.documents.DocumentDesignType
+import com.example.documents.ShareHelper
+import com.example.documents.DocumentDesign
+import com.example.documents.DocumentDesignType
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.theme.TealSecondary
 import com.example.ui.theme.ThemeMode
@@ -130,7 +134,9 @@ fun SettingsScreen(
     onSaveProfile: (BusinessProfileEntity) -> Unit,
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,\n    onSaveDocumentDesign: (DocumentDesignType, DocumentDesign) -> Unit,\n    onResetDocumentDesign: (DocumentDesignType) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSaveDocumentDesign: (DocumentDesignType, DocumentDesign) -> Unit,
+    onResetDocumentDesign: (DocumentDesignType) -> Unit,
     onSetAppLanguage: (String) -> Unit,
     onSetAppPin: (String) -> Unit,
     onDisableAppPin: () -> Unit,
