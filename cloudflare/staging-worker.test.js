@@ -111,6 +111,10 @@ class FakeD1 {
           },
           async first() {
             if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid <=")) {
+              const rank = [...db.users.keys()].indexOf(args[0]);
+              return { n: rank < 0 ? 0 : rank + 1 };
+            }
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users")) return { n: db.users.size };
             if (sql.startsWith("SELECT id FROM app_users WHERE lower(username)=?")) {
               return [...db.users.values()].find(user => user.username.toLowerCase() === String(args[0]).toLowerCase()) || null;
@@ -255,8 +259,12 @@ test("payment requests are authenticated, priced by the server, and remain pendi
     plan: "monthly", payerName: "Test Payer", transferReference: "BANK-REF-1001", paymentDate: "2026-12-29"
   }, account.body.token);
   assert.equal(request.status, 201);
-  assert.equal(request.body.request.amountLkr, 999);
+  assert.equal(request.body.request.amountLkr, 499);
   assert.equal(request.body.request.status, "pending");
+  const annual = await send(db, "/payments/request", "POST", {
+    plan: "annual", payerName: "Test Payer", transferReference: "BANK-REF-1002", paymentDate: "2026-12-29"
+  }, account.body.token);
+  assert.equal(annual.body.request.amountLkr, 10000);
   const subscription = await send(db, "/subscription", "GET", undefined, account.body.token);
   assert.equal(subscription.body.subscription.plan, "free");
   const duplicate = await send(db, "/payments/request", "POST", {
@@ -313,4 +321,24 @@ test("rejecting a payment request does not activate Premium", async () => {
   assert.equal(rejected.status, 200);
   const subscription = await send(db, "/subscription", "GET", undefined, customer.body.token);
   assert.equal(subscription.body.subscription.plan, "free");
+});
+
+
+test("only the first 100 registered accounts receive the early monthly rate", async () => {
+  const db = new FakeD1();
+  for (let i = 0; i < 99; i++) {
+    const id = "seed-user-" + i;
+    db.users.set(id, { id, username: "seed" + i, password_hash: "unused" });
+  }
+  const hundredth = await send(db, "/register", "POST", { username: "customer100", password: "correct-horse-battery" });
+  const hundredthPayment = await send(db, "/payments/request", "POST", {
+    plan: "monthly", payerName: "Customer 100", transferReference: "BANK-100", paymentDate: "2026-12-30"
+  }, hundredth.body.token);
+  assert.equal(hundredthPayment.body.request.amountLkr, 499);
+
+  const hundredFirst = await send(db, "/register", "POST", { username: "customer101", password: "correct-horse-battery" });
+  const regularPayment = await send(db, "/payments/request", "POST", {
+    plan: "monthly", payerName: "Customer 101", transferReference: "BANK-101", paymentDate: "2026-12-30"
+  }, hundredFirst.body.token);
+  assert.equal(regularPayment.body.request.amountLkr, 999);
 });
