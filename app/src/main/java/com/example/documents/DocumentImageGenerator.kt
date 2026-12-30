@@ -169,7 +169,7 @@ class DocumentImageGenerator(private val context: Context) {
             layout.draw(canvas)
             canvas.restore()
 
-            val qtyStr = Formatters.formatQuantity(item.quantity)
+            val qtyStr = Formatters.formatQuantity(item.quantity) + item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
             val rateStr = Formatters.formatCurrency(item.unitPrice, "")
             val totalStr = Formatters.formatCurrency(item.lineTotal, "")
             val np = textPaint(20f, COLOR_TEXT)
@@ -336,7 +336,7 @@ class DocumentImageGenerator(private val context: Context) {
             layout.draw(canvas)
             canvas.restore()
 
-            val qtyStr = Formatters.formatQuantity(item.quantity)
+            val qtyStr = Formatters.formatQuantity(item.quantity) + item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
             val rateStr = Formatters.formatCurrency(item.unitPrice, "")
             val totalStr = Formatters.formatCurrency(item.lineTotal, "")
             val np = textPaint(20f, COLOR_TEXT)
