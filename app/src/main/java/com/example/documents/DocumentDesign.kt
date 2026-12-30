@@ -12,6 +12,19 @@ data class DocumentDesign(
     val fontScale: Float = 1f,
     val compact: Boolean = false
 ) {
+    fun hasReadableContrast(): Boolean = contrastWithWhite(headerColor) >= 4.5 && contrastWithWhite(accentColor) >= 4.5
+
+    private fun contrastWithWhite(color: Int): Double {
+        fun channel(value: Int): Double {
+            val normalized = value / 255.0
+            return if (normalized <= 0.04045) normalized / 12.92 else Math.pow((normalized + 0.055) / 1.055, 2.4)
+        }
+        val luminance = 0.2126 * channel(android.graphics.Color.red(color)) +
+            0.7152 * channel(android.graphics.Color.green(color)) +
+            0.0722 * channel(android.graphics.Color.blue(color))
+        return 1.05 / (luminance + 0.05)
+    }
+
     fun encode(): String = listOf(
         template,
         Integer.toHexString(headerColor),
