@@ -583,7 +583,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    HorizontalDivider()
+                    HorizontalHorizontalDivider()
 
                     Button(
                         onClick = onOpenBackupRestore,
@@ -670,7 +670,7 @@ fun SettingsScreen(
                         }
                     } else {
                         Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
-                        Divider()
+                        HorizontalDivider()
                         Text("Verify account email", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
                             "Owner Admin access is granted only after verifying one of the two approved owner email addresses.",
@@ -707,7 +707,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Check Owner Admin Access") }
                         if (isOwnerAdmin) {
-                            Divider()
+                            HorizontalDivider()
                             Text("BizFlow Owner Admin Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             adminOverview?.let { overview ->
                                 Text("Accounts: ${overview.totalAccounts}  •  Pending payments: ${overview.pendingPayments}  •  Active Premium: ${overview.activePremium}")
@@ -1124,7 +1124,7 @@ fun BackupRestoreScreen(
                     if (result.exportedAtMillis > 0L) {
                         Text("Exported on: ${Formatters.formatDate(result.exportedAtMillis)}")
                     }
-                    HorizontalDivider()
+                    HorizontalHorizontalDivider()
                     Text("• Customers: ${result.customerCount}")
                     Text("• Invoices: ${result.invoiceCount}")
                     Text("• Quotations: ${result.quotationCount}")
