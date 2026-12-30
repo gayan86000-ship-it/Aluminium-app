@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -61,6 +60,7 @@ import com.example.R
 import com.example.data.local.AttendanceStatus
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.PaymentStatus
+import com.example.ui.screens.Text
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.ErrorRedBg
 import com.example.ui.theme.GoldAccent
