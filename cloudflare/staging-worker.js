@@ -104,11 +104,17 @@ export default {
 
       if (path === "/register" && request.method === "POST") {
         const body = await request.json();
-        const username = String(body.username || "").trim();
+        const requestedUsername = String(body.username || "").trim();
         const password = String(body.password || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 12) {
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername) || password.length < 12) {
           return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
         }
+        // Store new usernames in a canonical form so case variants cannot create
+        // separate accounts (for example, BizFlowUser and bizflowuser).
+        const username = requestedUsername.toLowerCase();
+        const existing = await env.DB.prepare("SELECT id FROM app_users WHERE lower(username)=?")
+          .bind(username).first();
+        if (existing) return json({ ok: false, error: "That username is already registered." }, 409);
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const uid = crypto.randomUUID();
         try {
@@ -127,7 +133,7 @@ export default {
         const body = await request.json();
         const username = String(body.username || "").trim();
         const password = String(body.password || "");
-        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE username=?")
+        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?)")
           .bind(username).first();
         if (!user) return json({ ok: false, error: "Invalid username or password." }, 401);
         const [saltHex, storedHash] = user.password_hash.split(":");
