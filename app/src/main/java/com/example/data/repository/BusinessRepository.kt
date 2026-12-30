@@ -210,7 +210,7 @@ class BusinessRepository(
     suspend fun saveInvoice(
         invoice: InvoiceEntity,
         items: List<InvoiceItemEntity>,
-        canCreateBeyondFreeLimit: Boolean
+        canCreateBeyondFreeLimit: Boolean = false
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
