@@ -44,11 +44,11 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Complete finance and expense workflows and financial reports.
 - [ ] Complete all SAP-style screen layouts, mobile responsive behaviour, and navigation states.
 - [ ] Complete dashboard charts using real business-scoped data (never demo or mixed-tenant data).
-- [ ] Add an in-app Owner-only Development & Completion Tracker with status filters, progress charts, token rotation, manual status update, notes, and timestamps.
+- [x] Add Android Owner-only Development Tracker UI with shared tasks, progress summary, start/resume, note-required verification handoff, one-time MCP token copy, endpoint copy, and token revocation (CI validation pending).
 - [x] Additive shared task/status D1 schema, stable task catalogue, and owner-verified Worker API source committed on the feature branch; staging D1 not migrated/deployed.
 - [x] Add a separate authenticated ChatGPT MCP server source with scoped hashed/revocable token support; not deployed or connected.
 - [ ] Add signed server-side GitHub Actions status sync; MCP-submitted evidence is not trusted and cannot complete a task.
-- [!] Connect ChatGPT custom MCP only after confirming an eligible account/workspace. Current OpenAI documentation lists Business and Enterprise/Edu; this ChatGPT account is on Free.
+- [!] Connect ChatGPT custom MCP only after confirming an eligible account/workspace. Current OpenAI Help Center lists Business and Enterprise/Edu; this ChatGPT account is on Free and cannot connect this custom server directly.
 - [ ] Add automatic tracker refresh on opening and manual refresh, plus an App-to-ChatGPT task-specific handoff.
 - [ ] Complete language translation coverage and currency propagation.
 - [ ] Complete data isolation tests for every list, detail, search, export, report, backup, and sync operation.
