@@ -15,6 +15,10 @@ class ReminderNotificationIdentityTest {
             reminderPendingIntentData(firstId),
             reminderPendingIntentData(secondId)
         )
+        assertNotEquals(
+            reminderNotificationId(firstId),
+            reminderNotificationId(secondId)
+        )
     }
 
     @Test
