@@ -404,3 +404,25 @@ test("new accounts receive unique Premium codes and only verified owner emails c
   const denied = await send(db, "/admin/overview", "GET", undefined, otherEmail.body.token);
   assert.equal(denied.status, 403);
 });
+
+
+test("verified owners can activate and deactivate a customer's Premium plan", async () => {
+  const db = new FakeD1();
+  const owner = await send(db, "/setup", "POST", { username: "ownercontrol", password: "correct-horse-battery" });
+  const ownerId = db.sessions.get(owner.body.token).user_id;
+  Object.assign(db.users.get(ownerId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  const customer = await send(db, "/register", "POST", { username: "managedcustomer", password: "correct-horse-battery" });
+  const customerId = db.sessions.get(customer.body.token).user_id;
+
+  const activate = await send(db, "/admin/users/" + customerId + "/premium/activate", "POST", {}, owner.body.token);
+  assert.equal(activate.status, 200);
+  const active = await send(db, "/subscription", "GET", undefined, customer.body.token);
+  assert.equal(active.body.subscription.plan, "premium");
+  assert.equal(active.body.subscription.status, "active");
+
+  const deactivate = await send(db, "/admin/users/" + customerId + "/premium/deactivate", "POST", {}, owner.body.token);
+  assert.equal(deactivate.status, 200);
+  const free = await send(db, "/subscription", "GET", undefined, customer.body.token);
+  assert.equal(free.body.subscription.plan, "free");
+  assert.equal(free.body.subscription.status, "free");
+});
