@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -28,7 +29,9 @@ object ReminderNotificationScheduler {
     }
 
     fun cancel(context: Context, reminderId: Long) {
-        val intent = Intent(context, ReminderAlarmReceiver::class.java)
+        val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
+            data = Uri.parse(reminderPendingIntentData(reminderId))
+        }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             reminderId.hashCode(),
@@ -41,6 +44,7 @@ object ReminderNotificationScheduler {
 
     private fun alarmIntent(context: Context, reminder: BusinessReminderEntity): PendingIntent {
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
+            data = Uri.parse(reminderPendingIntentData(reminder.id))
             putExtra("reminder_id", reminder.id)
             putExtra("reminder_title", reminder.title)
             putExtra("reminder_description", reminder.description)
@@ -56,6 +60,13 @@ object ReminderNotificationScheduler {
 
     internal fun channelId() = CHANNEL_ID
 }
+
+/**
+ * PendingIntent identity includes Intent data. Long.hashCode() alone can collide
+ * for distinct reminder IDs, causing one reminder to replace or cancel another.
+ */
+internal fun reminderPendingIntentData(reminderId: Long): String =
+    "bizflow-reminder://reminder/$reminderId"
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
