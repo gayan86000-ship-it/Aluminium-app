@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS app_subscriptions (
   trial_started_at_ms INTEGER,
   trial_ends_at_ms INTEGER,
   trial_used INTEGER NOT NULL DEFAULT 0 CHECK (trial_used IN (0,1)),
+  premium_until_ms INTEGER,
   provider TEXT,
   provider_customer_id TEXT,
   provider_subscription_id TEXT,
