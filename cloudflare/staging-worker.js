@@ -1,4 +1,26 @@
 const TRIAL_MS = 7 * 24 * 60 * 60 * 1000;
+const OWNER_EMAILS = new Set(["gayan86000@gmail.com", "gayan75000@gmail.com"]);
+const normalizeEmail = value => String(value || "").trim().toLowerCase();
+const randomPremiumCode = () => "BFP-" + Array.from(crypto.getRandomValues(new Uint8Array(8)))
+  .map(value => value.toString(16).padStart(2, "0")).join("").toUpperCase();
+async function sha256Hex(value) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+async function ownerAdmin(session, env) {
+  const row = await env.DB.prepare(
+    "SELECT email,email_verified_at_ms FROM app_users WHERE id=?"
+  ).bind(session.user_id).first();
+  const email = normalizeEmail(row?.email);
+  return !!row?.email_verified_at_ms && OWNER_EMAILS.has(email);
+}
+async function createPremiumCode(db) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = randomPremiumCode();
+    const existing = await db.prepare("SELECT id FROM app_users WHERE premium_code=?").bind(code).first();
+    if (!existing) return code;
+  }
+  throw new Error("Could not allocate a unique Premium activation code.");
+}
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
@@ -145,8 +167,95 @@ export default {
         return json({ ok: true, token, username: user.username });
       }
 
+
       const session = await authenticate(request, env);
+
       if (!session) return json({ ok: false, error: "Login required." }, 401);
+
+
+      if (path === "/account/email/request" && request.method === "POST") {
+        const body = await request.json();
+        const email = normalizeEmail(body.email);
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+          return json({ ok: false, error: "Enter a valid email address." }, 400);
+        }
+        if (!env.RESEND_API_KEY || !env.BIZFLOW_EMAIL_FROM) {
+          return json({ ok: false, error: "Email verification is not configured yet. Owner must configure RESEND_API_KEY and BIZFLOW_EMAIL_FROM." }, 503);
+        }
+        const existing = await env.DB.prepare("SELECT id FROM app_users WHERE lower(email)=? AND id<>?")
+          .bind(email, session.user_id).first();
+        if (existing) return json({ ok: false, error: "That email address is already linked to another account." }, 409);
+        const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+        const expires = Date.now() + 10 * 60 * 1000;
+        await env.DB.prepare("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=? WHERE id=?")
+          .bind(email, await sha256Hex(otp), expires, session.user_id).run();
+        const sent = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: env.BIZFLOW_EMAIL_FROM, to: [email], subject: "BizFlow ERP email verification code",
+            text: "Your BizFlow ERP verification code is " + otp + ". It expires in 10 minutes. If you did not request this, ignore this email." })
+        });
+        if (!sent.ok) return json({ ok: false, error: "Verification email could not be sent. Please try again later." }, 502);
+        return json({ ok: true, message: "Verification code sent. It expires in 10 minutes." });
+      }
+
+      if (path === "/account/email/verify" && request.method === "POST") {
+        const body = await request.json();
+        const code = String(body.code || "").trim();
+        if (!/^\\d{6}$/.test(code)) return json({ ok: false, error: "Enter the six-digit verification code." }, 400);
+        const user = await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms FROM app_users WHERE id=?")
+          .bind(session.user_id).first();
+        if (!user?.email || !user.email_verification_code_hash ||
+            Number(user.email_verification_expires_at_ms || 0) < Date.now() ||
+            !(await constantTimeHexEqual(await sha256Hex(code), user.email_verification_code_hash))) {
+          return json({ ok: false, error: "Verification code is invalid or expired." }, 400);
+        }
+        await env.DB.prepare("UPDATE app_users SET email_verified_at_ms=?,email_verification_code_hash=NULL,email_verification_expires_at_ms=NULL WHERE id=?")
+          .bind(Date.now(), session.user_id).run();
+        return json({ ok: true, emailVerified: true });
+      }
+
+      if (path === "/admin/overview" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const [users, payments, premium] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first(),
+          env.DB.prepare("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'").first(),
+          env.DB.prepare("SELECT COUNT(*) AS n FROM app_subscriptions WHERE plan='premium' AND status IN ('trial','active')").first()
+        ]);
+        return json({ ok: true, overview: { totalAccounts: Number(users?.n || 0), pendingPayments: Number(payments?.n || 0), activePremium: Number(premium?.n || 0) } });
+      }
+
+      if (path === "/admin/users" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,u.created_at,s.plan,s.status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
+        ).all();
+        return json({ ok: true, users: rows.results || [] });
+      }
+
+      const premiumMatch = path.match(/^\\/admin\\/users\\/([0-9a-f-]+)\\/premium\\/(activate|deactivate)$/i);
+      if (premiumMatch && request.method === "POST") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const [, targetUserId, action] = premiumMatch;
+        const now = Date.now();
+        await subscriptionRow(env.DB, targetUserId, now);
+        if (action === "activate") {
+          await env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")
+            .bind(now, targetUserId).run();
+        } else {
+          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")
+            .bind(now, targetUserId).run();
+        }
+        return json({ ok: true, status: action === "activate" ? "active" : "free" });
+      }
+
+      if (path === "/admin/payments" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT id,user_id,plan,billing_period,amount_lkr,currency,payer_name,transfer_reference,payment_date,status,created_at_ms FROM payment_requests ORDER BY created_at_ms ASC LIMIT 500"
+        ).all();
+        return json({ ok: true, requests: rows.results || [] });
+      }
 
       if (path === "/subscription" && request.method === "GET") {
         const now = Date.now();
@@ -219,7 +328,7 @@ export default {
       const adminIds = String(env.BIZFLOW_ADMIN_USER_IDS || "").split(",").map(value => value.trim()).filter(Boolean);
       const isAdmin = adminIds.includes(session.user_id);
       if (path === "/admin/payments" && request.method === "GET") {
-        if (!isAdmin) return json({ ok: false, error: "Administrator access required." }, 403);
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const rows = await env.DB.prepare(
           "SELECT id,user_id,plan,billing_period,amount_lkr,currency,payer_name,transfer_reference,payment_date,status,created_at_ms FROM payment_requests ORDER BY created_at_ms ASC LIMIT 100"
         ).all();
