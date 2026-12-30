@@ -186,9 +186,8 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     }
     fun recordInventoryMovement(item: InventoryMovementEntity, linkedCost: ProjectCostEntity? = null) {
         viewModelScope.launch {
-            repository.recordInventoryMovement(item)
+            repository.recordInventoryMovement(item, linkedCost)
                 .onSuccess {
-                    if (linkedCost != null) repository.saveProjectCost(linkedCost)
                     _message.value = if (linkedCost == null) "Stock movement recorded." else "Material usage and project cost recorded."
                 }
                 .onFailure { _message.value = it.message ?: "Stock movement failed." }
