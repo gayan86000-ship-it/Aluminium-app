@@ -249,7 +249,7 @@ fun InvoicePreviewScreen(
                                     )
                                 }
                                 Text(
-                                    "${Formatters.formatQuantity(item.quantity)} x ${Formatters.formatCurrency(item.unitPrice, cur)}",
+                                    "${Formatters.formatQuantity(item.quantity)}${item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()} x ${Formatters.formatCurrency(item.unitPrice, cur)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -583,7 +583,7 @@ fun QuotationPreviewScreen(
                                     )
                                 }
                                 Text(
-                                    "${Formatters.formatQuantity(item.quantity)} x ${Formatters.formatCurrency(item.unitPrice, cur)}",
+                                    "${Formatters.formatQuantity(item.quantity)}${item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()} x ${Formatters.formatCurrency(item.unitPrice, cur)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
