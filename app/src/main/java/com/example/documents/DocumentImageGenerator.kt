@@ -407,8 +407,9 @@ class DocumentImageGenerator(private val context: Context) {
         badgeText: String
     ): Float {
         val headerH = 198f
+        val stripeHeight = when (activeDesign.get()?.template) { "minimal" -> 3f; "modern" -> 9f; else -> 7f }
         canvas.drawRect(0f, 0f, IMG_WIDTH.toFloat(), headerH, fillPaint(COLOR_NAVY))
-        canvas.drawRect(0f, headerH, IMG_WIDTH.toFloat(), headerH + 7f, fillPaint(COLOR_GOLD))
+        canvas.drawRect(0f, headerH, IMG_WIDTH.toFloat(), headerH + stripeHeight, fillPaint(COLOR_GOLD))
 
         var textX = PAD_X
         if (logo != null) {
@@ -455,7 +456,7 @@ class DocumentImageGenerator(private val context: Context) {
             badgePaint
         )
 
-        return headerH + 7f
+        return headerH + stripeHeight
     }
 
     private fun drawBottomFooter(canvas: Canvas, profile: BusinessProfileEntity, totalHeight: Float) {
