@@ -902,9 +902,9 @@ class BusinessRepository(
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         require(item.name.isNotBlank()) { "Stock item name is required." }
         require(item.unit.isNotBlank()) { "Stock unit is required." }
-        require(item.quantityOnHand >= 0.0) { "Stock quantity cannot be negative." }
-        require(item.reorderLevel >= 0.0) { "Reorder level cannot be negative." }
-        require(item.averageCost >= 0.0 && item.salePrice >= 0.0) { "Stock prices cannot be negative." }
+        require(item.quantityOnHand.isFinite() && item.quantityOnHand >= 0.0) { "Stock quantity must be a valid non-negative number." }
+        require(item.reorderLevel.isFinite() && item.reorderLevel >= 0.0) { "Reorder level must be a valid non-negative number." }
+        require(item.averageCost.isFinite() && item.salePrice.isFinite() && item.averageCost >= 0.0 && item.salePrice >= 0.0) { "Stock prices must be valid non-negative numbers." }
         return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId, name = item.name.trim(), unit = item.unit.trim()))
         else {
             operationsDao.getInventoryItemForBusiness(item.id, activeId)
@@ -962,7 +962,7 @@ class BusinessRepository(
     suspend fun saveProjectCost(item: ProjectCostEntity): Long {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         require(item.description.isNotBlank()) { "Cost description is required." }
-        require(item.amount > 0.0 && item.quantity > 0.0) { "Project cost and quantity must be greater than zero." }
+        require(item.amount.isFinite() && item.quantity.isFinite() && item.amount > 0.0 && item.quantity > 0.0) { "Project cost and quantity must be valid numbers greater than zero." }
         require(operationsDao.getProjectForBusiness(item.projectId, activeId) != null) {
             "Project not found for the active business"
         }
@@ -989,11 +989,11 @@ class BusinessRepository(
         runCatching {
             db.withTransaction {
                 val activeId = preferences.preferencesFlow.first().activeBusinessId
-                require(purchase.totalAmount >= 0.0 && purchase.subtotal >= 0.0 && purchase.discount >= 0.0) {
-                    "Purchase amounts cannot be negative."
+                require(listOf(purchase.totalAmount, purchase.subtotal, purchase.discount, purchase.paidAmount).all { it.isFinite() && it >= 0.0 }) {
+                    "Purchase amounts must be valid non-negative numbers."
                 }
                 require(purchase.discount <= purchase.subtotal) { "Purchase discount cannot exceed subtotal." }
-                require(purchase.paidAmount in 0.0..purchase.totalAmount) { "Paid amount must be between zero and the purchase total." }
+                require(purchase.paidAmount <= purchase.totalAmount) { "Paid amount must be between zero and the purchase total." }
                 val itemSubtotal = items.sumOf { it.lineTotal }
                 require(kotlin.math.abs(itemSubtotal - purchase.subtotal) <= 0.01) {
                     "Purchase subtotal must match the sum of its item line totals."
@@ -1001,8 +1001,8 @@ class BusinessRepository(
                 require(kotlin.math.abs((purchase.subtotal - purchase.discount) - purchase.totalAmount) <= 0.01) {
                     "Purchase total must equal subtotal minus discount."
                 }
-                require(items.all { it.description.isNotBlank() && it.quantity > 0.0 && it.unitCost >= 0.0 && it.lineTotal >= 0.0 }) {
-                    "Purchase items need a description, positive quantity and non-negative costs."
+                require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.unitCost.isFinite() && it.lineTotal.isFinite() && it.quantity > 0.0 && it.unitCost >= 0.0 && it.lineTotal >= 0.0 }) {
+                    "Purchase items need a description, valid positive quantity and valid non-negative costs."
                 }
                 require(items.all { kotlin.math.abs((it.quantity * it.unitCost) - it.lineTotal) <= 0.01 }) {
                     "Each purchase line total must equal quantity multiplied by unit cost."
