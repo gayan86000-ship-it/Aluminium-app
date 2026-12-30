@@ -38,19 +38,21 @@ async function createPremiumCode(db) {
 async function subscriptionRow(db,userId,now) {
  await db.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) VALUES(?,'free','free',0,?)")
   .bind(userId,now).run();
- return db.prepare("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions WHERE user_id=?")
+ return db.prepare("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions WHERE user_id=?")
   .bind(userId).first();
 }
 function snapshot(row,now) {
  const trialActive=row.status==="trial" && row.plan==="premium" &&
   Number.isFinite(Number(row.trial_ends_at_ms)) && now<Number(row.trial_ends_at_ms);
- const paidActive=row.status==="active" && row.plan==="premium";
- const expired=row.status==="trial" && !trialActive;
+ const premiumUntil=row.premium_until_ms==null?null:Number(row.premium_until_ms);
+ const paidActive=row.status==="active" && row.plan==="premium" && (premiumUntil==null || now<premiumUntil);
+ const expired=(row.status==="trial" && !trialActive) || (row.status==="active" && row.plan==="premium" && premiumUntil!=null && now>=premiumUntil);
  return {
   plan:trialActive||paidActive?"premium":"free",
   status:expired?"expired":row.status,
   trialStartedAtMillis:row.trial_started_at_ms==null?null:Number(row.trial_started_at_ms),
   trialEndsAtMillis:row.trial_ends_at_ms==null?null:Number(row.trial_ends_at_ms),
+  premiumUntilMillis:premiumUntil,
   trialAvailable:Number(row.trial_used)===0,
   serverTimeMillis:now,
   serverVerified:true
@@ -158,10 +160,11 @@ export default {
 
       if (path === "/admin/overview" && request.method === "GET") {
         if (!(await isOwnerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const now = Date.now();
         const [users, payments, premium] = await Promise.all([
           env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first(),
           env.DB.prepare("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'").first(),
-          env.DB.prepare("SELECT COUNT(*) AS n FROM app_subscriptions WHERE plan='premium' AND status IN ('trial','active')").first()
+          env.DB.prepare("SELECT COUNT(*) AS n FROM app_subscriptions WHERE plan='premium' AND status IN ('trial','active') AND (premium_until_ms IS NULL OR premium_until_ms>?)").bind(now).first()
         ]);
         return json({ ok: true, overview: { totalAccounts: Number(users?.n || 0), pendingPayments: Number(payments?.n || 0), activePremium: Number(premium?.n || 0) } });
       }
@@ -189,10 +192,10 @@ export default {
         const now = Date.now();
         await subscriptionRow(env.DB, targetUserId, now);
         if (action === "activate") {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")
+          await env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")
             .bind(now, targetUserId).run();
         } else {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")
+          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")
             .bind(now, targetUserId).run();
         }
         return json({ ok: true, status: action === "activate" ? "active" : "free" });
@@ -216,10 +219,10 @@ export default {
         const now = Date.now();
         await subscriptionRow(env.DB, session.user_id, now);
         await env.DB.prepare(
-          "UPDATE app_subscriptions SET plan='premium',status='trial',trial_started_at_ms=?,trial_ends_at_ms=?,trial_used=1,updated_at_ms=? WHERE user_id=? AND trial_used=0 AND status='free'"
+          "UPDATE app_subscriptions SET plan='premium',status='trial',trial_started_at_ms=?,trial_ends_at_ms=?,trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=? AND trial_used=0 AND status='free'"
         ).bind(now, now + TRIAL_MS, now, session.user_id).run();
         const row = await env.DB.prepare(
-          "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions WHERE user_id=?"
+          "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions WHERE user_id=?"
         ).bind(session.user_id).first();
         const current = snapshot(row, now);
         if (current.status !== "trial" && current.status !== "active") {
@@ -295,13 +298,17 @@ export default {
           ).bind(requestId).first();
           if (!payment) return json({ ok: false, error: "Payment request not found." }, 404);
           if (payment.status !== "pending") return json({ ok: false, error: "This request has already been reviewed." }, 409);
+          const currentSubscription = await subscriptionRow(env.DB, payment.user_id, now);
+          const currentExpiry = currentSubscription?.premium_until_ms == null ? now : Math.max(now, Number(currentSubscription.premium_until_ms));
+          const durationMs = payment.billing_period === "annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+          const premiumUntil = currentExpiry + durationMs;
           await env.DB.batch([
             env.DB.prepare("UPDATE payment_requests SET status='approved',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'")
               .bind(session.user_id, note, now, requestId),
-            env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
-              .bind(now, requestId),
-            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
-              .bind(now, requestId)
+            env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms,premium_until_ms) SELECT user_id,'premium','active',1,?,? FROM payment_requests WHERE id=? AND status='approved'")
+              .bind(now, premiumUntil, requestId),
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
+              .bind(premiumUntil, now, requestId)
           ]);
           const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
           if (reviewed?.status !== "approved") return json({ ok: false, error: "Payment approval could not be completed." }, 409);
