@@ -44,6 +44,25 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+internal const val FREE_ANNUAL_DOCUMENT_LIMIT = 20
+
+internal fun isFreeAnnualDocumentLimitReached(createdCount: Int): Boolean =
+    createdCount >= FREE_ANNUAL_DOCUMENT_LIMIT
+
+internal fun calendarYearBounds(nowMillis: Long): Pair<Long, Long> {
+    val start = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(Calendar.MONTH, Calendar.JANUARY)
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val end = (start.clone() as Calendar).apply { add(Calendar.YEAR, 1) }
+    return start.timeInMillis to end.timeInMillis
+}
+
 data class MonthlyPayrollSummary(
     val totalWorkingDays: Int = 0,
     val totalHalfDays: Int = 0,
@@ -190,11 +209,19 @@ class BusinessRepository(
 
     suspend fun saveInvoice(
         invoice: InvoiceEntity,
-        items: List<InvoiceItemEntity>
+        items: List<InvoiceItemEntity>,
+        canCreateBeyondFreeLimit: Boolean
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
             val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
+            if (invoice.id == 0L && !canCreateBeyondFreeLimit) {
+                val (yearStart, nextYearStart) = calendarYearBounds(now)
+                val createdCount = invoiceDao.countCreatedInvoicesForBusiness(activeBusinessId, yearStart, nextYearStart)
+                require(!isFreeAnnualDocumentLimitReached(createdCount)) {
+                    "Free Plan allows up to 20 invoices per calendar year. Upgrade to Premium to create more."
+                }
+            }
             if (invoice.id > 0L) {
                 invoiceDao.getInvoiceForBusiness(invoice.id, activeBusinessId)
                     ?: error("Invoice not found for the active business")
@@ -432,11 +459,19 @@ class BusinessRepository(
 
     suspend fun saveQuotation(
         quotation: QuotationEntity,
-        items: List<QuotationItemEntity>
+        items: List<QuotationItemEntity>,
+        canCreateBeyondFreeLimit: Boolean
     ): Long {
         return db.withTransaction {
             val now = System.currentTimeMillis()
             val activeBusinessId = preferences.preferencesFlow.first().activeBusinessId
+            if (quotation.id == 0L && !canCreateBeyondFreeLimit) {
+                val (yearStart, nextYearStart) = calendarYearBounds(now)
+                val createdCount = quotationDao.countCreatedQuotationsForBusiness(activeBusinessId, yearStart, nextYearStart)
+                require(!isFreeAnnualDocumentLimitReached(createdCount)) {
+                    "Free Plan allows up to 20 quotations per calendar year. Upgrade to Premium to create more."
+                }
+            }
             if (quotation.id > 0L) {
                 quotationDao.getQuotationForBusiness(quotation.id, activeBusinessId)
                     ?: error("Quotation not found for the active business")
