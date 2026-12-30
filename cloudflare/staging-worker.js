@@ -44,6 +44,21 @@ async function sendResendEmail(env, message) {
   if (!env.BIZFLOW_EMAIL_FROM) {
     throw new Error("Email service sender is not configured. Set BIZFLOW_EMAIL_FROM to a verified sender address.");
   }
+  if (env.RESEND_API_KEY) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.RESEND_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ from: env.BIZFLOW_EMAIL_FROM, ...message })
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Email provider rejected the message (HTTP " + response.status + "). " + detail.slice(0, 300));
+    }
+    return response.json().catch(() => ({}));
+  }
   if (env.EMAIL?.send) {
     const result = await env.EMAIL.send({
       to: message.to.length === 1 ? message.to[0] : message.to,
@@ -59,22 +74,7 @@ async function sendResendEmail(env, message) {
     });
     return { id: result?.messageId || null };
   }
-  if (!env.RESEND_API_KEY) {
-    throw new Error("Email service is not configured. Add the Cloudflare EMAIL binding or set RESEND_API_KEY.");
-  }
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      "Authorization": "Bearer " + env.RESEND_API_KEY,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ from: env.BIZFLOW_EMAIL_FROM, ...message })
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error("Email provider rejected the message (HTTP " + response.status + "). " + detail.slice(0, 300));
-  }
-  return response.json().catch(() => ({}));
+  throw new Error("Email service is not configured. Set RESEND_API_KEY or add the Cloudflare EMAIL binding.");
 }
 
 async function sendAccountBackup(env, account, now = Date.now(), enforceCooldown = false) {
