@@ -189,16 +189,28 @@ export default {
       if (premiumMatch && request.method === "POST") {
         if (!(await isOwnerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const [, targetUserId, action] = premiumMatch;
+        const target = await env.DB.prepare("SELECT id FROM app_users WHERE id=?").bind(targetUserId).first();
+        if (!target) return json({ ok: false, error: "Customer account not found." }, 404);
         const now = Date.now();
         await subscriptionRow(env.DB, targetUserId, now);
-        if (action === "activate") {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")
-            .bind(now, targetUserId).run();
-        } else {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")
-            .bind(now, targetUserId).run();
-        }
-        return json({ ok: true, status: action === "activate" ? "active" : "free" });
+        const nextStatus = action === "activate" ? "active" : "free";
+        const update = action === "activate"
+          ? env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?").bind(now, targetUserId)
+          : env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?").bind(now, targetUserId);
+        await env.DB.batch([
+          update,
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) VALUES(?,?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), session.user_id, action === "activate" ? "premium_activated" : "premium_deactivated", targetUserId, null, JSON.stringify({status:nextStatus}), now)
+        ]);
+        return json({ ok: true, status: nextStatus });
+      }
+
+      if (path === "/admin/audit" && request.method === "GET") {
+        if (!(await isOwnerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT a.id,a.action,a.target_user_id,a.target_payment_id,a.details_json,a.created_at_ms,u.username AS actor_username FROM admin_action_audit a LEFT JOIN app_users u ON u.id=a.actor_user_id ORDER BY a.created_at_ms DESC LIMIT 200"
+        ).all();
+        return json({ ok: true, events: rows.results || [] });
       }
 
       if (path === "/admin/payments" && request.method === "GET") {
@@ -309,16 +321,22 @@ export default {
             env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms,premium_until_ms) SELECT user_id,'premium','active',1,?,? FROM payment_requests WHERE id=? AND status='approved' AND review_decision_id=?")
               .bind(now, premiumUntil, requestId, decisionId),
             env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved' AND review_decision_id=?)")
-              .bind(premiumUntil, now, requestId, decisionId)
+              .bind(premiumUntil, now, requestId, decisionId),
+            env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) SELECT ?,?,'payment_approved',user_id,id,?,? FROM payment_requests WHERE id=? AND status='approved' AND review_decision_id=?")
+              .bind(crypto.randomUUID(), session.user_id, JSON.stringify({billingPeriod:payment.billing_period,amountLkr:payment.amount_lkr,premiumUntilMillis:premiumUntil}), now, requestId, decisionId)
           ]);
           const reviewed = await env.DB.prepare("SELECT status,review_decision_id FROM payment_requests WHERE id=?").bind(requestId).first();
           if (reviewed?.status !== "approved" || reviewed?.review_decision_id !== decisionId) return json({ ok: false, error: "Payment request was already reviewed." }, 409);
           return json({ ok: true, status: "approved" });
         }
-        const result = await env.DB.prepare(
-          "UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=?,review_decision_id=? WHERE id=? AND status='pending'"
-        ).bind(session.user_id, note, now, crypto.randomUUID(), requestId).run();
-        if (!result.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
+        const decisionId = crypto.randomUUID();
+        const results = await env.DB.batch([
+          env.DB.prepare("UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=?,review_decision_id=? WHERE id=? AND status='pending'")
+            .bind(session.user_id, note, now, decisionId, requestId),
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) SELECT ?,?,'payment_rejected',user_id,id,?,? FROM payment_requests WHERE id=? AND status='rejected' AND review_decision_id=?")
+            .bind(crypto.randomUUID(), session.user_id, JSON.stringify({note}), now, requestId, decisionId)
+        ]);
+        if (!results[0]?.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
         return json({ ok: true, status: "rejected" });
       }
 
