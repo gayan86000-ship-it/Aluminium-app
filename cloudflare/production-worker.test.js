@@ -14,7 +14,7 @@ class AdminTestD1 {
       id:"11111111-1111-1111-1111-111111111111", user_id:"00000000-0000-0000-0000-000000000002",
       plan:"premium", billing_period:"monthly", amount_lkr:499, currency:"LKR",
       payer_name:"Test Customer", transfer_reference:"TRX-1001", payment_date:"2026-12-30",
-      status:"pending", created_at_ms:10, updated_at_ms:10
+      status:"pending", review_decision_id:null, created_at_ms:10, updated_at_ms:10
     }]]);
     this.tasks = new Map([["owner-admin", { id:"owner-admin", title:"Owner Admin", description:"Admin API", category:"Administration", status:"pending", sort_order:10, updated_at_ms:0 }]]);
     this.events = [];
@@ -35,6 +35,7 @@ class AdminTestD1 {
             if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(u=>u.premium_code===args[0]) || null;
             if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
             if (sql.startsWith("SELECT user_id,billing_period,amount_lkr,status FROM payment_requests")) return db.payments.get(args[0]) || null;
+            if (sql.startsWith("SELECT status,review_decision_id FROM payment_requests")) return db.payments.get(args[0]) || null;
             if (sql.startsWith("SELECT status FROM payment_requests")) return db.payments.get(args[0]) || null;
             if (sql.startsWith("SELECT email FROM app_users")) return db.users.get(args[0]) || null;
             if (sql.startsWith("SELECT id,status FROM tracker_tasks")) return db.tasks.get(args[0]) || null;
@@ -74,12 +75,12 @@ class AdminTestD1 {
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE payment_requests SET status='approved'")) {
-              const [reviewer,note,updated,id]=args; const row=db.payments.get(id);
-              if(row&&row.status==="pending") Object.assign(row,{status:"approved",reviewer_user_id:reviewer,decision_note:note,updated_at_ms:updated});
+              const [reviewer,note,updated,decisionId,id]=args; const row=db.payments.get(id);
+              if(row&&row.status==="pending") Object.assign(row,{status:"approved",reviewer_user_id:reviewer,decision_note:note,updated_at_ms:updated,review_decision_id:decisionId});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests")) {
-              const [premiumUntil,updated,id]=args; const payment=db.payments.get(id); const row=payment&&db.subscriptions.get(payment.user_id);
+              const [premiumUntil,updated,id,decisionId]=args; const payment=db.payments.get(id); const row=payment&&payment.review_decision_id===decisionId&&db.subscriptions.get(payment.user_id);
               if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,premium_until_ms:premiumUntil,updated_at_ms:updated});
               return {success:true,meta:{changes:1}};
             }
