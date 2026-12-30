@@ -168,7 +168,7 @@ test("email verification sends a code and rejects malformed addresses", async ()
     assert.deepEqual(sentPayload.to, ["owner@example.com"]);
     assert.match(sentPayload.text, /six|verification code|BizFlow ERP/i);
     assert.ok(db.users.get("user-1").email_verification_code_hash);
-    const code = sentPayload.text.match(/\\b\\d{6}\\b/)?.[0];
+    const code = sentPayload.text.match(/[0-9]{6}/)?.[0];
     assert.ok(code);
     const verified = await request(db, "/account/email/verify", "POST", { code });
     assert.equal(verified.status, 200);
