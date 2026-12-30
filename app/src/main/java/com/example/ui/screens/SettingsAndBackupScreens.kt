@@ -533,7 +533,7 @@ fun SettingsScreen(
                                     onSaveDocumentDesign(selectedType, DocumentDesign(template, parsedHeader, parsedAccent, current.surfaceColor, fontScale, compact))
                                 }
                             },
-                            enabled = headerHex.matches(Regex("#[0-9A-Fa-f]{6}")) && accentHex.matches(Regex("#[0-9A-Fa-f]{6}")) && DocumentDesign(template, header, accent, current.surfaceColor, fontScale, compact).hasReadableContrast(),
+                            enabled = headerHex.matches(Regex("#[0-9A-Fa-f]{6}")) && accentHex.matches(Regex("#[0-9A-Fa-f]{6}")) && header != accent && DocumentDesign(template, header, accent, current.surfaceColor, fontScale, compact).hasReadableContrast(),
                             modifier = Modifier.weight(1f)
                         ) { Text(if (si) "සුරකින්න" else if (ta) "சேமி" else "Save Design") }
                         OutlinedButton(onClick = { onResetDocumentDesign(selectedType) }, modifier = Modifier.weight(1f)) {
