@@ -4,12 +4,18 @@ The staging Worker supports email verification and email delivery of a saved clo
 
 ## Required secrets and sender
 
-Configure these secrets on the **BizFlow staging Worker only**:
+Configure outbound email on the **BizFlow staging Worker only**. The Worker prefers the native Cloudflare Email Service binding and supports Resend as a fallback.
 
-- `RESEND_API_KEY`: the Resend API key.
-- `BIZFLOW_EMAIL_FROM`: a sender address on a domain verified in Resend, for example `BizFlow ERP <backups@your-verified-domain.example>`. Replace the example with the actual verified sender; do not use an unverified address.
+Preferred Cloudflare setup:
+- Onboard the sending domain in Cloudflare Email Service and complete its SPF/DKIM DNS verification.
+- Add a Worker `send_email` binding named `EMAIL`.
+- Set `BIZFLOW_EMAIL_FROM` to a sender address on that onboarded domain, for example `BizFlow ERP <backups@your-verified-domain.example>`. Replace the example with the actual verified sender.
 
-Never commit either value to this repository.
+Optional Resend fallback:
+- Set `RESEND_API_KEY` to the Resend API key.
+- Use a sender address verified in Resend for `BIZFLOW_EMAIL_FROM`.
+
+Never commit API keys to this repository.
 
 ## Database migration
 
@@ -38,7 +44,7 @@ This runs daily at 18:30 UTC (00:00 Sri Lanka time). It emails each account that
 ## Deployment and verification checklist
 
 - Apply migration 0007 to the staging D1 database.
-- Add the two secrets to the staging Worker.
+- Configure the native `EMAIL` binding and `BIZFLOW_EMAIL_FROM`, or configure `RESEND_API_KEY` plus `BIZFLOW_EMAIL_FROM` for the fallback.
 - Configure the Cron Trigger above.
 - Deploy only the staging Worker after reviewing the target Worker and D1 bindings.
 - Verify one test account receives a verification code.
