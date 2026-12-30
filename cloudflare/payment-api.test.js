@@ -20,6 +20,9 @@ class PaymentD1 {
       bind(...values) { args = values; return statement; },
       async first() {
         if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+        if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid <=")) {
+          return { n: args[0] === "customer-1" ? 1 : args[0] === "customer-2" ? 2 : 3 };
+        }
         if (sql.startsWith("SELECT user_id,billing_period,amount_lkr,status FROM payment_requests")) {
           const row = db.payments.get(args[0]);
           return row ? { user_id: row.user_id, billing_period: row.billing_period, amount_lkr: row.amount_lkr, status: row.status } : null;
@@ -109,14 +112,14 @@ test("monthly and annual bank-transfer requests use server-defined prices", asyn
     plan: "monthly", payerName: "Test Customer", transferReference: "BANK-1234", paymentDate: "2026-12-29"
   }, "customer-token");
   assert.equal(monthly.status, 201);
-  assert.equal(monthly.body.request.amountLkr, 1990);
+  assert.equal(monthly.body.request.amountLkr, 499);
   assert.equal(monthly.body.request.status, "pending");
 
   const annual = await send(db, "/payments/request", "POST", {
     plan: "annual", payerName: "Test Customer", transferReference: "BANK-5678", paymentDate: "2026-12-29"
   }, "customer-token");
   assert.equal(annual.status, 201);
-  assert.equal(annual.body.request.amountLkr, 14900);
+  assert.equal(annual.body.request.amountLkr, 10000);
 
   const duplicate = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Test Customer", transferReference: "BANK-1234", paymentDate: "2026-12-29"
