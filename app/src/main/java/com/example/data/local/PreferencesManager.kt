@@ -23,7 +23,8 @@ data class AppPreferencesState(
     val cloudUsername: String = "",
     val lastSyncCheckMillis: Long = 0L,
     val lastBackupMillis: Long = 0L,
-    val activeBusinessId: Int = 1
+    val activeBusinessId: Int = 1,
+    val appLanguage: String = "en"
 )
 
 class PreferencesManager(private val context: Context) {
@@ -36,6 +37,7 @@ class PreferencesManager(private val context: Context) {
         val LAST_SYNC_CHECK = longPreferencesKey("last_sync_check")
         val LAST_BACKUP = longPreferencesKey("last_backup")
         val ACTIVE_BUSINESS_ID = intPreferencesKey("active_business_id")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val preferencesFlow: Flow<AppPreferencesState> = context.dataStore.data.map { prefs ->
@@ -49,8 +51,14 @@ class PreferencesManager(private val context: Context) {
             cloudUsername = prefs[Keys.CLOUD_USERNAME] ?: "",
             lastSyncCheckMillis = prefs[Keys.LAST_SYNC_CHECK] ?: 0L,
             lastBackupMillis = prefs[Keys.LAST_BACKUP] ?: 0L,
-            activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 1
+            activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 1,
+            appLanguage = prefs[Keys.APP_LANGUAGE] ?: "en"
         )
+    }
+
+    suspend fun setAppLanguage(language: String) {
+        require(language in setOf("en", "si")) { "Unsupported app language" }
+        context.dataStore.edit { it[Keys.APP_LANGUAGE] = language }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
