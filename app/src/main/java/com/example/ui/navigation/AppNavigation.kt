@@ -181,6 +181,9 @@ fun AppNavigation(
     val adminOverview by mainViewModel.adminOverview.collectAsStateWithLifecycle()
     val adminUsers by mainViewModel.adminUsers.collectAsStateWithLifecycle()
     val adminPayments by mainViewModel.adminPayments.collectAsStateWithLifecycle()
+    val trackerTasks by mainViewModel.trackerTasks.collectAsStateWithLifecycle()
+    val trackerSummary by mainViewModel.trackerSummary.collectAsStateWithLifecycle()
+    val trackerMcpToken by mainViewModel.trackerMcpToken.collectAsStateWithLifecycle()
     val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
     val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
     val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
@@ -594,6 +597,14 @@ fun AppNavigation(
                                 adminOverview = adminOverview,
                                 adminUsers = adminUsers,
                                 adminPayments = adminPayments,
+                                trackerTasks = trackerTasks,
+                                trackerSummary = trackerSummary,
+                                trackerMcpToken = trackerMcpToken,
+                                onRefreshTracker = mainViewModel::refreshDevelopmentTracker,
+                                onCreateTrackerMcpToken = mainViewModel::createDevelopmentTrackerMcpToken,
+                                onRevokeTrackerMcpToken = mainViewModel::revokeDevelopmentTrackerMcpToken,
+                                onStartTrackerTask = mainViewModel::startDevelopmentTrackerTask,
+                                onUpdateTrackerTask = mainViewModel::updateDevelopmentTrackerTask,
                                 onReviewPayment = mainViewModel::reviewCustomerPayment,
                                 onRequestEmailVerification = mainViewModel::requestCloudEmailVerification,
                                 onVerifyEmail = mainViewModel::verifyCloudEmail,
