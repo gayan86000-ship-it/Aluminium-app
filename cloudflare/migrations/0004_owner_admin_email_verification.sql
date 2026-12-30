@@ -4,6 +4,7 @@ ALTER TABLE app_users ADD COLUMN email TEXT;
 ALTER TABLE app_users ADD COLUMN email_verified_at_ms INTEGER;
 ALTER TABLE app_users ADD COLUMN email_verification_code_hash TEXT;
 ALTER TABLE app_users ADD COLUMN email_verification_expires_at_ms INTEGER;
+ALTER TABLE app_users ADD COLUMN email_verification_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE app_users ADD COLUMN premium_code TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS index_app_users_email_unique
