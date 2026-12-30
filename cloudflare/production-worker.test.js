@@ -113,8 +113,8 @@ let db;
 test("production owner overview uses live counts and refuses unverified users", async()=>{
   db=new AdminTestD1();
   const owner=await call("/admin/overview");
-  assert.equal(owner.status,200);
   const payload=await owner.json();
+  assert.equal(owner.status,200,JSON.stringify(payload));
   assert.deepEqual(payload.overview,{totalAccounts:2,pendingPayments:1,activePremium:0});
   const denied=await call("/admin/overview",{token:"customer-token"});
   assert.equal(denied.status,403);
@@ -123,8 +123,8 @@ test("production owner overview uses live counts and refuses unverified users", 
 test("production admin users exposes verified state and issues a missing Premium code",async()=>{
   db=new AdminTestD1();
   const response=await call("/admin/users");
-  assert.equal(response.status,200);
   const payload=await response.json();
+  assert.equal(response.status,200,JSON.stringify(payload));
   assert.equal(payload.users.length,2);
   assert.equal(payload.users[0].email,"gayan75000@gmail.com");
   assert.ok(payload.users[0].premium_code.startsWith("BFP-"));
@@ -134,8 +134,9 @@ test("production admin users exposes verified state and issues a missing Premium
 test("production payment approval activates Premium for the paying account",async()=>{
   db=new AdminTestD1();
   const response=await call("/admin/payments/11111111-1111-1111-1111-111111111111/approve",{method:"POST",body:{}});
-  assert.equal(response.status,200);
-  assert.equal((await response.json()).status,"approved");
+  const payload=await response.json();
+  assert.equal(response.status,200,JSON.stringify(payload));
+  assert.equal(payload.status,"approved");
   const sub=db.subscriptions.get("00000000-0000-0000-0000-000000000002");
   assert.equal(sub.plan,"premium");
   assert.equal(sub.status,"active");
@@ -155,8 +156,9 @@ test("production owner can activate and deactivate Premium",async()=>{
 test("production tracker reports real stored task counts",async()=>{
   db=new AdminTestD1();
   const summary=await call("/owner/tracker/summary");
-  assert.equal(summary.status,200);
-  assert.equal((await summary.json()).summary.total,1);
+  const summaryPayload=await summary.json();
+  assert.equal(summary.status,200,JSON.stringify(summaryPayload));
+  assert.equal(summaryPayload.summary.total,1);
   const tasks=await call("/owner/tracker/tasks");
   assert.equal((await tasks.json()).tasks[0].id,"owner-admin");
 });
