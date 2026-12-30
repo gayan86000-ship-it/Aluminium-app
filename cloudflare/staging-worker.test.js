@@ -127,7 +127,8 @@ class FakeD1 {
             throw new Error("Unexpected SQL run: " + sql);
           },
           async all() {
-            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results: [...db.users.values()].map(user => ({ ...user, plan: db.subscriptions.get(user.id)?.plan || "free", status: db.subscriptions.get(user.id)?.status || "free" })) };\n            if (sql.startsWith("SELECT id,plan,billing_period")) return { results: [...db.paymentRequests.values()].filter(row => row.user_id === args[0]).sort((a,b) => b.created_at_ms-a.created_at_ms).slice(0,30).map(row => ({...row})) };
+            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results: [...db.users.values()].map(user => ({ ...user, plan: db.subscriptions.get(user.id)?.plan || "free", status: db.subscriptions.get(user.id)?.status || "free" })) };
+            if (sql.startsWith("SELECT id,plan,billing_period")) return { results: [...db.paymentRequests.values()].filter(row => row.user_id === args[0]).sort((a,b) => b.created_at_ms-a.created_at_ms).slice(0,30).map(row => ({...row})) };
             if (sql.startsWith("SELECT id,user_id,plan,billing_period")) return { results: [...db.paymentRequests.values()].sort((a,b) => a.created_at_ms-b.created_at_ms).slice(0,100).map(row => ({...row})) };
             throw new Error("Unexpected SQL all: " + sql);
           },
