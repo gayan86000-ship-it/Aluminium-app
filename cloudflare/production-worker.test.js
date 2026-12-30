@@ -161,7 +161,7 @@ test("production owner can activate and deactivate Premium",async()=>{
 
 test("production subscription falls back to Free after paid expiry",async()=>{
   db=new AdminTestD1();
-  const userId="00000000-0000-0000-0000-000000000002";
+  const userId="00000000-0000-0000-0000-000000000001";
   db.subscriptions.set(userId,{plan:"premium",status:"active",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:1,premium_until_ms:Date.now()-1,updated_at_ms:1});
   const response=await call("/subscription");
   const payload=await response.json();
