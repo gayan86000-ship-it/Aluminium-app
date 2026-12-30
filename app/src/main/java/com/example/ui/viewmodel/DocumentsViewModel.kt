@@ -111,10 +111,11 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
     fun saveInvoice(
         invoice: InvoiceEntity,
         items: List<InvoiceItemEntity>,
+        canCreateBeyondFreeLimit: Boolean,
         onSaved: (Long) -> Unit
     ) {
         viewModelScope.launch {
-            runCatching { repository.saveInvoice(invoice, items) }
+            runCatching { repository.saveInvoice(invoice, items, canCreateBeyondFreeLimit) }
                 .onSuccess { id ->
                     _message.value = "Invoice #${invoice.invoiceNumber} saved."
                     onSaved(id)
@@ -157,10 +158,11 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
     fun saveQuotation(
         quotation: QuotationEntity,
         items: List<QuotationItemEntity>,
+        canCreateBeyondFreeLimit: Boolean,
         onSaved: (Long) -> Unit
     ) {
         viewModelScope.launch {
-            runCatching { repository.saveQuotation(quotation, items) }
+            runCatching { repository.saveQuotation(quotation, items, canCreateBeyondFreeLimit) }
                 .onSuccess { id ->
                     _message.value = "Quotation #${quotation.quotationNumber} saved."
                     onSaved(id)
