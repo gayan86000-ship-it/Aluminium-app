@@ -28,7 +28,7 @@ Apply `migrations/0007_email_backup_tracking.sql` to the staging D1 database bef
 2. The user verifies their account email address.
 3. The user presses **Sync Now** so the latest phone data is saved to the cloud.
 4. The user presses **Email Saved Cloud Copy**.
-5. The Worker emails the saved JSON backup as an attachment to that verified account address.
+5. The Worker extracts the app's restorable `androidAppBackup` JSON payload from the cloud wrapper and emails that JSON file as an attachment to the verified account address. The attachment can be selected directly in the app's Backup & Restore screen.
 
 Manual email backup requests are limited to one successful send per account every 15 minutes. The endpoint does not email arbitrary recipient addresses.
 
