@@ -8,7 +8,7 @@ class AdminTestD1 {
       ["owner-0000-0000-0000-000000000001", { id:"owner-0000-0000-0000-000000000001", username:"owner", email:"gayan75000@gmail.com", email_verified_at_ms:100, premium_code:null, rowid:1 }],
       ["user-0000-0000-0000-000000000002", { id:"user-0000-0000-0000-000000000002", username:"customer", email:"customer@example.com", email_verified_at_ms:null, premium_code:null, rowid:2 }]
     ]);
-    this.sessions = new Map([["owner-token", { user_id:"owner-0000-0000-0000-000000000001" }]]);
+    this.sessions = new Map([["owner-token", { user_id:"owner-0000-0000-0000-000000000001" }],["customer-token",{user_id:"user-0000-0000-0000-000000000002"}]]);
     this.subscriptions = new Map();
     this.payments = new Map([["payment-0000-0000-000000000001", {
       id:"payment-0000-0000-000000000001", user_id:"user-0000-0000-000000000002",
@@ -111,7 +111,7 @@ test("production owner overview uses live counts and refuses unverified users", 
   const payload=await owner.json();
   assert.deepEqual(payload.overview,{totalAccounts:2,pendingPayments:1,activePremium:0});
   const denied=await call("/admin/overview",{token:"customer-token"});
-  assert.equal(denied.status,401);
+  assert.equal(denied.status,403);
 });
 
 test("production admin users exposes verified state and issues a missing Premium code",async()=>{
