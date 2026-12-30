@@ -33,7 +33,7 @@ class AdminTestD1 {
             if (sql.startsWith("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'")) return { n:[...db.payments.values()].filter(p=>p.status==="pending").length };
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_subscriptions")) return { n:[...db.subscriptions.values()].filter(x=>x.plan==="premium"&&["trial","active"].includes(x.status)).length };
             if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(u=>u.premium_code===args[0]) || null;
-            if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
+            if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
             if (sql.startsWith("SELECT user_id,billing_period,amount_lkr,status FROM payment_requests")) return db.payments.get(args[0]) || null;
             if (sql.startsWith("SELECT status FROM payment_requests")) return db.payments.get(args[0]) || null;
             if (sql.startsWith("SELECT email FROM app_users")) return db.users.get(args[0]) || null;
@@ -51,26 +51,26 @@ class AdminTestD1 {
           },
           async run() {
             if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT")) {
-              const [updatedAt,requestId]=args;
+              const [updatedAt,premiumUntil,requestId]=args;
               const payment=db.payments.get(requestId);
-              if(payment?.status==="approved"&&!db.subscriptions.has(payment.user_id)) db.subscriptions.set(payment.user_id,{plan:"premium",status:"active",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:1,updated_at_ms:updatedAt});
+              if(payment?.status==="approved"&&!db.subscriptions.has(payment.user_id)) db.subscriptions.set(payment.user_id,{plan:"premium",status:"active",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:1,premium_until_ms:premiumUntil,updated_at_ms:updatedAt});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
               const [userId,updatedAt]=args;
-              if(!db.subscriptions.has(userId)) db.subscriptions.set(userId,{plan:"free",status:"free",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:0,updated_at_ms:updatedAt});
+              if(!db.subscriptions.has(userId)) db.subscriptions.set(userId,{plan:"free",status:"free",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:0,premium_until_ms:null,updated_at_ms:updatedAt});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE app_users SET premium_code")) {
               const [code,id]=args; const user=db.users.get(id); if(user&&!user.premium_code) user.premium_code=code;
               return {success:true,meta:{changes:1}};
             }
-            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")) {
-              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,updated_at_ms:updated});
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")) {
+              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,premium_until_ms:null,updated_at_ms:updated});
               return {success:true,meta:{changes:1}};
             }
-            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")) {
-              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"free",status:"free",updated_at_ms:updated});
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")) {
+              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"free",status:"free",premium_until_ms:null,updated_at_ms:updated});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE payment_requests SET status='approved'")) {
@@ -78,9 +78,9 @@ class AdminTestD1 {
               if(row&&row.status==="pending") Object.assign(row,{status:"approved",reviewer_user_id:reviewer,decision_note:note,updated_at_ms:updated});
               return {success:true,meta:{changes:1}};
             }
-            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests")) {
-              const [updated,id]=args; const payment=db.payments.get(id); const row=payment&&db.subscriptions.get(payment.user_id);
-              if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,updated_at_ms:updated});
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=?,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests")) {
+              const [premiumUntil,updated,id]=args; const payment=db.payments.get(id); const row=payment&&db.subscriptions.get(payment.user_id);
+              if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,premium_until_ms:premiumUntil,updated_at_ms:updated});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE payment_requests SET status='rejected'")) {
