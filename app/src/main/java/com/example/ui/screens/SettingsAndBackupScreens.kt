@@ -46,6 +46,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -111,6 +113,7 @@ fun SettingsScreen(
     onUploadLogo: (Uri) -> Unit,
     onRemoveLogo: () -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetAppLanguage: (String) -> Unit,
     onSetAppPin: (String) -> Unit,
     onDisableAppPin: () -> Unit,
     onSaveBackendUrl: (String) -> Unit,
@@ -132,6 +135,8 @@ fun SettingsScreen(
     var address by remember(profile) { mutableStateOf(profile.address) }
     var services by remember(profile) { mutableStateOf(profile.services) }
     var currencyCode by remember(profile) { mutableStateOf(profile.currencyCode) }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    var currencyMenuExpanded by remember { mutableStateOf(false) }
     var bankName by remember(profile) { mutableStateOf(profile.bankName) }
     var accountName by remember(profile) { mutableStateOf(profile.accountName) }
     var accountNumber by remember(profile) { mutableStateOf(profile.accountNumber) }
@@ -191,6 +196,20 @@ fun SettingsScreen(
         item {
             Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("App Language", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (preferences.appLanguage == "si") "සිංහල" else "English", style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.OutlinedButton(onClick = { languageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (preferences.appLanguage == "si") "සිංහල" else "English")
+                    }
+                    DropdownMenu(expanded = languageMenuExpanded, onDismissRequest = { languageMenuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("English") }, onClick = { onSetAppLanguage("en"); languageMenuExpanded = false })
+                        DropdownMenuItem(text = { Text("සිංහල") }, onClick = { onSetAppLanguage("si"); languageMenuExpanded = false })
+                    }
+                    Text("Language preference is saved on this device. Full screen translation is being added in the localization stage.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
 
         item {
@@ -393,7 +412,7 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = regNumber,
                             onValueChange = { regNumber = it },
@@ -401,13 +420,15 @@ fun SettingsScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1.4f)
                         )
-                        OutlinedTextField(
-                            value = currencyCode,
-                            onValueChange = { currencyCode = it },
-                            label = { Text("Currency") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Business Currency", style = MaterialTheme.typography.labelMedium)
+                            OutlinedButton(onClick = { currencyMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(currencyCode) }
+                            DropdownMenu(expanded = currencyMenuExpanded, onDismissRequest = { currencyMenuExpanded = false }) {
+                                listOf("LKR", "USD", "EUR", "GBP", "INR", "AUD", "CAD", "AED", "SGD", "JPY", "NZD", "ZAR").forEach { code ->
+                                    DropdownMenuItem(text = { Text(code) }, onClick = { currencyCode = code; currencyMenuExpanded = false })
+                                }
+                            }
+                        }
                     }
                     OutlinedTextField(
                         value = address,
