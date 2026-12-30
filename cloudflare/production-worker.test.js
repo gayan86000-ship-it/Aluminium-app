@@ -139,6 +139,8 @@ test("production payment approval activates Premium for the paying account",asyn
   const sub=db.subscriptions.get("00000000-0000-0000-0000-000000000002");
   assert.equal(sub.plan,"premium");
   assert.equal(sub.status,"active");
+  assert.ok(sub.premium_until_ms > Date.now());
+  assert.ok(sub.premium_until_ms < Date.now() + 31 * 24 * 60 * 60 * 1000);
 });
 
 test("production owner can activate and deactivate Premium",async()=>{
@@ -150,6 +152,17 @@ test("production owner can activate and deactivate Premium",async()=>{
   response=await call("/admin/users/"+id+"/premium/deactivate",{method:"POST",body:{}});
   assert.equal(response.status,200);
   assert.equal(db.subscriptions.get(id).status,"free");
+});
+
+test("production subscription falls back to Free after paid expiry",async()=>{
+  db=new AdminTestD1();
+  const userId="00000000-0000-0000-0000-000000000002";
+  db.subscriptions.set(userId,{plan:"premium",status:"active",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:1,premium_until_ms:Date.now()-1,updated_at_ms:1});
+  const response=await call("/subscription");
+  const payload=await response.json();
+  assert.equal(response.status,200,JSON.stringify(payload));
+  assert.equal(payload.subscription.plan,"free");
+  assert.equal(payload.subscription.status,"expired");
 });
 
 test("production tracker reports real stored task counts",async()=>{
