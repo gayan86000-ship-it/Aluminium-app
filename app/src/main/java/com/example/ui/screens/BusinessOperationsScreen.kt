@@ -190,9 +190,10 @@ fun BusinessOperationsScreen(
                 OperationsSection.PROJECTS -> {
                     if (projects.isEmpty()) item { EmptyOperationsCard("Create a project for each customer job.") }
                     items(projects, key = { it.id }) { p ->
-                        val spent = costs.filter { it.projectId == p.id }.sumOf { it.amount }
-                        val estimatedProfit = p.quotedAmount - spent
-                        val estimatedMargin = if (p.quotedAmount > 0.0) estimatedProfit / p.quotedAmount * 100.0 else null
+                        val profitability = calculateProjectProfitability(p.quotedAmount, costs.filter { it.projectId == p.id })
+                        val spent = profitability.totalCosts
+                        val estimatedProfit = profitability.estimatedProfit
+                        val estimatedMargin = profitability.marginPercent
                         Card {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(p.name, fontWeight = FontWeight.Bold)
