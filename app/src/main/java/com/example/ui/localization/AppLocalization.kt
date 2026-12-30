@@ -84,9 +84,36 @@ private val tamil = mapOf(
 
 @Composable
 fun localizedUiText(text: String): String {
-    return when (LocalAppLanguage.current) {
-        "si" -> sinhala[text] ?: text
-        "ta" -> tamil[text] ?: text
-        else -> text
+    val language = LocalAppLanguage.current
+    val exact = when (language) {
+        "si" -> sinhala[text]
+        "ta" -> tamil[text]
+        else -> null
     }
+    if (exact != null || language == "en") return exact ?: text
+
+    val replacements = when (language) {
+        "si" -> listOf(
+            "Total: " to "එකතුව: ", "Balance: " to "ශේෂය: ", "Phone: " to "දුරකථනය: ",
+            "Notes: " to "සටහන්: ", "Invoice #" to "ඉන්වොයිසි #", "Quotation #" to "මිල ගණන් #",
+            "Location: " to "ස්ථානය: ", "Qty: " to "ප්‍රමාණය: ", "Condition: " to "තත්ත්වය: ",
+            "Purchase price" to "මිලදී ගැනීමේ මිල", "Current value" to "වත්මන් වටිනාකම",
+            "Tel: " to "දුරකථන: ", "Reg: " to "ලියාපදිංචි: ", "Earned: " to "උපයාගත්: ",
+            "Advance: " to "අත්තිකාරම්: ", "Paid: " to "ගෙවූ: ", "Gross: " to "මුළු: "
+        )
+        "ta" -> listOf(
+            "Total: " to "மொத்தம்: ", "Balance: " to "இருப்பு: ", "Phone: " to "தொலைபேசி: ",
+            "Notes: " to "குறிப்புகள்: ", "Invoice #" to "விலைப்பட்டியல் #", "Quotation #" to "விலைமதிப்பீடு #",
+            "Location: " to "இடம்: ", "Qty: " to "அளவு: ", "Condition: " to "நிலை: ",
+            "Purchase price" to "கொள்முதல் விலை", "Current value" to "தற்போதைய மதிப்பு",
+            "Tel: " to "தொலைபேசி: ", "Reg: " to "பதிவு: ", "Earned: " to "ஈட்டியது: ",
+            "Advance: " to "முன்பணம்: ", "Paid: " to "செலுத்தியது: ", "Gross: " to "மொத்தம்: "
+        )
+        else -> emptyList()
+    }
+    var result = text
+    replacements.forEach { (from, to) -> result = result.replace(from, to) }
+    val count = Regex("^(\\d+) saved client profiles$").find(result)?.groupValues?.get(1)
+    if (count != null) result = if (language == "si") "$count සුරැකි පාරිභෝගික පැතිකඩ" else "$count சேமிக்கப்பட்ட வாடிக்கையாளர் சுயவிவரங்கள்"
+    return result
 }
