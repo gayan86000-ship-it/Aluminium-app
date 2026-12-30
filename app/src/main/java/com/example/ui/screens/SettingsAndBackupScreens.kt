@@ -183,7 +183,7 @@ fun SettingsScreen(
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     val trackerNotes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
 
-    LaunchedEffect(cloudConnected) { if (cloudConnected) onRefreshCustomerPaymentRequests() }
+    LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
