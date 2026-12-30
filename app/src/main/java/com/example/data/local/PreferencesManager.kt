@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.ui.theme.ThemeMode
+import com.example.documents.DocumentDesign\nimport com.example.documents.DocumentDesignType\nimport com.example.ui.theme.ThemeMode
 import com.example.util.SecurityUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -39,7 +39,7 @@ class PreferencesManager(private val context: Context) {
         val LAST_SYNC_CHECK = longPreferencesKey("last_sync_check")
         val LAST_BACKUP = longPreferencesKey("last_backup")
         val ACTIVE_BUSINESS_ID = intPreferencesKey("active_business_id")
-        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")\n        fun documentDesign(businessId: Int, type: DocumentDesignType) =\n            stringPreferencesKey("document_design_${businessId}_${type.name.lowercase()}")
     }
 
     val preferencesFlow: Flow<AppPreferencesState> = context.dataStore.data.map { prefs ->
