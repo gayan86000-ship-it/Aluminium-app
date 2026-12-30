@@ -551,6 +551,8 @@ interface BusinessOperationsDao {
     fun observePurchasesForBusiness(businessId: Int): Flow<List<PurchaseEntity>>
     @Query("SELECT * FROM purchases WHERE businessId = :businessId ORDER BY id")
     suspend fun getPurchasesForBusiness(businessId: Int): List<PurchaseEntity>
+    @Query("SELECT * FROM purchases WHERE id = :id AND businessId = :businessId")
+    suspend fun getPurchaseForBusiness(id: Long, businessId: Int): PurchaseEntity?
     @Query("DELETE FROM purchases WHERE id = :id AND businessId = :businessId")
     suspend fun deletePurchaseForBusiness(id: Long, businessId: Int)
     @Query("SELECT * FROM purchase_items WHERE businessId = :businessId ORDER BY purchaseId, id")
