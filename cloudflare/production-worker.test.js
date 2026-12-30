@@ -34,6 +34,7 @@ class AdminTestD1 {
             if (sql.startsWith("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'")) return { n:[...db.payments.values()].filter(p=>p.status==="pending").length };
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_subscriptions")) return { n:[...db.subscriptions.values()].filter(x=>x.plan==="premium"&&["trial","active"].includes(x.status)).length };
             if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(u=>u.premium_code===args[0]) || null;
+            if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
             if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
             if (sql.startsWith("SELECT user_id,billing_period,amount_lkr,status FROM payment_requests")) return db.payments.get(args[0]) || null;
             if (sql.startsWith("SELECT status,review_decision_id FROM payment_requests")) return db.payments.get(args[0]) || null;
