@@ -11,6 +11,8 @@ import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.FinanceType
 import com.example.data.sync.SyncStatusReport
+import com.example.data.sync.AdminOverview
+import com.example.data.sync.AdminUser
 import com.example.data.subscription.SubscriptionSnapshot
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
@@ -113,6 +115,13 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _isCloudBusy = MutableStateFlow(false)
     val isCloudBusy: StateFlow<Boolean> = _isCloudBusy.asStateFlow()
+
+    private val _isOwnerAdmin = MutableStateFlow(false)
+    val isOwnerAdmin: StateFlow<Boolean> = _isOwnerAdmin.asStateFlow()
+    private val _adminOverview = MutableStateFlow<AdminOverview?>(null)
+    val adminOverview: StateFlow<AdminOverview?> = _adminOverview.asStateFlow()
+    private val _adminUsers = MutableStateFlow<List<AdminUser>>(emptyList())
+    val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -553,6 +562,72 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             }.onFailure {
                 _statusMessage.value = "Email backup failed: " + (it.message ?: "Please try again.")
             }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun requestCloudEmailVerification(email: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account first."; return@launch }
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.requestEmailVerification(preferences.value.backendBaseUrl, token, email) }
+                .onSuccess { _statusMessage.value = it }
+                .onFailure { _statusMessage.value = "Could not send verification code: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun verifyCloudEmail(code: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account first."; return@launch }
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.verifyAccountEmail(preferences.value.backendBaseUrl, token, code) }
+                .onSuccess {
+                    _statusMessage.value = if (it) "Email verified. Owner access can now be checked." else "Email verification was not completed."
+                    if (it) loadOwnerAdminPanel()
+                }
+                .onFailure { _statusMessage.value = "Email verification failed: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun loadOwnerAdminPanel() {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank()) { _isOwnerAdmin.value = false; return@launch }
+            _isCloudBusy.value = true
+            runCatching {
+                val baseUrl = preferences.value.backendBaseUrl
+                val overview = container.syncGateway.fetchAdminOverview(baseUrl, token)
+                val users = container.syncGateway.fetchAdminUsers(baseUrl, token)
+                overview to users
+            }.onSuccess {
+                _adminOverview.value = it.first
+                _adminUsers.value = it.second
+                _isOwnerAdmin.value = true
+                _statusMessage.value = "Owner Admin Panel loaded securely."
+            }.onFailure {
+                _adminOverview.value = null
+                _adminUsers.value = emptyList()
+                _isOwnerAdmin.value = false
+                if (it.message?.contains("Verified owner administrator", ignoreCase = true) == true) {
+                    _statusMessage.value = "This verified email is not one of the two owner administrator accounts."
+                } else _statusMessage.value = "Admin access check failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun setCustomerPremium(userId: String, active: Boolean) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.setAdminPremium(preferences.value.backendBaseUrl, token, userId, active) }
+                .onSuccess { _statusMessage.value = if (active) "Premium activated for selected account." else "Premium deactivated for selected account."; loadOwnerAdminPanel() }
+                .onFailure { _statusMessage.value = "Could not update Premium: " + (it.message ?: "Please try again.") }
             _isCloudBusy.value = false
         }
     }
