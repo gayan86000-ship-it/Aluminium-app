@@ -15,12 +15,12 @@ val GoldAccent = Color(0xFFB87900)
 val GoldContainer = Color(0xFFF9ECCA)
 val OnGoldContainer = Color(0xFF3E2C04)
 
-val SurfaceLight = Color(0xFFF7F7F7)
+val SurfaceLight = Color(0xFFF5F6F7)
 val SurfaceCardLight = Color(0xFFFFFFFF)
-val SurfaceVariantLight = Color(0xFFEEF1F4)
-val OnSurfaceLight = Color(0xFF1D2D3E)
-val OnSurfaceVariantLight = Color(0xFF536477)
-val OutlineLight = Color(0xFFD5DADD)
+val SurfaceVariantLight = Color(0xFFE9EDF1)
+val OnSurfaceLight = Color(0xFF223548)
+val OnSurfaceVariantLight = Color(0xFF5B6B7A)
+val OutlineLight = Color(0xFFCBD2D8)
 
 // Dark Palette
 val NavyPrimaryDark = Color(0xFF78B6F5)
