@@ -189,7 +189,7 @@ export default {
             !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
           return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
         }
-        const amountLkr = billingPeriod === "monthly" ? 1990 : 14900;
+        const amountLkr = billingPeriod === "monthly" ? 999 : 14900;
         const id = crypto.randomUUID();
         try {
           await env.DB.prepare(
