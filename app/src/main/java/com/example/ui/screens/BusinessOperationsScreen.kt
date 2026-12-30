@@ -412,7 +412,7 @@ fun BusinessOperationsScreen(
                                 val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
                                 require(qty > 0.0) { "Quantity must be greater than zero." }
                                 val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
-                                val linkedCost = projectId?.let { pid ->
+                                val linkedCost = projectId?.takeIf { item.averageCost > 0.0 }?.let { pid ->
                                     ProjectCostEntity(projectId = pid, category = "Material", description = item.name + " used" + if (description.isBlank()) "" else " — " + description, amount = qty * item.averageCost, quantity = qty, unit = item.unit, inventoryItemId = item.id)
                                 }
                                 onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = projectId, notes = description), linkedCost)
