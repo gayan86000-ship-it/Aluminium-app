@@ -104,3 +104,19 @@ CREATE TABLE IF NOT EXISTS tracker_api_tokens (
 );
 CREATE INDEX IF NOT EXISTS index_tracker_api_tokens_owner
   ON tracker_api_tokens(owner_email,revoked_at_ms);
+
+
+CREATE TABLE IF NOT EXISTS admin_action_audit (
+  id TEXT PRIMARY KEY NOT NULL,
+  actor_user_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_user_id TEXT,
+  target_payment_id TEXT,
+  details_json TEXT,
+  created_at_ms INTEGER NOT NULL,
+  FOREIGN KEY (actor_user_id) REFERENCES app_users(id)
+);
+CREATE INDEX IF NOT EXISTS index_admin_audit_created
+  ON admin_action_audit(created_at_ms DESC);
+CREATE INDEX IF NOT EXISTS index_admin_audit_actor_created
+  ON admin_action_audit(actor_user_id,created_at_ms DESC);
