@@ -11,6 +11,11 @@ class PaymentD1 {
     ]);
     this.payments = new Map();
     this.subscriptions = new Map();
+    this.users = new Map([
+      ["customer-1", { id: "customer-1", email: "customer@example.com", email_verified_at_ms: null }],
+      ["customer-2", { id: "customer-2", email: "other@example.com", email_verified_at_ms: null }],
+      ["admin-1", { id: "admin-1", email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() }]
+    ]);
   }
 
   prepare(sql) {
@@ -20,6 +25,7 @@ class PaymentD1 {
       bind(...values) { args = values; return statement; },
       async first() {
         if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+        if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users WHERE id=?")) { const user = db.users.get(args[0]); return user ? { email: user.email, email_verified_at_ms: user.email_verified_at_ms } : null; }
         if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid <=")) {
           return { n: args[0] === "customer-1" ? 1 : args[0] === "customer-2" ? 2 : 3 };
         }
@@ -127,7 +133,7 @@ test("monthly and annual bank-transfer requests use server-defined prices", asyn
   assert.equal(duplicate.status, 409);
 });
 
-test("only configured admin can review; approval activates Premium server-side", async () => {
+test("only verified owner email can review; approval activates Premium server-side", async () => {
   const db = new PaymentD1();
   const submitted = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Test Customer", transferReference: "BANK-9999", paymentDate: "2026-12-29"
