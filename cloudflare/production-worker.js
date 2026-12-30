@@ -172,8 +172,8 @@ export default {
       if (path === "/admin/users" && request.method === "GET") {
         if (!(await isOwnerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const rows = await env.DB.prepare(
-          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,s.plan,s.status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
-        ).all();
+          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,CASE WHEN s.premium_until_ms IS NOT NULL AND s.premium_until_ms<=? THEN 'free' ELSE COALESCE(s.plan,'free') END AS plan,CASE WHEN s.premium_until_ms IS NOT NULL AND s.premium_until_ms<=? THEN 'expired' ELSE COALESCE(s.status,'free') END AS status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
+        ).bind(Date.now(),Date.now()).all();
         const users = rows.results || [];
         for (const user of users) {
           if (!user.premium_code) {
