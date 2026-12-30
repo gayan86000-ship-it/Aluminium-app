@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./production-worker.js";
+
+class AdminTestD1 {
+  constructor() {
+    this.users = new Map([
+      ["owner-0000-0000-0000-000000000001", { id:"owner-0000-0000-0000-000000000001", username:"owner", email:"gayan75000@gmail.com", email_verified_at_ms:100, premium_code:null, rowid:1 }],
+      ["user-0000-0000-0000-000000000002", { id:"user-0000-0000-0000-000000000002", username:"customer", email:"customer@example.com", email_verified_at_ms:null, premium_code:null, rowid:2 }]
+    ]);
+    this.sessions = new Map([["owner-token", { user_id:"owner-0000-0000-0000-000000000001" }]]);
+    this.subscriptions = new Map();
+    this.payments = new Map([["payment-0000-0000-000000000001", {
+      id:"payment-0000-0000-000000000001", user_id:"user-0000-0000-000000000002",
+      plan:"premium", billing_period:"monthly", amount_lkr:499, currency:"LKR",
+      payer_name:"Test Customer", transfer_reference:"TRX-1001", payment_date:"2026-12-30",
+      status:"pending", created_at_ms:10, updated_at_ms:10
+    }]]);
+    this.tasks = new Map([["owner-admin", { id:"owner-admin", title:"Owner Admin", description:"Admin API", category:"Administration", status:"pending", sort_order:10, updated_at_ms:0 }]]);
+    this.events = [];
+    this.tokens = new Map();
+  }
+  prepare(sql) {
+    const db=this;
+    return {
+      bind(...args) {
+        return {
+          async first() {
+            if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+            if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users")) return db.users.get(args[0]) || null;
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid")) return { n: 2 };
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users")) return { n: db.users.size };
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM payment_requests WHERE status='pending'")) return { n:[...db.payments.values()].filter(p=>p.status==="pending").length };
+            if (sql.startsWith("SELECT COUNT(*) AS n FROM app_subscriptions")) return { n:[...db.subscriptions.values()].filter(x=>x.plan==="premium"&&["trial","active"].includes(x.status)).length };
+            if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(u=>u.premium_code===args[0]) || null;
+            if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
+            if (sql.startsWith("SELECT user_id,billing_period,amount_lkr,status FROM payment_requests")) return db.payments.get(args[0]) || null;
+            if (sql.startsWith("SELECT status FROM payment_requests")) return db.payments.get(args[0]) || null;
+            if (sql.startsWith("SELECT email FROM app_users")) return db.users.get(args[0]) || null;
+            if (sql.startsWith("SELECT id,status FROM tracker_tasks")) return db.tasks.get(args[0]) || null;
+            if (sql.startsWith("SELECT * FROM tracker_tasks")) return db.tasks.get(args[0]) || null;
+            throw new Error("Unexpected first SQL: "+sql);
+          },
+          async all() {
+            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results:[...db.users.values()].map(u=>({ ...u, plan:db.subscriptions.get(u.id)?.plan||"free", status:db.subscriptions.get(u.id)?.status||"free" })) };
+            if (sql.startsWith("SELECT id,user_id,plan,billing_period")) return { results:[...db.payments.values()] };
+            if (sql.startsWith("SELECT status,COUNT(*) AS total FROM tracker_tasks")) return { results:[...db.tasks.values()].map(t=>({status:t.status,total:1})) };
+            if (sql.startsWith("SELECT id,title,description,category,status,updated_at_ms,verification_json FROM tracker_tasks")) return { results:[...db.tasks.values()] };
+            if (sql.startsWith("SELECT id,actor_email,event_type")) return { results:db.events };
+            throw new Error("Unexpected all SQL: "+sql);
+          },
+          async run() {
+            if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
+              const [userId,updatedAt]=args;
+              if(!db.subscriptions.has(userId)) db.subscriptions.set(userId,{plan:"free",status:"free",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:0,updated_at_ms:updatedAt});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE app_users SET premium_code")) {
+              const [code,id]=args; const user=db.users.get(id); if(user&&!user.premium_code) user.premium_code=code;
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")) {
+              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,updated_at_ms:updated});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")) {
+              const [updated,id]=args; const row=db.subscriptions.get(id); if(row) Object.assign(row,{plan:"free",status:"free",updated_at_ms:updated});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE payment_requests SET status='approved'")) {
+              const [reviewer,note,updated,id]=args; const row=db.payments.get(id);
+              if(row&&row.status==="pending") Object.assign(row,{status:"approved",reviewer_user_id:reviewer,decision_note:note,updated_at_ms:updated});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests")) {
+              const [updated,id]=args; const payment=db.payments.get(id); const row=payment&&db.subscriptions.get(payment.user_id);
+              if(row) Object.assign(row,{plan:"premium",status:"active",trial_used:1,updated_at_ms:updated});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("UPDATE payment_requests SET status='rejected'")) {
+              const [reviewer,note,updated,id]=args; const row=db.payments.get(id);
+              if(row&&row.status==="pending") Object.assign(row,{status:"rejected",reviewer_user_id:reviewer,decision_note:note,updated_at_ms:updated});
+              return {success:true,meta:{changes:row?1:0}};
+            }
+            if (sql.startsWith("UPDATE tracker_tasks SET status")) {
+              const [status,updated,_evidence,evidence,id]=args; const row=db.tasks.get(id);
+              if(row) Object.assign(row,{status,updated_at_ms:updated,verification_json:evidence||row.verification_json});
+              return {success:true,meta:{changes:row?1:0}};
+            }
+            if (sql.startsWith("INSERT INTO tracker_task_events")) { db.events.push({id:args[0],task_id:args[1]}); return {success:true}; }
+            if (sql.startsWith("UPDATE tracker_api_tokens SET revoked_at_ms")) return {success:true};
+            if (sql.startsWith("INSERT INTO tracker_api_tokens")) { db.tokens.set(args[0],{id:args[0],owner_email:args[1],token_hash:args[2]}); return {success:true}; }
+            throw new Error("Unexpected run SQL: "+sql);
+          }
+        };
+      }
+    };
+  }
+  async batch(statements) { const results=[]; for(const statement of statements) results.push(await statement.run()); return results; }
+}
+
+async function call(path, {method="GET", token="owner-token", body}={}) {
+  const request=new Request("https://api.example"+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+  return worker.fetch(request,{DB:db});
+}
+let db;
+test("production owner overview uses live counts and refuses unverified users", async()=>{
+  db=new AdminTestD1();
+  const owner=await call("/admin/overview");
+  assert.equal(owner.status,200);
+  const payload=await owner.json();
+  assert.deepEqual(payload.overview,{totalAccounts:2,pendingPayments:1,activePremium:0});
+  const denied=await call("/admin/overview",{token:"customer-token"});
+  assert.equal(denied.status,401);
+});
+
+test("production admin users exposes verified state and issues a missing Premium code",async()=>{
+  db=new AdminTestD1();
+  const response=await call("/admin/users");
+  assert.equal(response.status,200);
+  const payload=await response.json();
+  assert.equal(payload.users.length,2);
+  assert.equal(payload.users[0].email,"gayan75000@gmail.com");
+  assert.ok(payload.users[0].premium_code.startsWith("BFP-"));
+  assert.equal(payload.users[1].email,"customer@example.com");
+});
+
+test("production payment approval activates Premium for the paying account",async()=>{
+  db=new AdminTestD1();
+  const response=await call("/admin/payments/payment-0000-0000-0000-000000000001/approve",{method:"POST",body:{}});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).status,"approved");
+  const sub=db.subscriptions.get("user-0000-0000-0000-000000000002");
+  assert.equal(sub.plan,"premium");
+  assert.equal(sub.status,"active");
+});
+
+test("production owner can activate and deactivate Premium",async()=>{
+  db=new AdminTestD1();
+  const id="user-0000-0000-0000-000000000002";
+  let response=await call("/admin/users/"+id+"/premium/activate",{method:"POST",body:{}});
+  assert.equal(response.status,200);
+  assert.equal(db.subscriptions.get(id).status,"active");
+  response=await call("/admin/users/"+id+"/premium/deactivate",{method:"POST",body:{}});
+  assert.equal(response.status,200);
+  assert.equal(db.subscriptions.get(id).status,"free");
+});
+
+test("production tracker reports real stored task counts",async()=>{
+  db=new AdminTestD1();
+  const summary=await call("/owner/tracker/summary");
+  assert.equal(summary.status,200);
+  assert.equal((await summary.json()).summary.total,1);
+  const tasks=await call("/owner/tracker/tasks");
+  assert.equal((await tasks.json()).tasks[0].id,"owner-admin");
+});
