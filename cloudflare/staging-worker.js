@@ -187,7 +187,7 @@ export default {
         if (existing) return json({ ok: false, error: "That email address is already linked to another account." }, 409);
         const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
         const expires = Date.now() + 10 * 60 * 1000;
-        await env.DB.prepare("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=? WHERE id=?")
+        await env.DB.prepare("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=?,email_verification_attempts=0 WHERE id=?")
           .bind(email, await sha256Hex(otp), expires, session.user_id).run();
         const sent = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -203,14 +203,17 @@ export default {
         const body = await request.json();
         const code = String(body.code || "").trim();
         if (!/^\\d{6}$/.test(code)) return json({ ok: false, error: "Enter the six-digit verification code." }, 400);
-        const user = await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms FROM app_users WHERE id=?")
+        const user = await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms,email_verification_attempts FROM app_users WHERE id=?")
           .bind(session.user_id).first();
-        if (!user?.email || !user.email_verification_code_hash ||
-            Number(user.email_verification_expires_at_ms || 0) < Date.now() ||
-            !(await constantTimeHexEqual(await sha256Hex(code), user.email_verification_code_hash))) {
+        if (Number(user?.email_verification_attempts || 0) >= 5) return json({ ok: false, error: "Too many incorrect attempts. Request a new verification code." }, 429);
+        if (!user?.email || !user.email_verification_code_hash || Number(user.email_verification_expires_at_ms || 0) < Date.now()) {
           return json({ ok: false, error: "Verification code is invalid or expired." }, 400);
         }
-        await env.DB.prepare("UPDATE app_users SET email_verified_at_ms=?,email_verification_code_hash=NULL,email_verification_expires_at_ms=NULL WHERE id=?")
+        if (!(await constantTimeHexEqual(await sha256Hex(code), user.email_verification_code_hash))) {
+          await env.DB.prepare("UPDATE app_users SET email_verification_attempts=COALESCE(email_verification_attempts,0)+1 WHERE id=?").bind(session.user_id).run();
+          return json({ ok: false, error: "Verification code is invalid or expired." }, 400);
+        }
+        await env.DB.prepare("UPDATE app_users SET email_verified_at_ms=?,email_verification_code_hash=NULL,email_verification_expires_at_ms=NULL,email_verification_attempts=0 WHERE id=?")
           .bind(Date.now(), session.user_id).run();
         return json({ ok: true, emailVerified: true });
       }
