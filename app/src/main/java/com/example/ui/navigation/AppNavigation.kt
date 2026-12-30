@@ -317,11 +317,19 @@ fun AppNavigation(
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                        val workspaceMenuTabs = mainTabs + listOf(
+                            BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
+                            BottomNavTab(Routes.FINANCIAL_STATEMENTS, "Financial Statements", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_financial_statements"),
+                            BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
+                            BottomNavTab(Routes.ACCOUNTS_MENU, "Accounts", Icons.Filled.People, Icons.Outlined.People, "nav_accounts"),
+                            BottomNavTab(Routes.BACKUP_RESTORE, "Backup & Restore", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore")
+                        )
                         val menuSections = listOf(
                             "OVERVIEW" to listOf(Routes.DASHBOARD),
                             "SALES & CUSTOMERS" to listOf(Routes.DOCUMENTS, Routes.CUSTOMERS),
-                            "OPERATIONS & FINANCE" to listOf(Routes.PAYROLL, Routes.FINANCE, Routes.BUSINESS_OPERATIONS),
-                            "ADMINISTRATION" to listOf(Routes.SETTINGS)
+                            "OPERATIONS & FINANCE" to listOf(Routes.BUSINESS_OPERATIONS, Routes.PAYROLL, Routes.FINANCE, Routes.FINANCIAL_STATEMENTS, Routes.ASSET_REGISTER),
+                            "INSIGHTS" to listOf(Routes.REPORTS),
+                            "ADMINISTRATION" to listOf(Routes.ACCOUNTS_MENU, Routes.BACKUP_RESTORE, Routes.SETTINGS)
                         )
                         menuSections.forEach { (sectionTitle, sectionRoutes) ->
                             Text(
@@ -330,7 +338,7 @@ fun AppNavigation(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 6.dp)
                             )
-                            mainTabs.filter { it.route in sectionRoutes }.forEach { tab ->
+                            workspaceMenuTabs.filter { it.route in sectionRoutes }.forEach { tab ->
                                 val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                                 NavigationDrawerItem(
                                     selected = selected,
