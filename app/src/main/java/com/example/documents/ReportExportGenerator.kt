@@ -35,7 +35,7 @@ class ReportExportGenerator(private val context: Context) {
     ): File = withContext(Dispatchers.IO) {
         val width = 1600
         val pad = 64f
-        val rowHeight = 54f
+        val rowHeight = if (design.compact) 46f else 54f
         val maxRows = 550
         val visibleRows = report.rows.take(maxRows)
         val truncated = report.rows.size > maxRows
@@ -63,7 +63,8 @@ class ReportExportGenerator(private val context: Context) {
             color = navy; textSize = 23f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        canvas.drawRoundRect(RectF(pad, 42f, width - pad, 150f), 20f, 20f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
+        val headerRadius = when (design.template) { "minimal" -> 4f; "modern" -> 30f; else -> 20f }
+        canvas.drawRoundRect(RectF(pad, 42f, width - pad, 150f), headerRadius, headerRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
         val businessPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE; textSize = 28f * design.fontScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
