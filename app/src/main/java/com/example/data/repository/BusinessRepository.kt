@@ -1067,14 +1067,17 @@ class BusinessRepository(
         }
     }
 
-    suspend fun recordInventoryMovement(movement: InventoryMovementEntity): Result<Long> = runCatching {
+    suspend fun recordInventoryMovement(
+        movement: InventoryMovementEntity,
+        linkedCost: ProjectCostEntity? = null
+    ): Result<Long> = runCatching {
         db.withTransaction {
             val activeId = preferences.preferencesFlow.first().activeBusinessId
             require(movement.movementType in setOf(InventoryMovementType.PURCHASE, InventoryMovementType.USED, InventoryMovementType.ADJUSTMENT)) {
                 "Invalid stock movement type."
             }
-            require(movement.quantityChange != 0.0) { "Stock movement quantity must not be zero." }
-            require(movement.unitCost >= 0.0) { "Stock movement unit cost cannot be negative." }
+            require(movement.quantityChange.isFinite() && movement.quantityChange != 0.0) { "Stock movement quantity must be a finite non-zero value." }
+            require(movement.unitCost.isFinite() && movement.unitCost >= 0.0) { "Stock movement unit cost must be a valid non-negative value." }
             val item = operationsDao.getInventoryItemForBusiness(movement.inventoryItemId, activeId)
                 ?: error("Inventory item not found for the active business.")
             movement.projectId?.let { projectId ->
@@ -1083,14 +1086,27 @@ class BusinessRepository(
                 }
             }
             movement.purchaseId?.let { purchaseId ->
-                require(operationsDao.getPurchasesForBusiness(activeId).any { it.id == purchaseId }) {
+                require(operationsDao.getPurchaseForBusiness(purchaseId, activeId) != null) {
                     "Movement purchase does not belong to the active business"
+                }
+            }
+            linkedCost?.let { cost ->
+                require(movement.movementType == InventoryMovementType.USED) { "Only material usage can create a linked project cost." }
+                require(cost.projectId == movement.projectId && cost.projectId != null) { "Linked project cost must match the stock movement project." }
+                require(cost.inventoryItemId == item.id) { "Linked project cost must reference the moved inventory item." }
+                require(cost.description.isNotBlank() && cost.amount.isFinite() && cost.amount > 0.0 && cost.quantity.isFinite() && cost.quantity > 0.0) {
+                    "Linked project cost must have a description and positive valid amount and quantity."
+                }
+                require(operationsDao.getProjectForBusiness(cost.projectId, activeId) != null) {
+                    "Linked project does not belong to the active business."
                 }
             }
             val nextQty = item.quantityOnHand + movement.quantityChange
             require(nextQty >= 0.0) { "Insufficient stock. Available: " + item.quantityOnHand + " " + item.unit }
             operationsDao.updateInventoryItem(item.copy(quantityOnHand = nextQty, updatedAt = System.currentTimeMillis()))
-            operationsDao.insertInventoryMovement(movement.copy(businessId = activeId))
+            val movementId = operationsDao.insertInventoryMovement(movement.copy(businessId = activeId))
+            linkedCost?.let { operationsDao.insertProjectCost(it.copy(id = 0, businessId = activeId)) }
+            movementId
         }
     }
 
