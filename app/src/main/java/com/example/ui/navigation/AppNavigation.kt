@@ -317,23 +317,37 @@ fun AppNavigation(
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-                        mainTabs.forEach { tab ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            NavigationDrawerItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label, maxLines = 1) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .testTag(tab.tag)
+                        val menuSections = listOf(
+                            "OVERVIEW" to listOf(Routes.DASHBOARD),
+                            "SALES & CUSTOMERS" to listOf(Routes.DOCUMENTS, Routes.CUSTOMERS),
+                            "OPERATIONS & FINANCE" to listOf(Routes.PAYROLL, Routes.FINANCE, Routes.BUSINESS_OPERATIONS),
+                            "ADMINISTRATION" to listOf(Routes.SETTINGS)
+                        )
+                        menuSections.forEach { (sectionTitle, sectionRoutes) ->
+                            Text(
+                                text = sectionTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 6.dp)
                             )
+                            mainTabs.filter { it.route in sectionRoutes }.forEach { tab ->
+                                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                NavigationDrawerItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab.route) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label
+                                        )
+                                    },
+                                    label = { Text(tab.label, maxLines = 1) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp)
+                                        .testTag(tab.tag)
+                                )
+                            }
                         }
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
                         HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
