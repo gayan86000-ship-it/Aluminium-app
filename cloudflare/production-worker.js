@@ -105,7 +105,7 @@ export default {
    if(path==="/account/email/verify" && request.method==="POST"){
     const body=await request.json();
     const code=String(body.code||"").trim();
-    if(!/^\\d{6}$/.test(code)) return json({ok:false,error:"Enter the six-digit verification code."},400);
+    if(!/^\d{6}$/.test(code)) return json({ok:false,error:"Enter the six-digit verification code."},400);
     const user=await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms,email_verification_attempts FROM app_users WHERE id=?").bind(session.user_id).first();
     if(Number(user?.email_verification_attempts||0)>=5) return json({ok:false,error:"Too many incorrect attempts. Request a new verification code."},429);
     if(!user?.email||!user.email_verification_code_hash||Number(user.email_verification_expires_at_ms||0)<Date.now()) return json({ok:false,error:"Verification code is invalid or expired."},400);
