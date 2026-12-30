@@ -116,8 +116,8 @@ export default {
         if (Number(count?.n || 0) > 0) return json({ ok: false, error: "Setup already completed. Please login." }, 403);
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const uid = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO app_users(id,username,password_hash) VALUES(?,?,?)")
-          .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt)).run();
+        await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
+          .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
         const token = crypto.randomUUID() + crypto.randomUUID();
         await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
           .bind(token, uid).run();
@@ -140,8 +140,8 @@ export default {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const uid = crypto.randomUUID();
         try {
-          await env.DB.prepare("INSERT INTO app_users(id,username,password_hash) VALUES(?,?,?)")
-            .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt)).run();
+          await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
+            .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
         } catch {
           return json({ ok: false, error: "That username is already registered." }, 409);
         }
@@ -228,7 +228,7 @@ export default {
       if (path === "/admin/users" && request.method === "GET") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const rows = await env.DB.prepare(
-          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,u.created_at,s.plan,s.status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
+          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,s.plan,s.status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
         ).all();
         return json({ ok: true, users: rows.results || [] });
       }
