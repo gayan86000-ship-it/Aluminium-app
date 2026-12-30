@@ -6,7 +6,11 @@
 - **Premium trial:** one 7-day trial per cloud account. The user starts it explicitly; no card is requested and no automatic payment occurs at expiry.
 - **Premium:** multi-business, inventory, purchases, project costing, employee/payroll, asset management, advanced report exports, automated cloud backup, team roles and advanced analytics.
 - The trial belongs to the cloud account (not an individual business) and runs for seven exact 24-hour periods using server UTC time. When it ends, effective access returns to Free. Never delete, overwrite, or silently hide any existing Premium-created records. If an account already has multiple businesses, preserve every business and all its data; keep existing records available for viewing and export, and restrict only creating additional businesses or using new Premium-only tools.
-- Prices, billing provider and automatic renewals are intentionally not enabled in this phase.
+- **Premium monthly list price:** LKR 999.
+- **First 100 customers:** LKR 499 per month. The promotion's duration and renewal terms have not been specified; do not invent them.
+- **Premium annual price:** LKR 10,000.
+- **Payment method:** bank transfer with owner/admin approval. Do not enable PayHere, automatic charges, or automatic renewals.
+- Prices are product decisions and may be displayed in the app, but checkout/payment processing must remain manual until a secure payment workflow is implemented and tested.
 
 ## Security and data protection
 
