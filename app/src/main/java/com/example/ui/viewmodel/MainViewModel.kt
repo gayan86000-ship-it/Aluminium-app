@@ -632,8 +632,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val summary = container.syncGateway.fetchTrackerSummary(baseUrl, token)
                 listOf(overview, users, payments, tasks, summary)
             }.onSuccess {
-                _adminOverview.value = it.first
-                _adminUsers.value = it.second
+                _adminOverview.value = it[0] as AdminOverview
+                _adminUsers.value = it[1] as List<AdminUser>
                 _adminPayments.value = it[2] as List<AdminPayment>
                 _trackerTasks.value = it[3] as List<TrackerTask>
                 _trackerSummary.value = it[4] as TrackerSummary
