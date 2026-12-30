@@ -142,6 +142,10 @@ test("production payment approval activates Premium for the paying account",asyn
   assert.equal(sub.status,"active");
   assert.ok(sub.premium_until_ms > Date.now());
   assert.ok(sub.premium_until_ms < Date.now() + 31 * 24 * 60 * 60 * 1000);
+  const originalExpiry=sub.premium_until_ms;
+  const duplicate=await call("/admin/payments/11111111-1111-1111-1111-111111111111/approve",{method:"POST",body:{}});
+  assert.equal(duplicate.status,409);
+  assert.equal(sub.premium_until_ms,originalExpiry);
 });
 
 test("production owner can activate and deactivate Premium",async()=>{
