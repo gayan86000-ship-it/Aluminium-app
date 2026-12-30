@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,17 +44,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.local.BusinessProfileEntity
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.MetricTile
 import com.example.ui.components.PaymentStatusBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.ErrorRed
@@ -70,21 +64,12 @@ import com.example.ui.viewmodel.DashboardUiState
 import com.example.ui.viewmodel.RecentDocumentItem
 import com.example.util.Formatters
 
-private data class DashboardMetric(
-    val label: String,
-    val value: String,
-    val icon: ImageVector,
-    val accentColor: Color,
-    val subtitle: String? = null,
-    val onClick: (() -> Unit)? = null
-)
-
-private data class QuickActionItem(
+private data class DashboardAction(
     val label: String,
     val icon: ImageVector,
-    val color: Color,
+    val tint: Color,
     val tag: String,
-    val onClick: () -> Unit
+    val action: () -> Unit
 )
 
 @Composable
@@ -105,523 +90,251 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val currency = profile.currencyCode
-    val quickActions = listOf(
-        QuickActionItem("Create Invoice", Icons.Default.Receipt, NavyPrimary, "qa_create_invoice", onCreateInvoice),
-        QuickActionItem("Create Quotation", Icons.Default.RequestQuote, TealSecondary, "qa_create_quotation", onCreateQuotation),
-        QuickActionItem("Add Customer", Icons.Default.PersonAdd, Color(0xFF1D4ED8), "qa_add_customer", onAddCustomer),
-        QuickActionItem("Add Employee", Icons.Default.Badge, Color(0xFF6D28D9), "qa_add_employee", onAddEmployee),
-        QuickActionItem("Daily Attendance", Icons.Default.EventAvailable, SuccessGreen, "qa_daily_attendance", onDailyAttendance),
-        QuickActionItem("Record Advance", Icons.Default.Payments, WarningAmber, "qa_record_advance", onRecordAdvance),
-        QuickActionItem("View Reports", Icons.Default.Assessment, GoldAccent, "qa_view_reports", onViewReports)
+    val actions = listOf(
+        DashboardAction("Create Invoice", Icons.Default.Receipt, NavyPrimary, "qa_create_invoice", onCreateInvoice),
+        DashboardAction("Create Quotation", Icons.Default.RequestQuote, TealSecondary, "qa_create_quotation", onCreateQuotation),
+        DashboardAction("Add Customer", Icons.Default.PersonAdd, Color(0xFF2563EB), "qa_add_customer", onAddCustomer),
+        DashboardAction("Add Employee", Icons.Default.Badge, Color(0xFF6D28D9), "qa_add_employee", onAddEmployee),
+        DashboardAction("Attendance", Icons.Default.EventAvailable, SuccessGreen, "qa_daily_attendance", onDailyAttendance),
+        DashboardAction("Record Advance", Icons.Default.Payments, WarningAmber, "qa_record_advance", onRecordAdvance),
+        DashboardAction("View Reports", Icons.Default.Assessment, GoldAccent, "qa_view_reports", onViewReports)
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val actionColumns = when {
-            maxWidth >= 1200.dp -> 4
-            maxWidth >= 600.dp -> 3
-            else -> 2
-        }
-        val metricColumns = if (maxWidth >= 600.dp) 3 else 2
-
+        val columns = if (maxWidth >= 700.dp) 4 else 2
+        val metricColumns = if (maxWidth >= 700.dp) 3 else 2
         LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // BizFlow enterprise workspace header
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyPrimary)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(Color(0xFF0A6ED1), Color(0xFF084A91), Color(0xFF07366B))
-                            )
-                        )
-                        .padding(20.dp)
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = NavyPrimary),
+                    elevation = CardDefaults.cardElevation(0.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            BusinessLogoAvatar(logoPath = profile.logoPath, size = 52.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "BIZFLOW  /  WORKSPACE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFB9D9F8),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = profile.businessName,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = profile.phone,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFDCEBFA)
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "BUSINESS OVERVIEW",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFB9D9F8),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = state.currentMonthLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
-                                )
-                            }
-                            Surface(
-                                color = Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "Enterprise",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Responsive Quick Actions: wrap into rows on tablets and desktops.
-        item {
-            SectionHeader(title = "Quick Actions")
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                quickActions.chunked(actionColumns).forEach { actionRow ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().background(
+                            Brush.linearGradient(listOf(Color(0xFF0875D1), Color(0xFF07519A), Color(0xFF07366B)))
+                        ).padding(18.dp)
                     ) {
-                        actionRow.forEach { qa ->
-                            Card(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag(qa.tag)
-                                    .clickable(onClick = qa.onClick),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                                shape = MaterialTheme.shapes.medium
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(qa.color.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = qa.icon,
-                                            contentDescription = qa.label,
-                                            tint = qa.color,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = qa.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                BusinessLogoAvatar(logoPath = profile.logoPath, size = 54.dp)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("BIZFLOW ERP  /  WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
+                                    Text(profile.businessName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (profile.phone.isNotBlank()) Text(profile.phone, style = MaterialTheme.typography.bodySmall, color = Color(0xFFDCEBFA))
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("BUSINESS OVERVIEW", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
+                                    Text(state.currentMonthLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                }
+                                Surface(color = Color.White.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                                    Text("ERP WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                                 }
                             }
                         }
-                        repeat((actionColumns - actionRow.size).coerceAtLeast(0)) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
                     }
                 }
             }
-        }
 
-        // Adaptive Business Metrics: two columns on phones, three on larger screens.
-        item {
-            SectionHeader(title = "Financial & Document Summary")
-            Spacer(modifier = Modifier.height(8.dp))
-            val metrics = listOf(
-                DashboardMetric("Total Revenue", Formatters.formatCurrency(state.totalRevenue, currency), Icons.Default.AccountBalanceWallet, TealSecondary),
-                DashboardMetric("Pending Payments", Formatters.formatCurrency(state.pendingPayments, currency), Icons.Default.PendingActions, WarningAmber),
-                DashboardMetric("Monthly Income", Formatters.formatCurrency(state.monthlyIncome, currency), Icons.Default.TrendingUp, SuccessGreen, state.currentMonthLabel),
-                DashboardMetric("Monthly Expenses", Formatters.formatCurrency(state.monthlyExpenses, currency), Icons.Default.TrendingDown, ErrorRed, state.currentMonthLabel),
-                DashboardMetric("Total Invoices", state.totalInvoices.toString(), Icons.AutoMirrored.Filled.ReceiptLong, NavyPrimary, onClick = onOpenDocuments),
-                DashboardMetric("Total Quotations", state.totalQuotations.toString(), Icons.Default.Description, GoldAccent, onClick = onOpenDocuments)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                metrics.chunked(metricColumns).forEach { metricRow ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        metricRow.forEach { metric ->
-                            MetricTile(
-                                label = metric.label,
-                                value = metric.value,
-                                icon = metric.icon,
-                                accentColor = metric.accentColor,
-                                subtitle = metric.subtitle,
-                                modifier = Modifier.weight(1f),
-                                onClick = metric.onClick
-                            )
-                        }
-                        repeat((metricColumns - metricRow.size).coerceAtLeast(0)) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Visual financial charts: values are derived from the selected business dashboard state.
-        item {
-            SectionHeader(title = "Business Performance")
-            Spacer(modifier = Modifier.height(8.dp))
-            val income = state.monthlyIncome.toFloat().coerceAtLeast(0f)
-            val expenses = state.monthlyExpenses.toFloat().coerceAtLeast(0f)
-            val maxAmount = maxOf(income, expenses, 1f)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Income vs Expenses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(state.currentMonthLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    DashboardChartBar(
-                        label = "Income",
-                        value = Formatters.formatCurrency(state.monthlyIncome, currency),
-                        fraction = (income / maxAmount).coerceIn(0f, 1f),
-                        color = SuccessGreen
-                    )
-                    DashboardChartBar(
-                        label = "Expenses",
-                        value = Formatters.formatCurrency(state.monthlyExpenses, currency),
-                        fraction = (expenses / maxAmount).coerceIn(0f, 1f),
-                        color = ErrorRed
-                    )
-                    val net = state.monthlyIncome - state.monthlyExpenses
-                    Surface(
-                        color = if (net >= 0) SuccessGreen.copy(alpha = 0.10f) else ErrorRed.copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Net for month", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                Formatters.formatCurrency(net, currency),
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold,
-                                color = if (net >= 0) SuccessGreen else ErrorRed
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text("Documents Overview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    val invoiceCount = state.totalInvoices.coerceAtLeast(0)
-                    val quotationCount = state.totalQuotations.coerceAtLeast(0)
-                    val documentMax = maxOf(invoiceCount, quotationCount, 1)
-                    DashboardChartBar(
-                        label = "Invoices",
-                        value = invoiceCount.toString(),
-                        fraction = invoiceCount.toFloat() / documentMax.toFloat(),
-                        color = NavyPrimary
-                    )
-                    DashboardChartBar(
-                        label = "Quotations",
-                        value = quotationCount.toString(),
-                        fraction = quotationCount.toFloat() / documentMax.toFloat(),
-                        color = GoldAccent
-                    )
-                    Text(
-                        text = "Document totals for this business",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // Employee Payroll Summary Card
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenPayroll),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Employee Payroll Summary",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${state.currentMonthLabel} • ${state.activeEmployeesCount} active staff",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "Open Payroll",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Gross Earned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollEarned, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Column {
-                            Text("Advances", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollAdvances, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold,
-                                color = WarningAmber
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Balance Due", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                Formatters.formatCurrency(state.monthlyPayrollRemaining, currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold,
-                                color = TealSecondary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Recent Documents
-        item {
-            SectionHeader(
-                title = "Recent Documents",
-                actionLabel = "View All",
-                onAction = onOpenDocuments
-            )
-        }
-
-        if (state.recentDocuments.isEmpty()) {
             item {
-                EmptyStateCard(
-                    icon = Icons.Default.AddBusiness,
-                    title = "No Documents Yet",
-                    subtitle = "Create your first invoice or quotation to start tracking jobs and payments.",
-                    actionLabel = "Create Invoice",
-                    onAction = onCreateInvoice
-                )
+                SectionHeader(title = "Quick Access")
+                Spacer(Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    actions.chunked(columns).forEach { rowActions ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                            rowActions.forEach { item ->
+                                Card(
+                                    modifier = Modifier.weight(1f).testTag(item.tag).clickable(onClick = item.action),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    elevation = CardDefaults.cardElevation(1.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(item.tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                                            Icon(item.icon, contentDescription = item.label, tint = item.tint, modifier = Modifier.size(20.dp))
+                                        }
+                                        Text(item.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            repeat((columns - rowActions.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
             }
-        } else {
-            items(state.recentDocuments) { doc ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
+
+            item {
+                SectionHeader(title = "Key Performance Indicators")
+                Spacer(Modifier.height(8.dp))
+                val metrics = listOf(
+                    Triple("Total Revenue", Formatters.formatCurrency(state.totalRevenue, currency), TealSecondary),
+                    Triple("Outstanding", Formatters.formatCurrency(state.pendingPayments, currency), WarningAmber),
+                    Triple("Monthly Income", Formatters.formatCurrency(state.monthlyIncome, currency), SuccessGreen),
+                    Triple("Monthly Expenses", Formatters.formatCurrency(state.monthlyExpenses, currency), ErrorRed),
+                    Triple("Invoices", state.totalInvoices.toString(), NavyPrimary),
+                    Triple("Quotations", state.totalQuotations.toString(), GoldAccent)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    metrics.chunked(metricColumns).forEach { rowMetrics ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                            rowMetrics.forEach { metric ->
+                                Card(
+                                    modifier = Modifier.weight(1f).then(if (metric.first == "Invoices" || metric.first == "Quotations") Modifier.clickable(onClick = onOpenDocuments) else Modifier),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    elevation = CardDefaults.cardElevation(1.dp)
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Box(Modifier.width(28.dp).height(3.dp).clip(RoundedCornerShape(50)).background(metric.third))
+                                        Text(metric.first, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Text(metric.second, style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            repeat((metricColumns - rowMetrics.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SectionHeader(title = "Financial Performance")
+                Spacer(Modifier.height(8.dp))
+                val income = state.monthlyIncome.toFloat().coerceAtLeast(0f)
+                val expenses = state.monthlyExpenses.toFloat().coerceAtLeast(0f)
+                val maxAmount = maxOf(income, expenses, 1f)
+                val net = state.monthlyIncome - state.monthlyExpenses
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Income vs Expenses", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(state.currentMonthLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = TealSecondary)
+                        }
+                        DashboardChartBar("Income", Formatters.formatCurrency(state.monthlyIncome, currency), income / maxAmount, SuccessGreen)
+                        DashboardChartBar("Expenses", Formatters.formatCurrency(state.monthlyExpenses, currency), expenses / maxAmount, ErrorRed)
+                        Surface(color = if (net >= 0) SuccessGreen.copy(alpha = 0.10f) else ErrorRed.copy(alpha = 0.10f), shape = RoundedCornerShape(10.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Net result", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                Text(Formatters.formatCurrency(net, currency), style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold, color = if (net >= 0) SuccessGreen else ErrorRed)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SectionHeader(title = "Document Status")
+                Spacer(Modifier.height(8.dp))
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Invoices", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(state.totalInvoices.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold, color = NavyPrimary)
+                        }
+                        DashboardChartBar("Invoices", state.totalInvoices.toString(), state.totalInvoices.toFloat() / maxOf(state.totalInvoices, state.totalQuotations, 1), NavyPrimary)
+                        DashboardChartBar("Quotations", state.totalQuotations.toString(), state.totalQuotations.toFloat() / maxOf(state.totalInvoices, state.totalQuotations, 1), GoldAccent)
+                        Text("Tap to view all documents", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onOpenDocuments))
+                    }
+                }
+            }
+
+            item {
+                Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenPayroll), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Payroll & Attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("${state.currentMonthLabel}  •  ${state.activeEmployeesCount} active employees", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Icon(Icons.Default.Badge, contentDescription = null, tint = TealSecondary)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Earned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Formatters.formatCurrency(state.monthlyPayrollEarned, currency), style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Advances", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Formatters.formatCurrency(state.monthlyPayrollAdvances, currency), style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold, color = WarningAmber)
+                            }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                                Text("Balance Due", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Formatters.formatCurrency(state.monthlyPayrollRemaining, currency), style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold, color = TealSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SectionHeader(title = "Recent Documents", actionLabel = "View All", onAction = onOpenDocuments)
+            }
+            if (state.recentDocuments.isEmpty()) {
+                item {
+                    EmptyStateCard(icon = Icons.Default.AddBusiness, title = "No Documents Yet", subtitle = "Create your first invoice or quotation to start tracking jobs and payments.", actionLabel = "Create Invoice", onAction = onCreateInvoice)
+                }
+            } else {
+                items(state.recentDocuments) { doc ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable {
                             when (doc) {
                                 is RecentDocumentItem.InvoiceItem -> onOpenInvoice(doc.id)
                                 is RecentDocumentItem.QuotationItem -> onOpenQuotation(doc.id)
                             }
                         },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        shape = RoundedCornerShape(13.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(1.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val badgeText = if (doc is RecentDocumentItem.InvoiceItem) "INV" else "QUO"
-                                val badgeColor = if (doc is RecentDocumentItem.InvoiceItem) NavyPrimary else TealSecondary
-                                Surface(color = badgeColor, shape = RoundedCornerShape(6.dp)) {
-                                    Text(
-                                        text = badgeText,
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "#${doc.docNumber.ifBlank { "-" }}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = Formatters.formatDate(doc.dateMillis),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val isInvoice = doc is RecentDocumentItem.InvoiceItem
+                            Surface(color = (if (isInvoice) NavyPrimary else TealSecondary).copy(alpha = 0.12f), shape = RoundedCornerShape(8.dp)) {
+                                Icon(if (isInvoice) Icons.AutoMirrored.Filled.ReceiptLong else Icons.Default.Description, contentDescription = null, tint = if (isInvoice) NavyPrimary else TealSecondary, modifier = Modifier.padding(9.dp).size(20.dp))
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = doc.customerName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = Formatters.formatCurrency(doc.amount, currency),
-                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            when (doc) {
-                                is RecentDocumentItem.InvoiceItem -> PaymentStatusBadge(status = doc.status)
-                                is RecentDocumentItem.QuotationItem -> {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                                        shape = RoundedCornerShape(50)
-                                    ) {
-                                        Text(
-                                            text = if (doc.convertedInvoiceId != null) "Converted" else "Quotation",
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text((if (isInvoice) "INV" else "QUO") + "  #${doc.docNumber.ifBlank { "-" }}", style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold)
+                                Text(doc.customerName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(Formatters.formatDate(doc.dateMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(Formatters.formatCurrency(doc.amount, currency), style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold)
+                                when (doc) {
+                                    is RecentDocumentItem.InvoiceItem -> PaymentStatusBadge(status = doc.status)
+                                    is RecentDocumentItem.QuotationItem -> Text(if (doc.convertedInvoiceId != null) "Converted" else "Quotation", style = MaterialTheme.typography.labelSmall, color = TealSecondary)
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-
-        item { Spacer(modifier = Modifier.height(16.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
 
-
 @Composable
-private fun DashboardChartBar(
-    label: String,
-    value: String,
-    fraction: Float,
-    color: Color
-) {
+private fun DashboardChartBar(label: String, value: String, fraction: Float, color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                value,
-                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
-                fontWeight = FontWeight.Bold
-            )
+            Text(value, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono), fontWeight = FontWeight.Bold)
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .clip(RoundedCornerShape(50))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0.025f, 1f))
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.72f), color)))
-            )
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.65f), color))))
         }
     }
 }
