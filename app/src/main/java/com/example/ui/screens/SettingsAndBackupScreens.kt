@@ -395,7 +395,7 @@ fun SettingsScreen(
             val palette = listOf(
                 Triple("Navy / Teal", 0xFF0F2744.toInt(), 0xFF0D7C7B.toInt()),
                 Triple("Royal Blue", 0xFF173B70.toInt(), 0xFF2878C8.toInt()),
-                Triple("Forest", 0xFF174D3C.toInt(), 0xFF2E8B57.toInt()),
+                Triple("Forest", 0xFF174D3C.toInt(), 0xFF237347.toInt()),
                 Triple("Burgundy", 0xFF64243A.toInt(), 0xFFB34A65.toInt()),
                 Triple("Charcoal", 0xFF292D32.toInt(), 0xFF6B7280.toInt())
             )
@@ -405,9 +405,9 @@ fun SettingsScreen(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            DocumentDesignType.INVOICE to "Invoice",
-                            DocumentDesignType.QUOTATION to "Quotation",
-                            DocumentDesignType.REPORT to "Reports"
+                            DocumentDesignType.INVOICE to if (si) "ඉන්වොයිස්" else if (ta) "விலைப்பட்டியல்" else "Invoice",
+                            DocumentDesignType.QUOTATION to if (si) "මිල ගණන්" else if (ta) "மேற்கோள்" else "Quotation",
+                            DocumentDesignType.REPORT to if (si) "වාර්තා" else if (ta) "அறிக்கைகள்" else "Reports"
                         ).forEach { (type, label) ->
                             FilterChip(selected = selectedType == type, onClick = { selectedType = type }, label = { Text(label) })
                         }
