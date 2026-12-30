@@ -50,6 +50,12 @@ class AdminTestD1 {
             throw new Error("Unexpected all SQL: "+sql);
           },
           async run() {
+            if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT")) {
+              const [updatedAt,requestId]=args;
+              const payment=db.payments.get(requestId);
+              if(payment?.status==="approved"&&!db.subscriptions.has(payment.user_id)) db.subscriptions.set(payment.user_id,{plan:"premium",status:"active",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:1,updated_at_ms:updatedAt});
+              return {success:true,meta:{changes:1}};
+            }
             if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
               const [userId,updatedAt]=args;
               if(!db.subscriptions.has(userId)) db.subscriptions.set(userId,{plan:"free",status:"free",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:0,updated_at_ms:updatedAt});
