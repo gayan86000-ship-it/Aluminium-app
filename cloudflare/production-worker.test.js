@@ -10,8 +10,8 @@ class AdminTestD1 {
     ]);
     this.sessions = new Map([["owner-token", { user_id:"00000000-0000-0000-0000-000000000001" }],["customer-token",{user_id:"00000000-0000-0000-0000-000000000002"}]]);
     this.subscriptions = new Map();
-    this.payments = new Map([["payment-0000-0000-000000000001", {
-      id:"payment-0000-0000-000000000001", user_id:"user-0000-0000-000000000002",
+    this.payments = new Map([["11111111-1111-1111-1111-111111111111", {
+      id:"11111111-1111-1111-1111-111111111111", user_id:"00000000-0000-0000-0000-000000000002",
       plan:"premium", billing_period:"monthly", amount_lkr:499, currency:"LKR",
       payer_name:"Test Customer", transfer_reference:"TRX-1001", payment_date:"2026-12-30",
       status:"pending", created_at_ms:10, updated_at_ms:10
