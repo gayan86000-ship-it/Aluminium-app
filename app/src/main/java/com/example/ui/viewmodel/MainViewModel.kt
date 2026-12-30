@@ -13,6 +13,7 @@ import com.example.data.local.FinanceType
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
+import com.example.data.sync.AdminPayment
 import com.example.data.subscription.SubscriptionSnapshot
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
@@ -122,6 +123,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val adminOverview: StateFlow<AdminOverview?> = _adminOverview.asStateFlow()
     private val _adminUsers = MutableStateFlow<List<AdminUser>>(emptyList())
     val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
+    private val _adminPayments = MutableStateFlow<List<AdminPayment>>(emptyList())
+    val adminPayments: StateFlow<List<AdminPayment>> = _adminPayments.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -602,20 +605,35 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val baseUrl = preferences.value.backendBaseUrl
                 val overview = container.syncGateway.fetchAdminOverview(baseUrl, token)
                 val users = container.syncGateway.fetchAdminUsers(baseUrl, token)
-                overview to users
+                val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
+                Triple(overview, users, payments)
             }.onSuccess {
                 _adminOverview.value = it.first
                 _adminUsers.value = it.second
+                _adminPayments.value = it.third
                 _isOwnerAdmin.value = true
                 _statusMessage.value = "Owner Admin Panel loaded securely."
             }.onFailure {
                 _adminOverview.value = null
                 _adminUsers.value = emptyList()
+                _adminPayments.value = emptyList()
                 _isOwnerAdmin.value = false
                 if (it.message?.contains("Verified owner administrator", ignoreCase = true) == true) {
                     _statusMessage.value = "This verified email is not one of the two owner administrator accounts."
                 } else _statusMessage.value = "Admin access check failed: " + (it.message ?: "Please try again.")
             }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun reviewCustomerPayment(paymentId: String, approve: Boolean) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.reviewAdminPayment(preferences.value.backendBaseUrl, token, paymentId, approve) }
+                .onSuccess { _statusMessage.value = if (approve) "Payment approved; Premium activated." else "Payment request rejected."; loadOwnerAdminPanel() }
+                .onFailure { _statusMessage.value = "Could not review payment: " + (it.message ?: "Please try again.") }
             _isCloudBusy.value = false
         }
     }
