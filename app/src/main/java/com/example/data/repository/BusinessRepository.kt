@@ -1049,6 +1049,24 @@ class BusinessRepository(
             }
         }
 
+    suspend fun recordSupplierPayment(purchaseId: Long, paymentAmount: Double): Result<Unit> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            require(paymentAmount.isFinite() && paymentAmount > 0.0) { "Payment amount must be greater than zero." }
+            val purchase = operationsDao.getPurchaseForBusiness(purchaseId, activeId)
+                ?: error("Purchase not found for the active business.")
+            val nextPaid = Formatters.roundCurrency(purchase.paidAmount + paymentAmount)
+            require(nextPaid <= purchase.totalAmount + 0.01) { "Payment cannot exceed the outstanding purchase balance." }
+            val boundedPaid = nextPaid.coerceAtMost(purchase.totalAmount)
+            val status = when {
+                boundedPaid <= 0.0 -> "UNPAID"
+                boundedPaid >= purchase.totalAmount -> "PAID"
+                else -> "PARTIALLY_PAID"
+            }
+            operationsDao.updatePurchase(purchase.copy(paidAmount = boundedPaid, paymentStatus = status))
+        }
+    }
+
     suspend fun recordInventoryMovement(movement: InventoryMovementEntity): Result<Long> = runCatching {
         db.withTransaction {
             val activeId = preferences.preferencesFlow.first().activeBusinessId
