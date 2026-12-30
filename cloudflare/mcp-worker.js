@@ -5,6 +5,7 @@ const CORS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store"
 };
+const OWNER_EMAILS = new Set(["gayan86000@gmail.com", "gayan75000@gmail.com"]);
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: CORS });
 const sha256 = async value => {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
@@ -16,9 +17,10 @@ const toolError = message => ({ isError: true, content: [{ type: "text", text: m
 async function authenticate(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token || !token.startsWith("bft_")) return null;
-  return env.DB.prepare(
+  const row = await env.DB.prepare(
     "SELECT owner_email FROM tracker_api_tokens WHERE token_hash=? AND revoked_at_ms IS NULL"
   ).bind(await sha256(token)).first();
+  return row && OWNER_EMAILS.has(String(row.owner_email || "").trim().toLowerCase()) ? row : null;
 }
 
 const tools = [
