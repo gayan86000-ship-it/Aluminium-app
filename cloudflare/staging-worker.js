@@ -369,6 +369,27 @@ export default {
       }
 
 
+
+      if (path === "/owner/tracker/mcp-token" && request.method === "POST") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const owner = await env.DB.prepare("SELECT email FROM app_users WHERE id=?").bind(session.user_id).first();
+        const email = normalizeEmail(owner?.email);
+        const token = "bft_" + hex(crypto.getRandomValues(new Uint8Array(32)));
+        const now = Date.now();
+        await env.DB.prepare("UPDATE tracker_api_tokens SET revoked_at_ms=? WHERE owner_email=? AND revoked_at_ms IS NULL").bind(now, email).run();
+        await env.DB.prepare("INSERT INTO tracker_api_tokens(id,owner_email,token_hash,created_at_ms,revoked_at_ms) VALUES(?,?,?,?,NULL)")
+          .bind(crypto.randomUUID(), email, await sha256Hex(token), now).run();
+        return json({ ok: true, token, warning: "Copy this token now. It is shown only once. Store it only in the ChatGPT connection's authentication settings." });
+      }
+
+      if (path === "/owner/tracker/mcp-token" && request.method === "DELETE") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const owner = await env.DB.prepare("SELECT email FROM app_users WHERE id=?").bind(session.user_id).first();
+        await env.DB.prepare("UPDATE tracker_api_tokens SET revoked_at_ms=? WHERE owner_email=? AND revoked_at_ms IS NULL")
+          .bind(Date.now(), normalizeEmail(owner?.email)).run();
+        return json({ ok: true, revoked: true });
+      }
+
       // Owner-only shared development tracker API. All mutations are audited.
       if (path === "/owner/tracker/summary" && request.method === "GET") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
