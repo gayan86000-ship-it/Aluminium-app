@@ -271,6 +271,8 @@ private val sinhalaExtended = mapOf(
     "Select an Alawala Aluminium JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation." to "Alawala Aluminium JSON උපස්ථ ගොනුවක් තෝරන්න. තහවුරු කිරීම ඉල්ලීමට පෙර යෙදුම ගොනු ආකෘතිය පරීක්ෂා කර වාර්තා ගණන පෙන්වයි.",
     "Restoring will replace your current local database records with this backup. Do you want to proceed?" to "Restore කිරීමෙන් ඔබගේ වත්මන් දුරකථන දත්තගබඩාවේ වාර්තා මෙම උපස්ථයෙන් ප්‍රතිස්ථාපනය වේ. ඉදිරියට යාමට අවශ්‍යද?",
     "Disable" to "අක්‍රිය කරන්න",
+    "Create" to "සාදන්න",
+    "Expense" to "වියදම",
     "Subscription status has not been verified yet. Refresh to check the server." to "දායකත්ව තත්ත්වය තවම තහවුරු කර නැත. සේවාදායකය පරීක්ෂා කිරීමට යාවත්කාලීන කරන්න."
 )
 
@@ -461,6 +463,8 @@ private val tamilExtended = mapOf(
     "Select an Alawala Aluminium JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation." to "Alawala Aluminium JSON காப்புப்பிரதிக் கோப்பைத் தேர்ந்தெடுக்கவும். உறுதிப்படுத்தலைக் கேட்பதற்கு முன் செயலி கோப்பு வடிவத்தைச் சரிபார்த்து பதிவுகளின் எண்ணிக்கையைக் காட்டும்.",
     "Restoring will replace your current local database records with this backup. Do you want to proceed?" to "மீட்டமைத்தால் தற்போதைய உள்ளூர் தரவுத்தளப் பதிவுகள் இந்தக் காப்புப்பிரதியால் மாற்றப்படும். தொடர விரும்புகிறீர்களா?",
     "Disable" to "முடக்கு",
+    "Create" to "உருவாக்கு",
+    "Expense" to "செலவு",
     "Subscription status has not been verified yet. Refresh to check the server." to "சந்தா நிலை இன்னும் சரிபார்க்கப்படவில்லை. சேவையகத்தைச் சரிபார்க்க புதுப்பிக்கவும்."
 )
 
@@ -488,6 +492,7 @@ fun localizedUiText(text: String): String {
             "Connected account: " to "සම්බන්ධිත ගිණුම: ", "Employee: " to "සේවකයා: ",
             "Month Totals — " to "මාසික එකතුව — ", "In progress: " to "ක්‍රියාත්මකයි: ",
             "Completed: " to "සම්පූර්ණයි: ", "Available: " to "ලබාගත හැක: ",
+            "04  Items & Services (" to "04 අයිතම සහ සේවා (", "Quoted Items (" to "මිල ගණන් අයිතම (",
             "Backup verified for: " to "උපස්ථය තහවුරු කළේ: ", "Exported on: " to "Export කළ දිනය: ", "Last Backup: " to "අවසන් උපස්ථය: ",
             "• Customers: " to "• පාරිභෝගිකයින්: ", "• Invoices: " to "• ඉන්වොයිසි: ", "• Quotations: " to "• මිල ගණන්: ",
             "• Employees: " to "• සේවකයින්: ", "• Attendance Records: " to "• පැමිණීම් වාර්තා: ", "• Finance Transactions: " to "• මූල්‍ය ගනුදෙනු: ",
@@ -509,6 +514,7 @@ fun localizedUiText(text: String): String {
             "Connected account: " to "இணைக்கப்பட்ட கணக்கு: ", "Employee: " to "பணியாளர்: ",
             "Month Totals — " to "மாத மொத்தம் — ", "In progress: " to "நடைபெறுகிறது: ",
             "Completed: " to "முடிந்தது: ", "Available: " to "கிடைக்கிறது: ",
+            "04  Items & Services (" to "04 பொருட்கள் மற்றும் சேவைகள் (", "Quoted Items (" to "விலைமதிப்பீட்டுப் பொருட்கள் (",
             "Backup verified for: " to "காப்புப்பிரதி சரிபார்க்கப்பட்டது: ", "Exported on: " to "ஏற்றுமதி தேதி: ", "Last Backup: " to "கடைசி காப்புப்பிரதி: ",
             "• Customers: " to "• வாடிக்கையாளர்கள்: ", "• Invoices: " to "• விலைப்பட்டியல்கள்: ", "• Quotations: " to "• விலைமதிப்பீடுகள்: ",
             "• Employees: " to "• பணியாளர்கள்: ", "• Attendance Records: " to "• வருகைப் பதிவுகள்: ", "• Finance Transactions: " to "• நிதிப் பரிவர்த்தனைகள்: ",
