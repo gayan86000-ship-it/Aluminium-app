@@ -255,7 +255,7 @@ test("payment requests are authenticated, priced by the server, and remain pendi
     plan: "monthly", payerName: "Test Payer", transferReference: "BANK-REF-1001", paymentDate: "2026-12-29"
   }, account.body.token);
   assert.equal(request.status, 201);
-  assert.equal(request.body.request.amountLkr, 1990);
+  assert.equal(request.body.request.amountLkr, 999);
   assert.equal(request.body.request.status, "pending");
   const subscription = await send(db, "/subscription", "GET", undefined, account.body.token);
   assert.equal(subscription.body.subscription.plan, "free");
