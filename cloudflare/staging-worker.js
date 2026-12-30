@@ -31,6 +31,76 @@ const CORS = {
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: CORS });
 
+function base64Utf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
+}
+
+async function sendResendEmail(env, message) {
+  if (!env.RESEND_API_KEY || !env.BIZFLOW_EMAIL_FROM) {
+    throw new Error("Email service is not configured. Set RESEND_API_KEY and BIZFLOW_EMAIL_FROM.");
+  }
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + env.RESEND_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ from: env.BIZFLOW_EMAIL_FROM, ...message })
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error("Email provider rejected the message (HTTP " + response.status + "). " + detail.slice(0, 300));
+  }
+  return response.json().catch(() => ({}));
+}
+
+async function sendAccountBackup(env, account, now = Date.now(), enforceCooldown = false) {
+  const email = normalizeEmail(account.email);
+  if (!email || !account.email_verified_at_ms) {
+    return { sent: false, reason: "verified_email_required" };
+  }
+  if (!account.data_json) return { sent: false, reason: "backup_not_found" };
+  const lastSent = Number(account.last_email_backup_at_ms || 0);
+  if (enforceCooldown && lastSent > 0 && now - lastSent < 15 * 60 * 1000) {
+    return { sent: false, reason: "cooldown" };
+  }
+  const date = new Date(now).toISOString().slice(0, 10);
+  const backupName = "BizFlow_ERP_Backup_" + date + ".json";
+  await sendResendEmail(env, {
+    to: [email],
+    subject: "BizFlow ERP cloud backup - " + date,
+    text: "Your BizFlow ERP cloud backup is attached. Keep this file in a safe place. To restore it, use the app's Backup & Restore screen. This email was sent to your verified account address.",
+    attachments: [{ filename: backupName, content: base64Utf8(account.data_json) }]
+  });
+  await env.DB.prepare("UPDATE app_users SET last_email_backup_at_ms=? WHERE id=?")
+    .bind(now, account.id).run();
+  return { sent: true };
+}
+
+async function sendDailyEmailBackups(env) {
+  if (!env.DB || !env.RESEND_API_KEY || !env.BIZFLOW_EMAIL_FROM) {
+    throw new Error("Daily email backup requires DB, RESEND_API_KEY, and BIZFLOW_EMAIL_FROM.");
+  }
+  const rows = await env.DB.prepare(
+    "SELECT u.id,u.email,u.email_verified_at_ms,u.last_email_backup_at_ms,d.data_json FROM app_users u JOIN app_data d ON d.user_id=u.id WHERE u.email_verified_at_ms IS NOT NULL AND u.email IS NOT NULL AND u.email<>''"
+  ).all();
+  let sent = 0, skipped = 0, failed = 0;
+  for (const account of (rows.results || [])) {
+    try {
+      const result = await sendAccountBackup(env, account, Date.now(), false);
+      if (result.sent) sent++; else skipped++;
+    } catch {
+      failed++;
+    }
+  }
+  return { sent, skipped, failed };
+}
+
 async function subscriptionRow(db, userId, now) {
   await db.prepare(
     "INSERT OR IGNORE INTO app_subscriptions (user_id,plan,status,trial_used,updated_at_ms) VALUES (?,'free','free',0,?)"
@@ -176,7 +246,7 @@ export default {
       if (path === "/account/email/request" && request.method === "POST") {
         const body = await request.json();
         const email = normalizeEmail(body.email);
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
           return json({ ok: false, error: "Enter a valid email address." }, 400);
         }
         if (!env.RESEND_API_KEY || !env.BIZFLOW_EMAIL_FROM) {
@@ -189,20 +259,41 @@ export default {
         const expires = Date.now() + 10 * 60 * 1000;
         await env.DB.prepare("UPDATE app_users SET email=?,email_verified_at_ms=NULL,email_verification_code_hash=?,email_verification_expires_at_ms=?,email_verification_attempts=0 WHERE id=?")
           .bind(email, await sha256Hex(otp), expires, session.user_id).run();
-        const sent = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ from: env.BIZFLOW_EMAIL_FROM, to: [email], subject: "BizFlow ERP email verification code",
-            text: "Your BizFlow ERP verification code is " + otp + ". It expires in 10 minutes. If you did not request this, ignore this email." })
-        });
-        if (!sent.ok) return json({ ok: false, error: "Verification email could not be sent. Please try again later." }, 502);
+        try {
+          await sendResendEmail(env, {
+            to: [email],
+            subject: "BizFlow ERP email verification code",
+            text: "Your BizFlow ERP verification code is " + otp + ". It expires in 10 minutes. If you did not request this, ignore this email."
+          });
+        } catch {
+          return json({ ok: false, error: "Verification email could not be sent. Check the email service configuration and try again." }, 502);
+        }
         return json({ ok: true, message: "Verification code sent. It expires in 10 minutes." });
+      }
+
+      if (path === "/backup" && request.method === "POST") {
+        const account = await env.DB.prepare(
+          "SELECT u.id,u.email,u.email_verified_at_ms,u.last_email_backup_at_ms,d.data_json FROM app_users u LEFT JOIN app_data d ON d.user_id=u.id WHERE u.id=?"
+        ).bind(session.user_id).first();
+        if (!account?.email || !account.email_verified_at_ms) {
+          return json({ ok: false, error: "Verify your account email before requesting an email backup." }, 403);
+        }
+        if (!account.data_json) return json({ ok: false, error: "No cloud backup is saved yet. Press Sync Now before emailing the cloud copy." }, 404);
+        try {
+          const result = await sendAccountBackup(env, account, Date.now(), true);
+          if (!result.sent && result.reason === "cooldown") {
+            return json({ ok: false, error: "An email backup was sent recently. Please wait 15 minutes before requesting another." }, 429);
+          }
+          return json({ ok: true, message: "Cloud backup email sent to your verified account address." });
+        } catch {
+          return json({ ok: false, error: "Cloud backup email could not be sent. Check the email service configuration and try again." }, 502);
+        }
       }
 
       if (path === "/account/email/verify" && request.method === "POST") {
         const body = await request.json();
         const code = String(body.code || "").trim();
-        if (!/^\\d{6}$/.test(code)) return json({ ok: false, error: "Enter the six-digit verification code." }, 400);
+        if (!/^\d{6}$/.test(code)) return json({ ok: false, error: "Enter the six-digit verification code." }, 400);
         const user = await env.DB.prepare("SELECT email,email_verification_code_hash,email_verification_expires_at_ms,email_verification_attempts FROM app_users WHERE id=?")
           .bind(session.user_id).first();
         if (Number(user?.email_verification_attempts || 0) >= 5) return json({ ok: false, error: "Too many incorrect attempts. Request a new verification code." }, 429);
@@ -492,5 +583,9 @@ export default {
     } catch (error) {
       return json({ ok: false, error: "Staging API error.", detail: String(error?.message || error) }, 500);
     }
+  },
+
+  async scheduled(controller, env, context) {
+    context.waitUntil(sendDailyEmailBackups(env));
   }
 };
