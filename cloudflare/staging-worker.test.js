@@ -330,17 +330,17 @@ test("only configured admins can review payments; approval activates Premium", a
   }, customer.body.token);
   const denied = await send(db, "/admin/payments", "GET", undefined, customer.body.token);
   assert.equal(denied.status, 403);
-  const deniedApproval = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, customer.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const deniedApproval = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, customer.body.token);
   assert.equal(deniedApproval.status, 403);
   const queue = await send(db, "/admin/payments", "GET", undefined, admin.body.token);
   assert.equal(queue.status, 200);
   assert.equal(queue.body.requests.length, 1);
-  const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", { note: "Bank credit verified" }, admin.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", { note: "Bank credit verified" }, admin.body.token);
   assert.equal(approved.status, 200);
   const subscription = await send(db, "/subscription", "GET", undefined, customer.body.token);
   assert.equal(subscription.body.subscription.plan, "premium");
   assert.equal(subscription.body.subscription.status, "active");
-  const repeated = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, admin.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const repeated = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, admin.body.token);
   assert.equal(repeated.status, 409);
 });
 
@@ -348,11 +348,12 @@ test("rejecting a payment request does not activate Premium", async () => {
   const db = new FakeD1();
   const admin = await send(db, "/setup", "POST", { username: "adminuser", password: "correct-horse-battery" });
   const adminId = db.sessions.get(admin.body.token).user_id;
+  Object.assign(db.users.get(adminId), { email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
   const customer = await send(db, "/register", "POST", { username: "customer2", password: "correct-horse-battery" });
   const payment = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Customer Two", transferReference: "BANK-REF-4001", paymentDate: "2026-12-29"
   }, customer.body.token);
-  const rejected = await send(db, "/admin/payments/" + payment.body.request.id + "/reject", "POST", { note: "Not found in bank statement" }, admin.body.token, { BIZFLOW_ADMIN_USER_IDS: adminId });
+  const rejected = await send(db, "/admin/payments/" + payment.body.request.id + "/reject", "POST", { note: "Not found in bank statement" }, admin.body.token);
   assert.equal(rejected.status, 200);
   const subscription = await send(db, "/subscription", "GET", undefined, customer.body.token);
   assert.equal(subscription.body.subscription.plan, "free");
