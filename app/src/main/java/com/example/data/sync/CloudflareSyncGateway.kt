@@ -23,6 +23,12 @@ data class SyncStatusReport(
 )
 
 data class CloudflareLoginResult(val token: String, val username: String)
+data class AdminOverview(val totalAccounts: Int, val pendingPayments: Int, val activePremium: Int)
+data class AdminUser(
+    val id: String, val username: String, val email: String?,
+    val emailVerified: Boolean, val premiumCode: String?,
+    val plan: String, val status: String
+)
 
 private fun JSONObject.toSubscriptionSnapshot(): SubscriptionSnapshot {
     val data = optJSONObject("subscription") ?: JSONObject()
@@ -182,6 +188,45 @@ class CloudflareSyncGateway {
             request(baseUrl, "/trial/start", "POST", JSONObject(), token).toSubscriptionSnapshot()
         }
 
+    suspend fun requestEmailVerification(baseUrl: String, token: String, email: String): String =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/account/email/request", "POST", JSONObject().put("email", email.trim()), token)
+                .optString("message", "Verification code sent.")
+        }
+
+    suspend fun verifyAccountEmail(baseUrl: String, token: String, code: String): Boolean =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/account/email/verify", "POST", JSONObject().put("code", code.trim()), token)
+                .optBoolean("emailVerified", false)
+        }
+
+    suspend fun fetchAdminOverview(baseUrl: String, token: String): AdminOverview =
+        withContext(Dispatchers.IO) {
+            val data = request(baseUrl, "/admin/overview", "GET", token = token).optJSONObject("overview") ?: JSONObject()
+            AdminOverview(data.optInt("totalAccounts"), data.optInt("pendingPayments"), data.optInt("activePremium"))
+        }
+
+    suspend fun fetchAdminUsers(baseUrl: String, token: String): List<AdminUser> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/admin/users", "GET", token = token).optJSONArray("users") ?: org.json.JSONArray()
+            (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    AdminUser(
+                        id = row.optString("id"), username = row.optString("username"),
+                        email = row.optString("email").takeIf { it.isNotBlank() },
+                        emailVerified = row.optLong("email_verified_at_ms") > 0L,
+                        premiumCode = row.optString("premium_code").takeIf { it.isNotBlank() },
+                        plan = row.optString("plan", "free"), status = row.optString("status", "free")
+                    )
+                }
+            }
+        }
+
+    suspend fun setAdminPremium(baseUrl: String, token: String, userId: String, active: Boolean) =
+        withContext(Dispatchers.IO) {
+            val action = if (active) "activate" else "deactivate"
+            request(baseUrl, "/admin/users/" + userId + "/premium/" + action, "POST", JSONObject(), token)
+        }
     suspend fun logout(baseUrl: String, token: String) =
         withContext(Dispatchers.IO) {
             request(baseUrl, "/logout", "POST", JSONObject(), token)
