@@ -177,6 +177,13 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
                 .onFailure { _message.value = "Purchase failed: " + it.message }
         }
     }
+    fun recordSupplierPayment(purchaseId: Long, amount: Double) {
+        viewModelScope.launch {
+            repository.recordSupplierPayment(purchaseId, amount)
+                .onSuccess { _message.value = "Supplier payment recorded." }
+                .onFailure { _message.value = it.message ?: "Supplier payment failed." }
+        }
+    }
     fun recordInventoryMovement(item: InventoryMovementEntity, linkedCost: ProjectCostEntity? = null) {
         viewModelScope.launch {
             repository.recordInventoryMovement(item)
