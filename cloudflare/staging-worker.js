@@ -106,7 +106,7 @@ async function sendDailyEmailBackups(env) {
   }
   const rows = await env.DB.prepare(
     "SELECT u.id,u.email,u.email_verified_at_ms,u.last_email_backup_at_ms,d.data_json FROM app_users u JOIN app_data d ON d.user_id=u.id WHERE u.email_verified_at_ms IS NOT NULL AND u.email IS NOT NULL AND u.email<>''"
-  ).all();
+  ).bind().all();
   let sent = 0, skipped = 0, failed = 0;
   for (const account of (rows.results || [])) {
     try {
