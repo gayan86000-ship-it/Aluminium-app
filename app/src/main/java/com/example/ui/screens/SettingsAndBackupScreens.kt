@@ -244,12 +244,12 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "Premium: LKR 1,990 / month or LKR 14,900 / year",
+                        "Premium: LKR 999 / month or LKR 10,000 / year",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "Launch offer: first 100 eligible customers — LKR 1,490 / month for the first 6 months.",
+                        "Early customer offer: first 100 registered customers — LKR 499 / month.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
