@@ -48,7 +48,7 @@ data class DocumentDesign(
                     surfaceColor = parts[3].toLong(16).toInt(),
                     fontScale = parts[4].toFloat().coerceIn(0.85f, 1.2f),
                     compact = parts[5].toBooleanStrict()
-                )
+                ).takeIf { it.hasReadableContrast() } ?: Default
             }.getOrDefault(Default)
         }
     }
