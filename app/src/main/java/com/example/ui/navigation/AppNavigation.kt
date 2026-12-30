@@ -689,7 +689,7 @@ fun AppNavigation(
                                 onSaveProfile = mainViewModel::saveBusinessProfile,
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
-                                onSetThemeMode = mainViewModel::setThemeMode,
+                                onSetThemeMode = mainViewModel::setThemeMode,\n                                onSaveDocumentDesign = mainViewModel::saveDocumentDesign,\n                                onResetDocumentDesign = mainViewModel::resetDocumentDesign,
                                 onSetAppLanguage = mainViewModel::setAppLanguage,
                                 onSetAppPin = mainViewModel::setAppPin,
                                 onDisableAppPin = mainViewModel::disableAppPin,
