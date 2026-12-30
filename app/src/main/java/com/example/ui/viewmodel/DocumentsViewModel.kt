@@ -186,7 +186,8 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             _isGeneratingFile.value = true
             runCatching {
                 val profile = container.repository.businessProfile.first()
-                container.pdfGenerator.generateInvoicePdf(details, profile)
+                val design = container.preferencesManager.preferencesFlow.first().invoiceDesign
+                container.pdfGenerator.generateInvoicePdf(details, profile, design)
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -202,7 +203,8 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             _isGeneratingFile.value = true
             runCatching {
                 val profile = container.repository.businessProfile.first()
-                container.imageGenerator.generateInvoiceJpg(details, profile)
+                val design = container.preferencesManager.preferencesFlow.first().invoiceDesign
+                container.imageGenerator.generateInvoiceJpg(details, profile, design)
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -218,7 +220,8 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             _isGeneratingFile.value = true
             runCatching {
                 val profile = container.repository.businessProfile.first()
-                container.pdfGenerator.generateQuotationPdf(details, profile)
+                val design = container.preferencesManager.preferencesFlow.first().quotationDesign
+                container.pdfGenerator.generateQuotationPdf(details, profile, design)
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -234,7 +237,8 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             _isGeneratingFile.value = true
             runCatching {
                 val profile = container.repository.businessProfile.first()
-                container.imageGenerator.generateQuotationJpg(details, profile)
+                val design = container.preferencesManager.preferencesFlow.first().quotationDesign
+                container.imageGenerator.generateQuotationJpg(details, profile, design)
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
