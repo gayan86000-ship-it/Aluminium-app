@@ -9,7 +9,9 @@ import com.example.AppContainer
 import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
-import com.example.data.local.FinanceType\nimport com.example.documents.DocumentDesign\nimport com.example.documents.DocumentDesignType
+import com.example.data.local.FinanceType
+import com.example.documents.DocumentDesign
+import com.example.documents.DocumentDesignType
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
@@ -284,6 +286,22 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { prefs.setThemeMode(mode) }
+    }
+
+    fun saveDocumentDesign(type: DocumentDesignType, design: DocumentDesign) {
+        viewModelScope.launch {
+            runCatching { prefs.saveDocumentDesign(preferences.value.activeBusinessId, type, design) }
+                .onFailure { _statusMessage.value = "Could not save document design: " + (it.message ?: "Please try again.") }
+                .onSuccess { _statusMessage.value = "Document design saved for this business." }
+        }
+    }
+
+    fun resetDocumentDesign(type: DocumentDesignType) {
+        viewModelScope.launch {
+            runCatching { prefs.resetDocumentDesign(preferences.value.activeBusinessId, type) }
+                .onFailure { _statusMessage.value = "Could not reset document design: " + (it.message ?: "Please try again.") }
+                .onSuccess { _statusMessage.value = "Document design reset to default." }
+        }
     }
 
     fun setAppPin(pin: String) {
