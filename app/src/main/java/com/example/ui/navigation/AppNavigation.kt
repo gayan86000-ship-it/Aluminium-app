@@ -528,6 +528,7 @@ fun AppNavigation(
                                 onSaveSupplier = peopleFinanceViewModel::saveSupplier,
                                 onDeleteSupplier = peopleFinanceViewModel::deleteSupplier,
                                 onSavePurchase = peopleFinanceViewModel::savePurchase,
+                                onRecordSupplierPayment = peopleFinanceViewModel::recordSupplierPayment,
                                 onSaveCost = peopleFinanceViewModel::saveProjectCost,
                                 onDeleteCost = peopleFinanceViewModel::deleteProjectCost,
                                 onSaveReminder = peopleFinanceViewModel::saveBusinessReminder,
