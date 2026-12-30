@@ -573,6 +573,7 @@ fun AppNavigation(
                                 onUploadLogo = mainViewModel::uploadLogo,
                                 onRemoveLogo = mainViewModel::removeLogo,
                                 onSetThemeMode = mainViewModel::setThemeMode,
+                                onSetAppLanguage = mainViewModel::setAppLanguage,
                                 onSetAppPin = mainViewModel::setAppPin,
                                 onDisableAppPin = mainViewModel::disableAppPin,
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
