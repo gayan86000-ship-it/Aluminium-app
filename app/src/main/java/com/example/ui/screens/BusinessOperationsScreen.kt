@@ -68,6 +68,7 @@ fun BusinessOperationsScreen(
     onSaveSupplier: (SupplierEntity) -> Unit,
     onDeleteSupplier: (Long) -> Unit,
     onSavePurchase: (PurchaseEntity, List<PurchaseItemEntity>) -> Unit,
+    onRecordSupplierPayment: (Long, Double) -> Unit,
     onSaveCost: (ProjectCostEntity) -> Unit,
     onDeleteCost: (Long) -> Unit,
     onSaveReminder: (BusinessReminderEntity) -> Unit,
@@ -99,6 +100,7 @@ fun BusinessOperationsScreen(
     var inventoryId by remember { mutableStateOf<Long?>(null) }
     var projectId by remember { mutableStateOf<Long?>(null) }
     var selectedReminder by remember { mutableStateOf<BusinessReminderEntity?>(null) }
+    var selectedPurchaseForPayment by remember { mutableStateOf<PurchaseEntity?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -248,6 +250,10 @@ fun BusinessOperationsScreen(
                                                 Text("Due: " + Formatters.formatCurrency((purchase.totalAmount - purchase.paidAmount).coerceAtLeast(0.0), currencyCode), style = MaterialTheme.typography.bodySmall, color = if (purchase.totalAmount > purchase.paidAmount) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                                             }
                                         }
+                                        val due = (purchase.totalAmount - purchase.paidAmount).coerceAtLeast(0.0)
+                                        if (!readOnly && due > 0.0) {
+                                            TextButton(onClick = { selectedPurchaseForPayment = purchase; resetForm("supplierpayment"); amount = "" }) { Text("Record Payment") }
+                                        }
                                     }
                                 }
                                 if (!readOnly) TextButton(onClick = { onDeleteSupplier(s.id) }) { Text("Delete") }
@@ -299,7 +305,7 @@ fun BusinessOperationsScreen(
             title = { Text(when(dialog) {
                 "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"
                 "project" -> "New Project"; "supplier" -> "New Supplier"
-                "purchase" -> "Record Purchase"; "cost" -> "Add Project Cost"
+                "purchase" -> "Record Purchase"; "supplierpayment" -> "Record Supplier Payment"; "cost" -> "Add Project Cost"
                 else -> "Add Reminder"
             }) },
             text = {
@@ -368,6 +374,12 @@ fun BusinessOperationsScreen(
                                 inventory.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { inventoryId = item.id; stockMenu = false }) }
                             }
                         }
+                        "supplierpayment" -> {
+                            val purchase = selectedPurchaseForPayment ?: error("Select a purchase first.")
+                            Text("Purchase: " + purchase.referenceNumber.ifBlank { "Purchase #" + purchase.id })
+                            Text("Outstanding: " + Formatters.formatCurrency((purchase.totalAmount - purchase.paidAmount).coerceAtLeast(0.0), currencyCode))
+                            OpsField(amount, { amount = it }, "Payment amount", true)
+                        }
                         "cost" -> {
                             Text("Project")
                             var projectMenu by remember { mutableStateOf(false) }
@@ -421,6 +433,14 @@ fun BusinessOperationsScreen(
                                 val itemName = inventory.firstOrNull { it.id == inventoryId }?.name ?: description.ifBlank { "Materials" }
                                 val total = qty * unitCost
                                 onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(purchaseId = 0L, inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
+                            }
+                            "supplierpayment" -> {
+                                val purchase = selectedPurchaseForPayment ?: error("Select a purchase first.")
+                                val payment = amount.toDoubleOrNull() ?: error("Enter a valid payment amount.")
+                                require(payment > 0.0) { "Payment must be greater than zero." }
+                                require(payment <= purchase.totalAmount - purchase.paidAmount + 0.01) { "Payment exceeds the outstanding balance." }
+                                onRecordSupplierPayment(purchase.id, payment)
+                                selectedPurchaseForPayment = null
                             }
                             "cost" -> {
                                 val pid = projectId ?: error("Choose a project.")
