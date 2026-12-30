@@ -22,10 +22,10 @@ class AdminTestD1 {
   }
   prepare(sql) {
     const db=this;
-    return {
-      bind(...args) {
-        return {
-          async first() {
+    let args = [];
+    const statement = {
+      bind(...values) { args = values; return statement; },
+      async first() {
             if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
             if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users")) return db.users.get(args[0]) || null;
             if (sql.startsWith("SELECT COUNT(*) AS n FROM app_users WHERE rowid")) return { n: 2 };
@@ -97,10 +97,9 @@ class AdminTestD1 {
             if (sql.startsWith("UPDATE tracker_api_tokens SET revoked_at_ms")) return {success:true};
             if (sql.startsWith("INSERT INTO tracker_api_tokens")) { db.tokens.set(args[0],{id:args[0],owner_email:args[1],token_hash:args[2]}); return {success:true}; }
             throw new Error("Unexpected run SQL: "+sql);
-          }
-        };
       }
     };
+    return statement;
   }
   async batch(statements) { const results=[]; for(const statement of statements) results.push(await statement.run()); return results; }
 }
