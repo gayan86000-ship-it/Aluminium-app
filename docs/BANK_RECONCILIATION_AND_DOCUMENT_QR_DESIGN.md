@@ -1,6 +1,6 @@
 # BizFlow ERP — Bank Reconciliation and Document QR Security Design
 
-**Status:** partial Android implementation on `feature/multi-business-system`; CSV import, Finance integration and full reconciliation controls remain open  
+**Status:** partial Android implementation on `feature/multi-business-system`; Finance integration, incremental bank sync and full reconciliation controls remain open  
 **Branch:** `feature/multi-business-system`  
 **Date:** 2026-12-31
 
@@ -21,7 +21,7 @@ The current app has business-profile bank display fields and generic `FinancialP
 - The Android cloud backup upload serializes the full BackupManager JSON under the existing `androidAppBackup` namespace, so these bank collections travel with a full backup upload; this is backup-based transfer, not incremental/real-time bank-ledger sync or conflict-aware merge.
 - A new Accounts → Bank Account Ledger & Reconciliation screen exposes these workflows.
 
-**Known gaps:** CSV file import and column mapping are not yet available; manual statement-row entry is currently supported. Grouped matching, audited adjustments, reversal/correction flows, reconciliation period locking, transaction edit/delete and linkage from existing invoice/supplier finance payments to bank accounts remain open. Do not claim the whole finance ledger is account-linked yet. Exact-head GitHub validation and APK workflows passed for commit `2037b2ffc61d93d83952230d524a7d97b27eb2a1` (validation run `52920629935`; APK run `52920630362`). Real-device validation remains open.
+**CSV import now implemented on the feature branch:** a UTF-8 CSV parser handles comma/semicolon/tab delimiters, quoted fields, common date formats, debit/credit validation, SHA-256 row keys and duplicate-row rejection. The Bank Ledger screen opens a CSV document picker and provides editable column-index mapping with header preview; parsed rows are submitted together to the existing tenant-scoped import transaction. Import is limited to CSV/text formats up to 10 MB. A separate statement-file registry/hash, richer data-row preview/editing, bank-specific format presets and locale-specific number-format selection remain open. Manual statement-row entry is still supported. Grouped matching, audited adjustments, reversal/correction flows, reconciliation period locking, transaction edit/delete and linkage from existing invoice/supplier finance payments to bank accounts remain open. Do not claim the whole finance ledger is account-linked yet. Exact-head GitHub validation and APK workflows passed for commit `2037b2ffc61d93d83952230d524a7d97b27eb2a1` (validation run `52920629935`; APK run `52920630362`). Real-device validation remains open.
 
 ### Proposed additive entities
 
