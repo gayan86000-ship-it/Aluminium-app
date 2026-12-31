@@ -298,3 +298,6 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Added a test proving a Purchase Order cannot reference another business's inventory item.
 - [x] Added a test proving a Goods Receipt cannot be posted against another business's Purchase Order and cannot mutate either business's stock.
 - [ ] Await exact-head CI validation and APK build for commit `df9ce0ce7cf072831a7734548e540c33400c97e0`.
+
+- [x] Added regression coverage proving cumulative supplier returns cannot exceed accepted goods-receipt quantity across separate return transactions.
+- [ ] Await exact-head validation and APK workflows for the cumulative supplier-return guard test.
