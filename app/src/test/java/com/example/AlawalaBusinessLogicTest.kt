@@ -1423,7 +1423,7 @@ class AlawalaBusinessLogicTest {
         )
 
         management.switchBusiness(1)
-        val foreignCustomerInvoice = repository.saveInvoice(
+        val foreignCustomerInvoice = runCatching { repository.saveInvoice(
             invoice = InvoiceEntity(
                 invoiceNumber = "",
                 invoiceDateMillis = System.currentTimeMillis(),
@@ -1438,11 +1438,11 @@ class AlawalaBusinessLogicTest {
                     unitPrice = 1000.0
                 )
             )
-        )
-        assertTrue("Invoice must reject a customer owned by another business", runCatching { foreignCustomerInvoice }.isFailure)
+        ) }
+        assertTrue("Invoice must reject a customer owned by another business", foreignCustomerInvoice.isFailure)
         assertTrue(repository.allInvoices.first().isEmpty())
 
-        val foreignQuotationInvoice = repository.saveInvoice(
+        val foreignQuotationInvoice = runCatching { repository.saveInvoice(
             invoice = InvoiceEntity(
                 invoiceNumber = "",
                 invoiceDateMillis = System.currentTimeMillis(),
@@ -1457,8 +1457,8 @@ class AlawalaBusinessLogicTest {
                     unitPrice = 1000.0
                 )
             )
-        )
-        assertTrue("Invoice must reject a source quotation owned by another business", runCatching { foreignQuotationInvoice }.isFailure)
+        ) }
+        assertTrue("Invoice must reject a source quotation owned by another business", foreignQuotationInvoice.isFailure)
         assertTrue(repository.allInvoices.first().isEmpty())
 
         management.switchBusiness(secondBusiness.id)
