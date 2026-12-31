@@ -14,6 +14,7 @@ import com.example.data.local.QuotationWithDetails
 import com.example.data.local.PurchaseOrderEntity
 import com.example.data.local.PurchaseOrderItemEntity
 import com.example.data.sync.VerifiedDocumentType
+import com.example.data.sync.PublicDocumentVerification
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -56,6 +57,27 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _isGeneratingFile = MutableStateFlow(false)
     val isGeneratingFile: StateFlow<Boolean> = _isGeneratingFile.asStateFlow()
+    private val _verificationResult = MutableStateFlow<PublicDocumentVerification?>(null)
+    val verificationResult: StateFlow<PublicDocumentVerification?> = _verificationResult.asStateFlow()
+    private val _isVerifyingQr = MutableStateFlow(false)
+    val isVerifyingQr: StateFlow<Boolean> = _isVerifyingQr.asStateFlow()
+
+    fun verifyDocumentQr(value: String) {
+        viewModelScope.launch {
+            _isVerifyingQr.value = true
+            _verificationResult.value = null
+            runCatching {
+                val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
+                container.syncGateway.verifyDocumentQr(baseUrl, value.trim())
+            }.onSuccess { _verificationResult.value = it }
+                .onFailure { _verificationResult.value = PublicDocumentVerification(verified = false, error = it.message ?: "Could not verify this QR code.") }
+            _isVerifyingQr.value = false
+        }
+    }
+
+    fun clearQrVerification() {
+        _verificationResult.value = null
+    }
 
     val filteredInvoices: StateFlow<List<InvoiceWithDetails>> = combine(allInvoices, _filter) { list, f ->
         if (f.type == DocumentFilterType.QUOTATIONS) return@combine emptyList()
