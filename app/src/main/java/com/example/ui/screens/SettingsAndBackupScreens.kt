@@ -886,6 +886,11 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Check Owner Admin Access") }
                         if (isOwnerAdmin) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             HorizontalDivider()
                             Text("BizFlow Owner Admin Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             adminOverview?.let { overview ->
@@ -968,6 +973,8 @@ fun SettingsScreen(
                                 }
                             }
 
+                                }
+                            }
                         }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Sync Now — Upload Phone Data")
