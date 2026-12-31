@@ -10,7 +10,7 @@ import {
 const validDocument = {
   businessId: "12",
   documentType: "INVOICE",
-  documentId: "inv-1001",
+  documentId: "1001",
   documentNumber: "INV-1001",
   issueDate: "2026-12-31",
   totalAmount: 125000,
