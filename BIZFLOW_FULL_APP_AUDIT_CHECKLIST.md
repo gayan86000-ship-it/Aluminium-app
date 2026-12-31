@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `bddee6ccc160dd8165d17e0b36f65d25597cc798`  
+**Latest source review:** `0dec38cfb61c18081664b612f2a1b13d81b68365`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -11,10 +11,11 @@
 - [x] Reviewed Room entities, DAOs, repositories, backup/restore, sync gateway, entitlement rules, navigation and key screen implementations.
 - [x] Reviewed available unit/instrumentation test inventory and GitHub Actions state.
 - [ ] Complete interactive testing on real Android phones/tablets and end-to-end workflows.
+- [x] Latest exact-head GitHub Actions validation and APK build passed on `0dec38cfb61c18081664b612f2a1b13d81b68365` (2026-12-31); unit tests passed in both workflows.
 - [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
-**Evidence found at audit time:** Room schema version 8; the existing application ID and database name are retained. Most business-owned entities now carry `businessId`, but DAOs still expose unscoped list/get/delete methods. Camera permission is absent from AndroidManifest; CameraX versions exist in the version catalog but app dependencies are commented out. Current stock has a barcode field from the initial milestone, but no camera scanning/label workflow. Purchases exist, but a separate PO lifecycle is not present. Bank accounts and reconciliation are not yet modeled as proper linked entities. In-app legal text exists, but public privacy policy and Play compliance remain open. CI for the audited head was still running, not verified.
+**Updated evidence (2026-12-31):** Room schema version 8; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for full backup export and broad restore operations and require careful separation from active-business workflows. Camera permission is now declared as optional hardware, CameraX dependencies and ML Kit are enabled, and a camera scanner with permission rationale, torch, debounce and manual fallback is implemented in the feature branch. Camera scanning still requires physical-device verification. Stock movement/warehouse/label workflows, full PO lifecycle and linked multi-account bank reconciliation remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open. Exact-head CI now passes (validation run `52892358933`; APK run `52892358925`), including unit tests.
 
 ## P0 — Data safety, tenant isolation and release blockers
 - [ ] Inventory every entity/table and classify business-owned, child-owned, account-owned and global data.
@@ -175,3 +176,17 @@ A checkbox may be marked complete only when implementation exists, relevant auto
 - [ ] Continue migration tests, restore round-trip tests, full repository/screen/worker caller audit and real-device verification.
 
 Important: backup export remains all-business by design. The app must communicate that scope and must not reuse those all-record DAO reads for an active-business-only export. Restore validation executes before the database transaction and the transaction replaces the full dataset atomically; end-to-end recovery tests are still required.
+
+
+## 2026-12-31 — Barcode scanner and restore regression milestone
+
+- [x] Added CameraX + ML Kit barcode scanning UI with runtime permission flow, rationale, torch where available, one-result debounce, cleanup and manual fallback.
+- [x] Integrated scan-to-create and scan-to-find flows in stock management; retained manual barcode entry and SKU lookup.
+- [x] Added Sinhala and Tamil scanner strings; camera is declared optional so devices without camera can still use manual entry.
+- [x] Added regression tests for cross-business invoice, quotation and financial-position deletion.
+- [x] Added restore validation tests for foreign-business invoice-item parent links and missing original Alawala business profile ID 1; added integration test verifying invalid restore leaves existing records unchanged.
+- [x] GitHub Actions exact-head validation and APK build succeeded for `0dec38cfb61c18081664b612f2a1b13d81b68365`; both workflows ran unit tests successfully. Validation run `52892358933`; APK run `52892358925`.
+- [ ] Verify live camera scanning on physical Android devices (permission denial, torch, focus, supported barcode types, lifecycle/background and repeated scans).
+- [ ] Continue stock ledger, warehouse/location, label print/share, scanner integration into sales documents, PO lifecycle/partial receiving/GRN, secure QR, proper bank accounts and reconciliation.
+
+**Important:** A successful CI build and unit tests do not prove physical camera operation or complete inventory/banking workflows. No Production deployment, main-branch change, merge or release was performed.
