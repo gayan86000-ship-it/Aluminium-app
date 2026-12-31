@@ -17,6 +17,8 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.PaymentStatus
 import com.example.data.local.QuotationWithDetails
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
 import com.example.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +57,8 @@ class PdfDocumentGenerator(private val context: Context) {
     suspend fun generateInvoicePdf(
         invoiceWithDetails: InvoiceWithDetails,
         profile: BusinessProfileEntity,
-        design: DocumentDesign = DocumentDesign.Default
+        design: DocumentDesign = DocumentDesign.Default,
+        verificationUrl: String? = null
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -195,6 +198,7 @@ class PdfDocumentGenerator(private val context: Context) {
 
         drawFooter(canvas, profile, pageNumber)
         pdf.finishPage(page)
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawVerificationPage(pdf, profile, it, pageNumber + 1) }
 
         val dir = File(context.cacheDir, "documents").apply { mkdirs() }
         val safeNum = inv.invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${inv.id}" }
@@ -353,6 +357,7 @@ class PdfDocumentGenerator(private val context: Context) {
 
         drawFooter(canvas, profile, pageNumber)
         pdf.finishPage(page)
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawVerificationPage(pdf, profile, it, pageNumber + 1) }
 
         val dir = File(context.cacheDir, "documents").apply { mkdirs() }
         val safeNum = q.quotationNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${q.id}" }
@@ -772,6 +777,31 @@ class PdfDocumentGenerator(private val context: Context) {
         canvas.drawLine(rightX, y + 22f, rightX + sigWidth, y + 22f, linePaint)
         canvas.drawText(rightLabel, rightX, y + 34f, textPaint(8.5f, COLOR_MUTED, bold = true))
         canvas.drawText(rightName, rightX, y + 45f, textPaint(8.5f, COLOR_TEXT))
+    }
+
+
+    private fun drawVerificationPage(pdf: PdfDocument, profile: BusinessProfileEntity, url: String, pageNumber: Int) {
+        val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+        val canvas = page.canvas
+        canvas.drawColor(Color.WHITE)
+        canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 96f, fillPaint(COLOR_NAVY))
+        canvas.drawText(profile.businessName, MARGIN_X, 42f, textPaint(18f, Color.WHITE, bold = true))
+        canvas.drawText("DOCUMENT VERIFICATION", MARGIN_X, 68f, textPaint(11f, COLOR_GOLD, bold = true))
+        val qr = DocumentQrCode.createBitmap(url, 240)
+        val left = (PAGE_WIDTH - 220f) / 2f
+        canvas.drawBitmap(qr, null, RectF(left, 160f, left + 220f, 380f), Paint(Paint.ANTI_ALIAS_FLAG))
+        qr.recycle()
+        val title = "Scan this QR code to verify this document online."
+        val titlePaint = textPaint(12f, COLOR_TEXT, bold = true)
+        canvas.drawText(title, (PAGE_WIDTH - titlePaint.measureText(title)) / 2f, 420f, titlePaint)
+        val note = "Verification confirms the details registered in BizFlow at the time of QR issuance."
+        val notePaint = textPaint(9f, COLOR_MUTED)
+        canvas.drawText(note, (PAGE_WIDTH - notePaint.measureText(note)) / 2f, 446f, notePaint)
+        val urlPaint = textPaint(7f, COLOR_MUTED)
+        val safeUrl = url.take(90)
+        canvas.drawText(safeUrl, (PAGE_WIDTH - urlPaint.measureText(safeUrl)) / 2f, 474f, urlPaint)
+        drawFooter(canvas, profile, pageNumber)
+        pdf.finishPage(page)
     }
 
     private fun drawFooter(canvas: Canvas, profile: BusinessProfileEntity, pageNumber: Int) {
