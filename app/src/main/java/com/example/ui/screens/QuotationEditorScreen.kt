@@ -555,7 +555,7 @@ fun QuotationEditorScreen(
                     it.barcode.equals(code, ignoreCase = true) || it.sku.equals(code, ignoreCase = true)
                 }
                 if (stockItem == null) {
-                    validationError = "No stock item matches barcode/SKU: $code"
+                    validationError = "No matching stock item. Check the barcode or SKU and try again."
                 } else {
                     val index = scanTargetIndex.coerceIn(0, lineItems.lastIndex)
                     lineItems[index] = lineItems[index].copy(
