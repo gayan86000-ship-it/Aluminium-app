@@ -1,83 +1,91 @@
 # BizFlow Data Isolation Audit
 
 **Branch:** `feature/multi-business-system`  
-**Audited revision:** `bae10d66bbd9a69c5febba7f52f7de4c662478c5`  
-**Status:** Audit only. No schema or production data has been changed by this audit.
+**Audit refreshed:** 2026-12-31  
+**Source revision before scoped-delete hardening:** `824c0d07df27847feca35049c2007b9c8384a76c`  
+**Status:** Source-level review only. This is not a substitute for database isolation tests or real-device verification.
 
 ## Executive finding
 
-The current app has a business profile selector and partial tenant scoping, but it is **not yet safe for multiple independent businesses**. Several operational tables have no `businessId`; several DAO methods read or delete across all businesses; and backup export currently reads all records while selecting the legacy profile as the single profile summary. A database migration alone would not fix these issues.
+The previous version of this document was stale and incorrectly described several operational tables as having no tenant key. The current Room entities show a `businessId` column on all persisted business-owned entities listed below, including stock, projects, purchases, attendance, payroll-related employee data, assets and child rows.
 
-## Data model inventory
+The principal remaining risk is not the absence of tenant columns; it is the coexistence of tenant-scoped DAO methods with legacy unscoped methods, plus the need to prove that every caller, relation, backup/restore and sync path uses the correct boundary. The Room foreign keys generally reference parent IDs, not composite (businessId, parentId) keys, so repository-level ownership checks and transactional tests remain essential.
 
-| Table / entity | Current business ownership | Finding |
+## Current persisted entity inventory
+
+| Entity / table | Tenant key | Notes |
 |---|---|---|
-| business_profile | Primary key `id` | Business directory; legacy Alawala profile remains ID 1 |
-| customers | `businessId` | Column and index exist; some unscoped DAO methods remain |
-| invoices | `businessId` | Column and index exist; child rows and some DAO methods are not scoped |
-| invoice_items | Via `invoiceId` only | No business ownership column; must validate parent invoice ownership |
-| invoice_payments | Via `invoiceId` only | No business ownership column; must validate parent invoice ownership |
-| quotations | `businessId` | Column and index exist; child rows and some DAO methods are not scoped |
-| quotation_items | Via `quotationId` only | No business ownership column; must validate parent quotation ownership |
-| employees | None | Cross-business leakage risk |
-| attendance | Via `employeeId` only | No business ownership column; parent employee ownership must be enforced |
-| finance_transactions | `businessId` | Column exists; linked invoice/payment/attendance lookups also need tenant validation |
-| financial_position_items | `businessId` | Column exists; all mutation/read paths must remain scoped |
-| suppliers | `businessId` | Column exists; operations DAO still has unscoped list/mutation paths |
-| inventory_items | None | Cross-business leakage risk |
-| projects | None | Cross-business leakage risk |
-| project_costs | Via `projectId` only | No business ownership column; validate project and inventory item ownership |
-| purchases | None | Cross-business leakage risk |
-| purchase_items | Via `purchaseId` only | No business ownership column; validate purchase and inventory item ownership |
-| inventory_movements | None | Cross-business leakage risk; validate item/project/purchase ownership |
-| business_reminders | None | Cross-business leakage risk; validate related project/customer ownership |
+| BusinessProfileEntity / business_profile | Profile primary key | Global business directory; Alawala profile ID 1 must remain |
+| CustomerEntity / customers | businessId | Scoped customer repository paths exist |
+| InvoiceEntity / invoices | businessId | Scoped list/detail paths exist |
+| InvoiceItemEntity / invoice_items | businessId | Also references invoiceId; validate same-business parent |
+| InvoicePaymentEntity / invoice_payments | businessId | Also references invoiceId; validate same-business parent |
+| QuotationEntity / quotations | businessId | Scoped list/detail paths exist |
+| QuotationItemEntity / quotation_items | businessId | Also references quotationId; validate same-business parent |
+| EmployeeEntity / employees | businessId | Scoped repository list/detail/update/delete paths exist |
+| AttendanceEntity / attendance | businessId | Also references employeeId; validate same-business employee |
+| FinanceTransactionEntity / finance_transactions | businessId | Linked invoice/payment/attendance references need same-business validation |
+| FinancialPositionItemEntity / financial_position_items | businessId | Scoped read path exists |
+| SupplierEntity / suppliers | businessId | Scoped operations repository paths exist |
+| InventoryItemEntity / inventory_items | businessId | Barcode lookup is business-scoped |
+| ProjectEntity / projects | businessId | Customer link must be same-business |
+| ProjectCostEntity / project_costs | businessId | Project and optional inventory item must be same-business |
+| PurchaseEntity / purchases | businessId | Supplier link must be same-business |
+| PurchaseItemEntity / purchase_items | businessId | Purchase and optional stock item must be same-business |
+| InventoryMovementEntity / inventory_movements | businessId | Stock item, project and purchase links must be same-business |
+| BusinessReminderEntity / business_reminders | businessId | Optional project/customer links must be same-business |
+| AssetEntity / business_assets | businessId | Scoped asset read/update/delete paths exist |
 
-## DAO risks found
+The two `*WithDetails` data classes are Room relation projections, not independent tables.
 
-- Customer DAO exposes unscoped `observeAllCustomers`, `getAllCustomers`, `deleteCustomerById`, and `deleteAll`.
-- Invoice DAO exposes unscoped all-record queries and deletion methods. Child item/payment reads and deletes use only invoice IDs, not the active business.
-- Quotation DAO exposes unscoped all-record queries and deletion methods. Child item reads/deletes use only quotation IDs.
-- Employee and attendance DAOs currently expose unscoped lists, lookups, and deletes.
-- Finance DAO contains both scoped and unscoped methods. Linked transaction lookups by invoice/payment/attendance IDs need business ownership checks.
-- Business operations DAO currently exposes unscoped inventory, project, cost, purchase, movement, and reminder operations, including broad delete-all methods.
+## Repository paths observed
 
-## Repository risks found
+- Customer list/detail/save/update/delete use the active business ID.
+- Invoice list/detail/save and payment lookups use the active business ID. Invoice deletion first verifies the invoice belongs to the active business; the DAO deletion was additionally hardened to require both invoice ID and business ID.
+- Quotation list/detail/save use the active business ID. Quotation deletion first verifies ownership; the DAO deletion was additionally hardened to require both quotation ID and business ID.
+- Employee and attendance repository paths use business-scoped DAO methods and stamp active business IDs on writes.
+- Inventory, suppliers, projects, project costs, purchases, movements, reminders and assets have business-scoped repository list/detail/mutation paths. Parent references are checked in several save paths; the full matrix still requires systematic tests.
+- Finance exposes scoped transaction reads and linked-record operations, but old unscoped DAO variants remain present and require caller-by-caller review.
 
-- Customer, invoice, quotation, finance, and financial-position paths have some active-business-aware code.
-- Employee and attendance repository paths still use unscoped DAO operations.
-- Inventory, project, project-cost, purchase, movement, and reminder paths mostly call unscoped operations DAO methods.
-- Several operation save paths do not consistently stamp the active business ID; many of those entities do not yet have a business ID field.
-- Updating a child row must first confirm its parent belongs to the active business. Checking only the child ID is insufficient.
-- Invoice/quotation number generation must be transaction-safe and unique within the owning business.
+## DAO/API risks remaining
 
-## Backup and restore risks found
+- DAO interfaces still expose unscoped list/detail/delete APIs for customers, invoices, quotations, employees, attendance, finance, financial positions and business operations.
+- Some unscoped all-record methods are used by the full backup exporter, which currently exports all businesses. This is an intentional all-business backup shape, not proof that customer-facing screens are scoped.
+- Broad `deleteAll*` operations remain for backup restore/reset workflows. Their call sites must be restricted to a validated full-restore transaction and must never be reachable from ordinary active-business actions.
+- Room relations and foreign keys use numeric parent IDs; tests must reject cross-business child-parent links even when IDs exist.
+- Document numbers, asset codes, SKUs/barcodes and other unique values need business-scoped uniqueness guarantees and race-safe insertion behavior.
+- Every report, dashboard, global search, export, cloud sync, notification and deep-link lookup must be checked for active-business scoping.
 
-- Backup export currently reads records using unscoped DAO methods.
-- The backup's legacy `businessProfile` summary selects profile ID 1 even when another business is active.
-- Child rows are exported separately from parent rows; ownership consistency must be verified.
-- Restore must validate every parent-child relationship and preserve business IDs before committing.
-- The existing backup format must remain backward-compatible; old backups without business IDs must restore into legacy business ID 1.
-- Backup creation and restore must be tested for multiple businesses, including round-trip counts and zero cross-business leakage.
+## Backup and restore observations
 
-## Safe implementation sequence
+- Backup format version is 4.
+- Export records `activeBusinessId`, all business profiles, and records from all businesses. The legacy singular `businessProfile` compatibility object is currently based on business ID 1.
+- Export includes business IDs on business-owned records and includes stock barcode data.
+- This all-business export scope must be clearly disclosed in the UI and verified by round-trip tests.
+- Restore validation must check duplicate IDs, valid business profiles, every parent-child relationship, and all cross-business references before committing.
+- A failed or interrupted restore must not leave partially replaced data.
+- Legacy backups without business IDs must continue to map records to Alawala business ID 1.
+- Verify logo files, active business selection and counts for each business after restore.
 
-1. Add migration tests from every supported database version (1 through 4) using realistic legacy records and verify that every old Alawala row stays with business ID 1.
-2. Add `businessId` to every business-owned entity using additive schema changes only. For child tables, decide on direct ownership columns and composite parent/tenant constraints consistently; do not rely on ID-only joins.
-3. Update every DAO query, insert, update, and delete to require the authorised business ID. Remove or tightly isolate unscoped methods so app features cannot call them accidentally.
-4. Update repositories so the active business ID is read at operation time, assigned on inserts, and checked on updates/deletes. Enforce parent-child ownership in transactions.
-5. Update reports, dashboard aggregates, search, exports, backup, restore, and sync to use the same tenant boundary.
-6. Add tests proving that business A cannot read, update, delete, attach, export, or restore business B's data.
-7. Run Android unit tests, Room schema validation, migration tests, and the GitHub Actions APK build before merging or releasing.
+## Required verification sequence
+
+1. Add Room migration tests for every supported schema version, with realistic Alawala records and exact row-count assertions.
+2. Add repository/DAO tests proving Business A cannot read, update, delete, link, export or restore Business B records.
+3. Test all parent-child pairs: invoice/items/payments; quotation/items; employee/attendance; project/costs; stock/movements; purchase/items; and all optional foreign references.
+4. Audit every unscoped DAO method and classify it as (a) removed, (b) replaced with scoped method, or (c) explicitly restricted to all-business backup/restore.
+5. Test backup/restore for multi-business round trips, malformed JSON, duplicates, missing parents, foreign tenant links, legacy formats and interrupted operations.
+6. Audit Cloudflare API authorization, session expiry/revocation, rate limiting, replay protection, idempotency and tenant scoping.
+7. Run unit tests, Room schema validation, migration tests and GitHub Actions on the exact final commit; perform real-device tests before any release decision.
 
 ## Preservation constraints
 
 - Keep `applicationId = com.aistudio.alawalaaluminium.mzkqrw.migrated`.
 - Keep Room database name `alawala_aluminium.db`.
-- Keep existing Alawala Aluminium business profile and legacy records attached to business ID 1.
-- Do not rename internal application/database classes as a branding-only change.
-- Do not add destructive migrations or destructive fallback.
-- Do not publish a release from this feature branch.
+- Keep Alawala Aluminium business ID 1 and all historical data.
+- Do not use destructive migrations or destructive fallback.
+- Work only on `feature/multi-business-system`.
+- Do not merge, deploy or publish without separate explicit authorization.
 
 ## Release gate
 
-BizFlow must not be described or released as fully multi-business-safe until all business-owned tables and all DAO/repository/report/backup/restore/sync paths are tenant-scoped and automated tests demonstrate isolation and migration preservation.
+BizFlow must not be described as fully multi-business-safe until every business-owned data path, including DAO, repository, parent-child relations, reports, backup/restore and cloud sync, is tenant-scoped and automated tests prove isolation and migration preservation.
