@@ -500,7 +500,7 @@ fun AppNavigation(
                             modifier = Modifier.padding(start = 5.dp, top = 5.dp)
                         )
                         Spacer(modifier = Modifier.weight(1f))
-                        if (maxWidth >= 600.dp) {
+                        if (useNavigationRail || useDesktopNavigation) {
                             Text(
                                 text = profile.businessName,
                                 style = MaterialTheme.typography.labelLarge,
