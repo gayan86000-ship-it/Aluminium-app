@@ -50,7 +50,7 @@ private data class AccountCategoryOption(val id: String, val title: String, val 
 
 private val accountCategoryOptions = listOf(
     AccountCategoryOption(FinancialPositionType.CASH, "Cash Opening Balance", "Set and update the opening cash balance"),
-    AccountCategoryOption(FinancialPositionType.BANK, "Bank Accounts & Opening Balances", "Add bank accounts and record each opening balance"),
+    AccountCategoryOption(FinancialPositionType.BANK, "Legacy Bank Balance Entries", "Historical generic bank balance records. Use Bank Account Ledger for new accounts and transactions."),
     AccountCategoryOption(FinancialPositionType.ASSET, "Assets", "Vehicles, tools, machinery and stock"),
     AccountCategoryOption(FinancialPositionType.LIABILITY, "Loans & Liabilities", "Bank loans and other amounts payable"),
     AccountCategoryOption(FinancialPositionType.EQUITY, "Owner Capital", "Owner investment and opening capital")
@@ -112,15 +112,15 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
         TopAppBar(title = { Text(option.title) }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
         }, actions = {
-            IconButton(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Add") }
+            if (option.id != FinancialPositionType.BANK) IconButton(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Add") }
         })
     }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Total: " + Formatters.formatCurrency(records.sumOf { it.amount }, currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                Button(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.height(2.dp)); Text(if (option.id == FinancialPositionType.BANK) "Add Bank Account" else if (option.id == FinancialPositionType.CASH) "Update Cash Opening Balance" else "Add " + option.title + " Entry")
+                if (option.id != FinancialPositionType.BANK) Button(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.height(2.dp)); Text(if (option.id == FinancialPositionType.CASH) "Update Cash Opening Balance" else "Add " + option.title + " Entry")
                 }
             }
             if (records.isEmpty()) item { Text("No records added yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -132,7 +132,7 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
                             if (record.notes.isNotBlank()) Text(record.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(Formatters.formatCurrency(record.amount, currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = { editing = record; name = record.name; amount = record.amount.toString(); notes = record.notes; showDialog = true }) { Icon(Icons.Default.Edit, contentDescription = "Edit") }
+                        if (option.id != FinancialPositionType.BANK) IconButton(onClick = { editing = record; name = record.name; amount = record.amount.toString(); notes = record.notes; showDialog = true }) { Icon(Icons.Default.Edit, contentDescription = "Edit") }
                         IconButton(onClick = { onDelete(record.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
                     }
                 }
