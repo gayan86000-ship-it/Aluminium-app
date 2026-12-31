@@ -476,15 +476,16 @@ export default {
         if (!account?.id || !account.email || !account.email_verified_at_ms) {
           return json({ ok: true, message: "If this account has a verified email, a recovery code will be sent." });
         }
-        if (!env.BIZFLOW_EMAIL_FROM || (!env.RESEND_API_KEY && !env.EMAIL?.send)) {
-          return json({ ok: false, error: "Password recovery email is not configured. Please contact BizFlow support." }, 503);
+        const recoveryPepper = String(env.BIZFLOW_RECOVERY_PEPPER || env.RESEND_API_KEY || "");
+        if (!env.BIZFLOW_EMAIL_FROM || (!env.RESEND_API_KEY && !env.EMAIL?.send) || !recoveryPepper) {
+          return json({ ok: false, error: "Password recovery email security is not configured. Please contact BizFlow support." }, 503);
         }
         const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
         const expiresAt = now + 15 * 60 * 1000;
         await env.DB.prepare(
           "INSERT INTO account_recovery_codes(user_id,code_hash,expires_at_ms,attempts,created_at_ms) VALUES(?,?,?,0,?) " +
           "ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,expires_at_ms=excluded.expires_at_ms,attempts=0,created_at_ms=excluded.created_at_ms"
-        ).bind(account.id, await sha256Hex(code), expiresAt, now).run();
+        ).bind(account.id, await sha256Hex(recoveryPepper + ":" + code), expiresAt, now).run();
         try {
           await sendResendEmail(env, {
             to: [normalizeEmail(account.email)],
@@ -520,7 +521,9 @@ export default {
           await env.DB.prepare("DELETE FROM account_recovery_codes WHERE user_id=?").bind(account.id).run();
           return json({ ok: false, error: "The recovery code has expired. Request a new one." }, 410);
         }
-        if (!constantTimeHexEqual(await sha256Hex(code), account.code_hash)) {
+        const recoveryPepper = String(env.BIZFLOW_RECOVERY_PEPPER || env.RESEND_API_KEY || "");
+        if (!recoveryPepper) return json({ ok: false, error: "Password recovery security is not configured." }, 503);
+        if (!constantTimeHexEqual(await sha256Hex(recoveryPepper + ":" + code), account.code_hash)) {
           await env.DB.prepare("UPDATE account_recovery_codes SET attempts=attempts+1 WHERE user_id=?").bind(account.id).run();
           return json({ ok: false, error: "The recovery code is invalid or expired." }, 400);
         }
