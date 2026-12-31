@@ -139,3 +139,11 @@ Current source-level caveat: unscoped all-record DAO reads remain necessary for 
 - [ ] Inventory ledger, warehouses, barcode label printing/sharing, Invoice/Quotation/PO scanner integration, PO lifecycle/partial receiving, signed QR verification, proper bank-account ledger and bank reconciliation remain open.
 
 No main-branch changes, merge, Production deployment or release was performed.
+
+
+## 2026-12-31 — Bank reconciliation and document QR security design
+
+- [x] Added a design baseline for real multi-account bank ledger, statement import, duplicate detection, bank matching and auditable reconciliation close.
+- [x] Added secure document QR design for Invoice/Quotation/PO using opaque tokens, server-side signing/revocation/rate limits and minimal public verification fields.
+- [ ] Bank account/reconciliation implementation and live QR verification endpoint remain incomplete; design documentation is not implementation evidence.
+- [ ] Validation passed on the preceding documentation commit; APK build compiled but unit tests hit Maven Central HTTP 429 fetching Robolectric artifact. Failed-job retry requested; exact latest-head CI still pending.
