@@ -459,6 +459,62 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun requestCloudPasswordRecovery(username: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                container.syncGateway.requestPasswordRecovery(preferences.value.backendBaseUrl, username)
+            }.onSuccess {
+                _statusMessage.value = it
+            }.onFailure {
+                _statusMessage.value = "Password recovery failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun confirmCloudPasswordRecovery(username: String, code: String, newPassword: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val result = container.syncGateway.confirmPasswordRecovery(
+                    preferences.value.backendBaseUrl, username, code, newPassword
+                )
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "Password reset successfully. You are now signed in."
+                refreshSubscription()
+            }.onFailure {
+                _statusMessage.value = "Password reset failed: " + (it.message ?: "Check the code and try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun deleteCloudAccount(password: String) {
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            val token = cloudSessionStore.readToken()
+            runCatching {
+                require(!token.isNullOrBlank()) { "Connect your cloud account first." }
+                container.syncGateway.deleteCloudAccount(preferences.value.backendBaseUrl, token, password)
+            }.onSuccess { message ->
+                cloudSessionStore.clearToken()
+                prefs.setCloudUsername("")
+                _cloudConnected.value = false
+                _subscriptionSnapshot.value = null
+                subscriptionServerTimeAtVerification = null
+                subscriptionVerifiedAtElapsedRealtime = null
+                _statusMessage.value = message + " Local offline data on this device was kept."
+            }.onFailure {
+                _statusMessage.value = "Account deletion failed: " + (it.message ?: "Please try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
     fun registerCloudAccount(username: String, password: String) {
         clearOwnerAdminState()
         viewModelScope.launch {
