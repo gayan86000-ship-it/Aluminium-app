@@ -232,6 +232,89 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `partial goods receipts update stock average cost and purchase order status`() = runBlocking {
+        val stockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(
+                name = "Test Aluminium Profile",
+                quantityOnHand = 2.0,
+                averageCost = 100.0
+            )
+        )
+        val orderId = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(
+                orderNumber = "PO-TEST-PARTIAL",
+                totalAmount = 1000.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(
+                    purchaseOrderId = 0,
+                    inventoryItemId = stockId,
+                    description = "Test Aluminium Profile",
+                    unit = "pcs",
+                    quantity = 5.0,
+                    unitCost = 200.0,
+                    lineTotal = 1000.0
+                )
+            )
+        ).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
+        val orderLineId = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1).single().id
+
+        repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(
+                receiptNumber = "GRN-TEST-PARTIAL-1",
+                purchaseOrderId = orderId
+            ),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(
+                    goodsReceiptId = 0,
+                    purchaseOrderItemId = orderLineId,
+                    inventoryItemId = stockId,
+                    acceptedQuantity = 3.0,
+                    rejectedQuantity = 1.0,
+                    unitCost = 200.0
+                )
+            )
+        ).getOrThrow()
+
+        var stock = repository.allInventoryItems.first().single()
+        assertEquals(5.0, stock.quantityOnHand, 0.000001)
+        assertEquals(160.0, stock.averageCost, 0.000001)
+        assertEquals(
+            com.example.data.local.PurchaseOrderStatus.PARTIALLY_RECEIVED,
+            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)?.status
+        )
+
+        repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(
+                receiptNumber = "GRN-TEST-PARTIAL-2",
+                purchaseOrderId = orderId
+            ),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(
+                    goodsReceiptId = 0,
+                    purchaseOrderItemId = orderLineId,
+                    inventoryItemId = stockId,
+                    acceptedQuantity = 2.0,
+                    rejectedQuantity = 0.0,
+                    unitCost = 200.0
+                )
+            )
+        ).getOrThrow()
+
+        stock = repository.allInventoryItems.first().single()
+        assertEquals(7.0, stock.quantityOnHand, 0.000001)
+        assertEquals(171.4285714286, stock.averageCost, 0.000001)
+        assertEquals(
+            com.example.data.local.PurchaseOrderStatus.RECEIVED,
+            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)?.status
+        )
+        assertEquals(2, db.businessOperationsDao().getGoodsReceiptsForBusiness(1).size)
+        assertEquals(2, db.businessOperationsDao().getInventoryMovementsForBusiness(1).size)
+    }
+
+    @Test
     fun `goods receipt rejects accepted plus rejected quantity above remaining purchase order`() = runBlocking {
         val stockId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(
