@@ -494,6 +494,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun deleteCloudAccount(password: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _statusMessage.value = "Cloud account deletion is available only in BizFlow ERP."
+            return
+        }
         viewModelScope.launch {
             _isCloudBusy.value = true
             val token = cloudSessionStore.readToken()
