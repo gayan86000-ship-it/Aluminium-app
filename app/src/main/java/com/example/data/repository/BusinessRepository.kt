@@ -912,6 +912,9 @@ class BusinessRepository(
     val allPurchaseOrders: Flow<List<PurchaseOrderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchaseOrdersForBusiness(it.activeBusinessId) }
     val allGoodsReceipts: Flow<List<GoodsReceiptEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeGoodsReceiptsForBusiness(it.activeBusinessId) }
     val allSupplierReturns: Flow<List<SupplierReturnEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeSupplierReturnsForBusiness(it.activeBusinessId) }
+    val allPurchaseOrderItems: Flow<List<PurchaseOrderItemEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchaseOrderItemsForBusiness(it.activeBusinessId) }
+    val allGoodsReceiptItems: Flow<List<GoodsReceiptItemEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeGoodsReceiptItemsForBusiness(it.activeBusinessId) }
+    val allSupplierReturnItems: Flow<List<SupplierReturnItemEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeSupplierReturnItemsForBusiness(it.activeBusinessId) }
     val allBusinessReminders: Flow<List<BusinessReminderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeRemindersForBusiness(it.activeBusinessId) }
 
     val allAssets: Flow<List<AssetEntity>> = preferences.preferencesFlow.flatMapLatest {
