@@ -428,7 +428,7 @@ class BusinessRepository(
             val activeId = preferences.preferencesFlow.first().activeBusinessId
             if (invoiceDao.getInvoiceForBusiness(invoiceId, activeId) != null) {
                 financeDao.deleteAutoLinkedInvoiceForBusiness(invoiceId, activeId)
-                invoiceDao.deleteInvoiceById(invoiceId)
+                invoiceDao.deleteInvoiceForBusiness(invoiceId, activeId)
             }
         }
     }
@@ -533,7 +533,7 @@ class BusinessRepository(
     suspend fun deleteQuotation(quotationId: Long) {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         if (quotationDao.getQuotationForBusiness(quotationId, activeId) != null) {
-            quotationDao.deleteQuotationById(quotationId)
+            quotationDao.deleteQuotationForBusiness(quotationId, activeId)
         }
     }
 
