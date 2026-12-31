@@ -532,6 +532,8 @@ interface BusinessOperationsDao {
     suspend fun getInventoryForBusiness(businessId: Int): List<InventoryItemEntity>
     @Query("SELECT * FROM inventory_items WHERE id = :id AND businessId = :businessId")
     suspend fun getInventoryItemForBusiness(id: Long, businessId: Int): InventoryItemEntity?
+    @Query("SELECT * FROM inventory_items WHERE businessId = :businessId AND barcode = :barcode COLLATE NOCASE AND barcode != '' LIMIT 1")
+    suspend fun getInventoryItemByBarcodeForBusiness(barcode: String, businessId: Int): InventoryItemEntity?
     @Query("DELETE FROM inventory_items WHERE id = :id AND businessId = :businessId")
     suspend fun deleteInventoryItemForBusiness(id: Long, businessId: Int)
 
