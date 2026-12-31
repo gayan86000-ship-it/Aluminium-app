@@ -1467,6 +1467,105 @@ class AlawalaBusinessLogicTest {
     }
  
     @Test
+    fun crossBusinessProjectCostsPurchasesAndStockMovementsAreRejected() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Foreign Operations Business",
+            phone = "0711111111"
+        )
+
+        management.switchBusiness(secondBusiness.id)
+        val foreignSupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Foreign Supplier")
+        )
+        val foreignStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Foreign Stock", quantityOnHand = 8.0)
+        )
+        val foreignProjectId = repository.saveProject(
+            com.example.data.local.ProjectEntity(name = "Foreign Project")
+        )
+
+        management.switchBusiness(1)
+        val localSupplierId = repository.saveSupplier(
+            com.example.data.local.SupplierEntity(name = "Local Supplier")
+        )
+
+        val foreignProjectCost = runCatching {
+            repository.saveProjectCost(
+                com.example.data.local.ProjectCostEntity(
+                    projectId = foreignProjectId,
+                    description = "Must not cross business boundary",
+                    amount = 100.0
+                )
+            )
+        }
+        assertTrue("Project cost must reject a project owned by another business", foreignProjectCost.isFailure)
+
+        val foreignSupplierPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = foreignSupplierId,
+                supplierName = "Foreign Supplier",
+                referenceNumber = "FOREIGN-SUPPLIER-PURCHASE",
+                subtotal = 100.0,
+                totalAmount = 100.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    description = "Local item",
+                    quantity = 1.0,
+                    unitCost = 100.0,
+                    lineTotal = 100.0
+                )
+            )
+        )
+        assertTrue("Purchase must reject a supplier owned by another business", foreignSupplierPurchase.isFailure)
+
+        val foreignStockPurchase = repository.savePurchase(
+            com.example.data.local.PurchaseEntity(
+                supplierId = localSupplierId,
+                supplierName = "Local Supplier",
+                referenceNumber = "FOREIGN-STOCK-PURCHASE",
+                subtotal = 100.0,
+                totalAmount = 100.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseItemEntity(
+                    purchaseId = 0L,
+                    inventoryItemId = foreignStockId,
+                    description = "Foreign stock",
+                    quantity = 1.0,
+                    unitCost = 100.0,
+                    lineTotal = 100.0
+                )
+            )
+        )
+        assertTrue("Purchase must reject inventory owned by another business", foreignStockPurchase.isFailure)
+
+        val foreignStockMovement = repository.recordInventoryMovement(
+            com.example.data.local.InventoryMovementEntity(
+                inventoryItemId = foreignStockId,
+                movementType = com.example.data.local.InventoryMovementType.USED,
+                quantityChange = -1.0,
+                unitCost = 100.0
+            )
+        )
+        assertTrue("Stock movement must reject inventory owned by another business", foreignStockMovement.isFailure)
+
+        assertTrue(repository.allProjectCosts.first().isEmpty())
+        assertTrue(repository.allPurchases.first().isEmpty())
+        assertTrue(repository.allInventoryMovements.first().isEmpty())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(listOf("Foreign Supplier"), repository.allSuppliers.first().map { it.name })
+        assertEquals(listOf("Foreign Stock"), repository.allInventoryItems.first().map { it.name })
+        assertEquals(listOf("Foreign Project"), repository.allProjects.first().map { it.name })
+        assertEquals(8.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
+    }
+
+    @Test
     fun `manual bank statement match can be undone and remains business scoped`() = runBlocking {
         repository.ensureBusinessProfileSeeded()
         val preferences = PreferencesManager(context)
