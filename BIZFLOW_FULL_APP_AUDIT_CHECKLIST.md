@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `338c5750d9fc6591b18e356fdd39bd3fd1cdd7a9`  
+**Latest source review:** `a1f72c88a6ce47a3bfc42bdb8fd3f81a5b335d56`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -16,7 +16,7 @@
 - [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
-**Updated evidence (2026-12-31):** Room schema version 11; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for whole-dataset backup and restore, while every caller still needs an explicit tenant-boundary audit. Camera permission is optional hardware, CameraX and ML Kit are enabled, and the scanner supports runtime permission, rationale, torch where available, one-result debounce and manual fallback; physical-device verification remains open. Stock opening balances and movement ledger are implemented, and barcode lookup is integrated into Invoice/Quotation item entry. Purchase Order, Goods Receipt and Supplier Return screens and repository workflows have been added, including status transitions, partial receiving and stock updates; exact-head CI and dedicated integration tests for these flows remain open. Bank ledger v1 is now implemented additively: business-scoped bank accounts, masked account numbers, manual credit/debit entries, manually entered statement rows, one-to-one exact amount/direction matching, reconciliation snapshots, and backup/restore validation. CSV statement import, grouped matches, audited adjustments, Finance/invoice/supplier payment integration, incremental/conflict-aware bank sync, and physical-device verification remain open. Full Android backup JSON currently carries the bank collections to the existing cloud backup namespace; this is not incremental bank-ledger sync. Warehouses and labels remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open.
+**Updated evidence (2026-12-31):** Room schema version 11; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for whole-dataset backup and restore, while every caller still needs an explicit tenant-boundary audit. Camera permission is optional hardware, CameraX and ML Kit are enabled, and the scanner supports runtime permission, rationale, torch where available, one-result debounce and manual fallback; physical-device verification remains open. Stock opening balances and movement ledger are implemented, and barcode lookup is integrated into Invoice/Quotation item entry. Purchase Order, Goods Receipt and Supplier Return screens and repository workflows have been added, including status transitions, partial receiving and stock updates; exact-head CI and dedicated integration tests for these flows remain open. Bank ledger v1 is now implemented additively: business-scoped bank accounts, masked account numbers, manual credit/debit entries, manually entered statement rows, one-to-one exact amount/direction matching, reconciliation snapshots, and backup/restore validation. Grouped matches, audited adjustments, Finance/invoice/supplier payment integration, incremental/conflict-aware bank sync, file-level duplicate-import registry, richer CSV preview and physical-device verification remain open. CSV parser and column-mapping UI are now implemented; exact-head CI verification is pending. Full Android backup JSON currently carries the bank collections to the existing cloud backup namespace; this is not incremental bank-ledger sync. Warehouses and labels remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open.
 
 ## P0 — Data safety, tenant isolation and release blockers
 - [ ] Inventory every entity/table and classify business-owned, child-owned, account-owned and global data.
@@ -62,7 +62,9 @@
 - [x] Add reconciliation snapshots with book-balance calculation, difference display, zero-difference close rule and open-record update path.
 - [x] Include bank accounts, transactions, statement rows and reconciliation snapshots in backup/restore validation and round-trip regression tests (pending exact-head CI confirmation).
 - [ ] Link existing invoice receipts, supplier payments and other Finance transactions to specific bank accounts.
-- [ ] Add CSV statement file import, column mapping, duplicate-file detection, grouped matching and audited adjustment/reversal workflows.
+- [x] Add CSV statement parser, UTF-8 document picker, delimiter/quoted-field handling, editable column mapping, amount/date validation and duplicate-row prevention before database insertion.
+- [ ] Add a statement-file registry and file-level hash to identify duplicate imports with clear import history; add richer data-row preview/editing.
+- [ ] Add grouped matching and audited adjustment/reversal workflows.
 - [ ] Verify reconciliation workflows on real Android devices and test statement edge cases, precision and concurrent posting.
 - [ ] Validate income/expense categories, suggestions, custom categories, recurring entries and attachments.
 - [ ] Ensure finance transaction edits/deletes correctly update linked balances and reports.
