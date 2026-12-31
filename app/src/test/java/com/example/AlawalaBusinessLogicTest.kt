@@ -873,6 +873,60 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `purchase orders and goods receipts reject cross-business inventory and order references`() = runBlocking {
+        val preferences = PreferencesManager(context)
+        preferences.setActiveBusinessId(1)
+        repository.ensureBusinessProfileSeeded()
+        val alawalaStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Alawala Stock", quantityOnHand = 0.0)
+        )
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(businessName = "Purchasing Isolation Test")
+        management.switchBusiness(secondBusiness.id)
+        val secondStockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Second Business Stock", quantityOnHand = 0.0)
+        )
+        val secondOrderId = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(orderNumber = "PO-SECOND-BIZ", totalAmount = 200.0),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(
+                    purchaseOrderId = 0, inventoryItemId = secondStockId, description = "Second Business Stock",
+                    unit = "pcs", quantity = 2.0, unitCost = 100.0, lineTotal = 200.0
+                )
+            )
+        ).getOrThrow()
+        repository.transitionPurchaseOrder(secondOrderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
+        repository.transitionPurchaseOrder(secondOrderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
+
+        management.switchBusiness(1)
+        val foreignStockOrder = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(orderNumber = "PO-FOREIGN-STOCK", totalAmount = 200.0),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(
+                    purchaseOrderId = 0, inventoryItemId = secondStockId, description = "Foreign stock",
+                    unit = "pcs", quantity = 2.0, unitCost = 100.0, lineTotal = 200.0
+                )
+            )
+        )
+        assertTrue("A PO cannot reference another business inventory item", foreignStockOrder.isFailure)
+
+        val foreignOrderReceipt = repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(receiptNumber = "GRN-FOREIGN-PO", purchaseOrderId = secondOrderId),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(
+                    goodsReceiptId = 0, purchaseOrderItemId = 1, inventoryItemId = secondStockId,
+                    acceptedQuantity = 1.0, rejectedQuantity = 0.0, unitCost = 100.0
+                )
+            )
+        )
+        assertTrue("A GRN cannot post against another business purchase order", foreignOrderReceipt.isFailure)
+        assertTrue(db.businessOperationsDao().getGoodsReceiptsForBusiness(1).isEmpty())
+        assertEquals(0.0, repository.allInventoryItems.first().single { it.id == alawalaStockId }.quantityOnHand, 0.000001)
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(0.0, repository.allInventoryItems.first().single { it.id == secondStockId }.quantityOnHand, 0.000001)
+    }
+
+    @Test
     fun `backup verification and restore preserves all records`() = runBlocking {
         // Robolectric tests share the application DataStore; reset the active tenant explicitly.
         PreferencesManager(context).setActiveBusinessId(1)
