@@ -458,6 +458,15 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         }
     }
 
+    fun unmatchBankStatementLine(lineId: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.unmatchBankStatementLine(lineId).onSuccess {
+                _message.value = "Manual bank match undone. No Finance entry was changed."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Unable to undo bank match." }
+        }
+    }
+
     fun reconcileBankAccount(accountId: Long, statementEndMillis: Long, closingBalance: Double, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             repository.createBankReconciliation(accountId, statementEndMillis, closingBalance).onSuccess {
