@@ -139,6 +139,7 @@ fun SettingsScreen(
     onSaveBackendUrl: (String) -> Unit,
     onCheckConnectivity: () -> Unit,
     onCloudLogin: (String, String) -> Unit,
+    onCloudRegister: (String, String) -> Unit,
     onCloudUpload: () -> Unit,
     onCloudRestore: () -> Unit,
     onCloudEmailBackup: () -> Unit,
@@ -163,6 +164,8 @@ fun SettingsScreen(
     var backendUrl by remember(preferences.backendBaseUrl) { mutableStateOf(preferences.backendBaseUrl) }
     var cloudUsername by remember(preferences.cloudUsername) { mutableStateOf(preferences.cloudUsername) }
     var cloudPassword by remember { mutableStateOf("") }
+    var cloudConfirmPassword by remember { mutableStateOf("") }
+    var createCloudAccount by remember { mutableStateOf(false) }
     var cloudEmail by remember { mutableStateOf("") }
     var cloudEmailCode by remember { mutableStateOf("") }
     var paymentBillingPeriod by remember { mutableStateOf("monthly") }
@@ -891,16 +894,41 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = cloudPassword,
                             onValueChange = { cloudPassword = it },
-                            label = { Text("Cloud password") },
+                            label = { Text(if (createCloudAccount) "Create password (12+ characters)" else "Cloud password") },
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Button(
-                            onClick = { onCloudLogin(cloudUsername, cloudPassword); cloudPassword = "" },
-                            enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Connect Cloud Account") }
+                        if (createCloudAccount) {
+                            OutlinedTextField(
+                                value = cloudConfirmPassword,
+                                onValueChange = { cloudConfirmPassword = it },
+                                label = { Text("Confirm password") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("Use a username with 4-32 letters or numbers. Keep your password safe; it protects your cloud backup.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(
+                                onClick = {
+                                    onCloudRegister(cloudUsername, cloudPassword)
+                                    cloudPassword = ""
+                                    cloudConfirmPassword = ""
+                                },
+                                enabled = !isCloudBusy && cloudUsername.matches(Regex("[A-Za-z0-9_.-]{4,32}")) && cloudPassword.length >= 12 && cloudPassword == cloudConfirmPassword,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Create BizFlow Account") }
+                            TextButton(onClick = { createCloudAccount = false; cloudPassword = ""; cloudConfirmPassword = "" }) {
+                                Text("I already have an account — Log in")
+                            }
+                        } else {
+                            Button(
+                                onClick = { onCloudLogin(cloudUsername, cloudPassword); cloudPassword = "" },
+                                enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Connect Cloud Account") }
+                            TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") }
+                        }
                     } else {
                         Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
                         HorizontalDivider()
