@@ -36,9 +36,13 @@ import kotlinx.coroutines.launch
         GoodsReceiptEntity::class,
         GoodsReceiptItemEntity::class,
         SupplierReturnEntity::class,
-        SupplierReturnItemEntity::class
+        SupplierReturnItemEntity::class,
+        BankAccountEntity::class,
+        BankLedgerTransactionEntity::class,
+        BankStatementLineEntity::class,
+        BankReconciliationEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -51,6 +55,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
     abstract fun financeDao(): FinanceDao
     abstract fun financialPositionDao(): FinancialPositionDao
     abstract fun businessOperationsDao(): BusinessOperationsDao
+    abstract fun bankLedgerDao(): BankLedgerDao
 
     companion object {
         const val DATABASE_NAME = "alawala_aluminium.db"
@@ -220,6 +225,27 @@ abstract class AlawalaDatabase : RoomDatabase() {
         }
 
         /** Adds a separate, auditable purchase-order and receiving workflow without altering legacy purchases. */
+        /** Adds tenant-scoped bank accounts, ledger entries, statement lines and reconciliation snapshots. */
+        private val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS bank_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL, bankName TEXT NOT NULL, accountName TEXT NOT NULL, maskedAccountNumber TEXT NOT NULL, branch TEXT NOT NULL, currencyCode TEXT NOT NULL, openingBalance REAL NOT NULL, openingBalanceDateMillis INTEGER NOT NULL, isActive INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_accounts_businessId ON bank_accounts(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_accounts_businessId_bankName_accountName ON bank_accounts(businessId, bankName, accountName)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bank_ledger_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL, bankAccountId INTEGER NOT NULL, transactionDateMillis INTEGER NOT NULL, direction TEXT NOT NULL, amount REAL NOT NULL, reference TEXT NOT NULL, description TEXT NOT NULL, sourceType TEXT NOT NULL, sourceId INTEGER, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_ledger_transactions_businessId ON bank_ledger_transactions(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_ledger_transactions_bankAccountId ON bank_ledger_transactions(bankAccountId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_ledger_transactions_businessId_bankAccountId_transactionDateMillis ON bank_ledger_transactions(businessId, bankAccountId, transactionDateMillis)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bank_statement_lines (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL, bankAccountId INTEGER NOT NULL, transactionDateMillis INTEGER NOT NULL, description TEXT NOT NULL, reference TEXT NOT NULL, debit REAL NOT NULL, credit REAL NOT NULL, externalLineKey TEXT NOT NULL, matchedBankTransactionId INTEGER, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_statement_lines_businessId ON bank_statement_lines(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_statement_lines_bankAccountId ON bank_statement_lines(bankAccountId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bank_statement_lines_businessId_bankAccountId_externalLineKey ON bank_statement_lines(businessId, bankAccountId, externalLineKey)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bank_reconciliations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL, bankAccountId INTEGER NOT NULL, statementEndMillis INTEGER NOT NULL, statementClosingBalance REAL NOT NULL, bookBalance REAL NOT NULL, difference REAL NOT NULL, status TEXT NOT NULL, completedAtMillis INTEGER, createdAtMillis INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_reconciliations_businessId ON bank_reconciliations(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_reconciliations_bankAccountId ON bank_reconciliations(bankAccountId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_bank_reconciliations_businessId_bankAccountId_statementEndMillis ON bank_reconciliations(businessId, bankAccountId, statementEndMillis)")
+            }
+        }
+
         private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS purchase_orders (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, orderNumber TEXT NOT NULL, supplierId INTEGER, supplierName TEXT NOT NULL, supplierPhone TEXT NOT NULL, orderDateMillis INTEGER NOT NULL, expectedDateMillis INTEGER, status TEXT NOT NULL, currencyCode TEXT NOT NULL, subtotal REAL NOT NULL, discount REAL NOT NULL, tax REAL NOT NULL, totalAmount REAL NOT NULL, notes TEXT NOT NULL, approvedAtMillis INTEGER, sentAtMillis INTEGER, createdAtMillis INTEGER NOT NULL, updatedAtMillis INTEGER NOT NULL)")
@@ -276,7 +302,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build()
             return instance
         }
