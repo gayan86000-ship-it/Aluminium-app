@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
         BusinessReminderEntity::class,
         AssetEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -154,6 +154,14 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds business-scoped barcode storage; existing stock rows keep a blank barcode. */
+        private val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE inventory_items ADD COLUMN barcode TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_inventory_items_businessId_barcode ON inventory_items(businessId, barcode)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -169,7 +177,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build()
             return instance
         }
