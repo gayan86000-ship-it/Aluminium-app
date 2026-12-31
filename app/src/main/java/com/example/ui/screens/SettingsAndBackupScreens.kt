@@ -144,6 +144,7 @@ fun SettingsScreen(
     onCloudRestore: () -> Unit,
     onCloudEmailBackup: () -> Unit,
     onCloudLogout: () -> Unit,
+    onDeleteCloudAccount: (String) -> Unit,
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -179,7 +180,53 @@ fun SettingsScreen(
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
+    if (showDeleteCloudAccountDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isCloudBusy) {
+                    showDeleteCloudAccountDialog = false
+                    deleteCloudPassword = ""
+                }
+            },
+            title = { Text("Delete BizFlow cloud account?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This permanently deletes the cloud account, cloud backup, payment records, sessions and document QR records. This cannot be undone. Local offline data on this phone will remain.")
+                    OutlinedTextField(
+                        value = deleteCloudPassword,
+                        onValueChange = { deleteCloudPassword = it.take(128) },
+                        label = { Text("Current account password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCloudAccount(deleteCloudPassword)
+                        showDeleteCloudAccountDialog = false
+                        deleteCloudPassword = ""
+                    },
+                    enabled = !isCloudBusy && deleteCloudPassword.isNotBlank()
+                ) { Text("Permanently delete cloud account") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteCloudAccountDialog = false
+                        deleteCloudPassword = ""
+                    },
+                    enabled = !isCloudBusy
+                ) { Text("Cancel") }
+            }
+        )
+    }
+
     var showPinDialog by remember { mutableStateOf(false) }
+    var showDeleteCloudAccountDialog by remember { mutableStateOf(false) }
+    var deleteCloudPassword by remember { mutableStateOf("") }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
     var newBusinessName by remember { mutableStateOf("") }
     var newBusinessPhone by remember { mutableStateOf("") }
@@ -1088,6 +1135,10 @@ fun SettingsScreen(
                             Text("Email Saved Cloud Copy")
                         }
                         TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
+                        TextButton(
+                            onClick = { showDeleteCloudAccountDialog = true },
+                            enabled = !isCloudBusy
+                        ) { Text("Delete BizFlow Cloud Account & Data") }
                     }
                     Text(
                         "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
