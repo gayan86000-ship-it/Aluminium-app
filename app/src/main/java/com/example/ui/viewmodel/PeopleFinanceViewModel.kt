@@ -12,6 +12,9 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.BankAccountEntity
+import com.example.data.local.BankLedgerTransactionEntity
+import com.example.data.local.BankStatementLineEntity
 import com.example.data.local.InventoryItemEntity
 import com.example.data.local.SupplierEntity
 import com.example.data.local.ProjectEntity
@@ -65,6 +68,9 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
 
     val allFinancialPositionItems: StateFlow<List<FinancialPositionItemEntity>> =
         repository.allFinancialPositionItems.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allBankAccounts: StateFlow<List<BankAccountEntity>> =
+        repository.allBankAccounts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allFinanceTransactions: StateFlow<List<FinanceTransactionEntity>> =
         repository.allFinanceTransactions
@@ -404,6 +410,42 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         viewModelScope.launch {
             repository.deleteFinanceTransaction(tx)
             _message.value = "Transaction deleted."
+        }
+    }
+
+    fun saveBankAccount(item: BankAccountEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveBankAccount(item).onSuccess {
+                _message.value = "Bank account saved."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Unable to save bank account." }
+        }
+    }
+
+    fun recordBankTransaction(item: BankLedgerTransactionEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.recordBankTransaction(item).onSuccess {
+                _message.value = "Bank transaction recorded."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Unable to record bank transaction." }
+        }
+    }
+
+    fun importBankStatementLines(accountId: Long, lines: List<BankStatementLineEntity>, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.importBankStatementLines(accountId, lines).onSuccess {
+                _message.value = "$it statement rows imported."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Statement import failed." }
+        }
+    }
+
+    fun reconcileBankAccount(accountId: Long, statementEndMillis: Long, closingBalance: Double, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.createBankReconciliation(accountId, statementEndMillis, closingBalance).onSuccess {
+                _message.value = "Reconciliation saved. A non-zero difference remains open for review."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Reconciliation failed." }
         }
     }
 
