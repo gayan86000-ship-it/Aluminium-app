@@ -440,7 +440,7 @@ fun AppNavigation(
                     }
                 } else if (isWorkspaceRoute && useNavigationRail) {
                     NavigationRail {
-                        mainTabs.forEach { tab ->
+                        (mainTabs + mobileMoreTabs.filter { it.route != Routes.SETTINGS }).forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                             NavigationRailItem(
                                 selected = selected,
