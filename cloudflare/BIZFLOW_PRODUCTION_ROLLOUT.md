@@ -4,7 +4,7 @@
 
 - Worker: `bizflow-erp-production-api`
 - HTTPS endpoint: https://bizflow-erp-production-api.gayan86000.workers.dev
-- Worker deployment: `4fb642278c6c4edbb2e0c4b53115e13b`
+- Worker deployment: `ec98feebfb914d2e91fa6f079175386b`
 - D1 database: `bizflow-erp-production`
 - D1 database ID: `09f5e7c2-d058-4fb1-bcb6-9417bf95c203`
 - Primary placement: APAC; read replication: automatic.
