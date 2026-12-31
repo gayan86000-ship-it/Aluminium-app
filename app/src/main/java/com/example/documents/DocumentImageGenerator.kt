@@ -16,6 +16,8 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.PaymentStatus
 import com.example.data.local.QuotationWithDetails
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
 import com.example.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,7 +48,8 @@ class DocumentImageGenerator(private val context: Context) {
     suspend fun generateInvoiceJpg(
         invoiceWithDetails: InvoiceWithDetails,
         profile: BusinessProfileEntity,
-        design: DocumentDesign = DocumentDesign.Default
+        design: DocumentDesign = DocumentDesign.Default,
+        verificationUrl: String? = null
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -226,6 +229,7 @@ class DocumentImageGenerator(private val context: Context) {
             y = rect.bottom + 16f
         }
 
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 250f) }
         drawBottomFooter(canvas, profile, totalHeight.toFloat())
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
@@ -295,7 +299,7 @@ class DocumentImageGenerator(private val context: Context) {
             28f + (summaryLines.size * 38f) + 74f +
             (termsLayout?.let { it.height + 44f } ?: 0f) +
             96f
-            ).toInt().coerceAtLeast(880)
+            ).toInt().coerceAtLeast(880) + if (verificationUrl.isNullOrBlank()) 0 else 260
 
         val bitmap = Bitmap.createBitmap(IMG_WIDTH, totalHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -388,6 +392,7 @@ class DocumentImageGenerator(private val context: Context) {
             canvas.restore()
         }
 
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 250f) }
         drawBottomFooter(canvas, profile, totalHeight.toFloat())
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
@@ -400,6 +405,18 @@ class DocumentImageGenerator(private val context: Context) {
         } finally {
             activeDesign.set(previousDesign)
         }
+    }
+
+    private fun drawQrBlock(canvas: Canvas, url: String, top: Float) {
+        val qr = DocumentQrCode.createBitmap(url, 200)
+        val x = IMG_WIDTH - PAD_X - 220f
+        canvas.drawRoundRect(RectF(x - 12f, top - 8f, IMG_WIDTH - PAD_X + 12f, top + 232f), 12f, 12f, fillPaint(Color.WHITE))
+        canvas.drawRoundRect(RectF(x - 12f, top - 8f, IMG_WIDTH - PAD_X + 12f, top + 232f), 12f, 12f, strokePaint(COLOR_BORDER, 2f))
+        canvas.drawBitmap(qr, null, RectF(x, top, x + 200f, top + 200f), Paint(Paint.ANTI_ALIAS_FLAG))
+        qr.recycle()
+        val p = textPaint(15f, COLOR_MUTED, bold = true)
+        val label = "SCAN TO VERIFY"
+        canvas.drawText(label, x + (200f - p.measureText(label)) / 2f, top + 220f, p)
     }
 
     private fun drawHeader(
