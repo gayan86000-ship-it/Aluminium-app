@@ -59,8 +59,8 @@ fun CloudAccountGateScreen(
 
     val validUsername = username.trim().matches(Regex("[A-Za-z0-9_.-]{4,32}"))
     val validPassword = password.length >= 12
-    val canSubmit = !busy && validUsername && validPassword &&
-        (!registering || password == confirmPassword)
+    val canSubmit = !busy && validUsername && password.isNotEmpty() &&
+        (!registering || (validPassword && password == confirmPassword))
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
