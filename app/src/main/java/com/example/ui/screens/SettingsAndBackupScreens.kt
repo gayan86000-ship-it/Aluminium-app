@@ -170,6 +170,7 @@ fun SettingsScreen(
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     var showAdminAuditEvents by remember { mutableStateOf(false) }
+    var showAdvancedCloudSettings by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
@@ -793,21 +794,38 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = backendUrl,
-                        onValueChange = { backendUrl = it },
-                        label = { Text("Cloud API URL (HTTPS)") },
-                        singleLine = true,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Connection status", fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { showAdvancedCloudSettings = !showAdvancedCloudSettings }) {
+                            Text(if (showAdvancedCloudSettings) "Hide advanced" else "Advanced")
+                        }
+                    }
+                    Button(
+                        onClick = onCheckConnectivity,
+                        enabled = !isCheckingSync && !isCloudBusy,
                         modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        "Cloud connection details. Changing the API address disconnects the current cloud session.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onSaveBackendUrl(backendUrl) }, modifier = Modifier.weight(1f)) { Text("Save URL") }
-                        Button(onClick = onCheckConnectivity, enabled = !isCheckingSync && !isCloudBusy, modifier = Modifier.weight(1f)) { Text("Check API") }
+                    ) { Text("Check Cloud Connection") }
+                    if (showAdvancedCloudSettings) {
+                        OutlinedTextField(
+                            value = backendUrl,
+                            onValueChange = { backendUrl = it },
+                            label = { Text("Cloud API URL (HTTPS)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Changing and saving the API address disconnects the current cloud session. Only change this when instructed by support.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { onSaveBackendUrl(backendUrl) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Save API Address") }
                     }
                     if (isCheckingSync || isCloudBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     syncReport?.let { rep ->
@@ -985,7 +1003,7 @@ fun SettingsScreen(
 
         // App update checker (release APKs are published by the GitHub Actions workflow)
         item {
-            var updateMessage by remember { mutableStateOf("Check for the newest Alawala Aluminium app version.") }
+            var updateMessage by remember { mutableStateOf("Check for the newest BizFlow ERP version.") }
             var checkingUpdate by remember { mutableStateOf(false) }
             var downloadStarted by remember { mutableStateOf(false) }
             val updateScope = rememberCoroutineScope()
@@ -1033,7 +1051,7 @@ fun SettingsScreen(
                                         updateMessage = "Version $latest found. Downloading automatically..."
                                         runCatching {
                                             val request = DownloadManager.Request(Uri.parse(apk))
-                                                .setTitle("Alawala Aluminium update")
+                                                .setTitle("BizFlow ERP update")
                                                 .setDescription("Downloading version $latest")
                                                 .setMimeType("application/vnd.android.package-archive")
                                                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
