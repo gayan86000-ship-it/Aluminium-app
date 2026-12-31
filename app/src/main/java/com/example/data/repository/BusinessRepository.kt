@@ -911,6 +911,9 @@ class BusinessRepository(
     val allBankAccounts: Flow<List<BankAccountEntity>> =
         preferences.preferencesFlow.flatMapLatest { db.bankLedgerDao().observeAccounts(it.activeBusinessId) }
 
+    val allBankTransactions: Flow<List<BankLedgerTransactionEntity>> =
+        preferences.preferencesFlow.flatMapLatest { db.bankLedgerDao().observeAllTransactions(it.activeBusinessId) }
+
     suspend fun saveBankAccount(account: BankAccountEntity): Result<Long> = runCatching {
         require(account.bankName.isNotBlank() && account.accountName.isNotBlank()) { "Bank and account names are required." }
         require(account.currencyCode in setOf("LKR", "USD", "INR")) { "Unsupported bank account currency." }
