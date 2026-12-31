@@ -107,6 +107,8 @@ fun BusinessOperationsScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
+    var barcodeScanPurpose by remember { mutableStateOf("CREATE") }
+    var scannedBarcodeLookup by remember { mutableStateOf<String?>(null) }
 
     fun resetForm(type: String) {
         dialog = type
@@ -153,16 +155,25 @@ fun BusinessOperationsScreen(
                 OperationsSection.JOB_COSTS -> "Project costs and profit"
                 OperationsSection.REMINDERS -> "Work calendar and reminders"
             }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Button(onClick = {
-                resetForm(when(section) {
-                    OperationsSection.STOCK -> "stock"
-                    OperationsSection.PROJECTS -> "project"
-                    OperationsSection.SUPPLIERS -> "supplier"
-                    OperationsSection.PURCHASES -> "purchase"
-                    OperationsSection.JOB_COSTS -> "cost"
-                    OperationsSection.REMINDERS -> "reminder"
-                })
-            }, enabled = !readOnly) { Text("Add") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (section == OperationsSection.STOCK) {
+                    OutlinedButton(onClick = {
+                        barcodeScanPurpose = "LOOKUP"
+                        showBarcodeScanner = true
+                    }) { Text("Scan to find") }
+                }
+                Button(onClick = {
+                    barcodeScanPurpose = "CREATE"
+                    resetForm(when(section) {
+                        OperationsSection.STOCK -> "stock"
+                        OperationsSection.PROJECTS -> "project"
+                        OperationsSection.SUPPLIERS -> "supplier"
+                        OperationsSection.PURCHASES -> "purchase"
+                        OperationsSection.JOB_COSTS -> "cost"
+                        OperationsSection.REMINDERS -> "reminder"
+                    })
+                }, enabled = !readOnly) { Text("Add") }
+            }
         }
 
         LazyColumn(
@@ -172,8 +183,24 @@ fun BusinessOperationsScreen(
         ) {
             when (section) {
                 OperationsSection.STOCK -> {
-                    if (inventory.isEmpty()) item { EmptyOperationsCard("No stock items yet. Add aluminium, glass, accessories and other materials.") }
-                    items(inventory, key = { it.id }) { item ->
+                    val visibleInventory = scannedBarcodeLookup?.let { code ->
+                        inventory.filter { it.barcode.equals(code, ignoreCase = true) || it.sku.equals(code, ignoreCase = true) }
+                    } ?: inventory
+                    if (!scannedBarcodeLookup.isNullOrBlank()) {
+                        item {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Scanned code: $scannedBarcodeLookup")
+                                TextButton(onClick = { scannedBarcodeLookup = null }) { Text("Clear scan") }
+                            }
+                        }
+                    }
+                    if (visibleInventory.isEmpty()) item {
+                        EmptyOperationsCard(
+                            if (scannedBarcodeLookup.isNullOrBlank()) "No stock items yet. Add aluminium, glass, accessories and other materials."
+                            else "No stock item matches this barcode or SKU. You can add it as a new item."
+                        )
+                    }
+                    items(visibleInventory, key = { it.id }) { item ->
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(item.name, fontWeight = FontWeight.Bold)
@@ -306,7 +333,10 @@ fun BusinessOperationsScreen(
 
     if (showBarcodeScanner) {
         BarcodeScannerDialog(
-            onBarcodeDetected = { value -> barcode = value; showBarcodeScanner = false },
+            onBarcodeDetected = { value ->
+                if (barcodeScanPurpose == "CREATE") barcode = value else scannedBarcodeLookup = value
+                showBarcodeScanner = false
+            },
             onDismiss = { showBarcodeScanner = false }
         )
     }
