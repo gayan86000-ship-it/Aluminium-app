@@ -248,6 +248,7 @@ fun AppNavigation(
     val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
     val allBankAccounts by peopleFinanceViewModel.allBankAccounts.collectAsStateWithLifecycle()
     val allBankTransactions by peopleFinanceViewModel.allBankTransactions.collectAsStateWithLifecycle()
+    val allBankStatementLines by peopleFinanceViewModel.allBankStatementLines.collectAsStateWithLifecycle()
 
     val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
     val allInventoryMovements by peopleFinanceViewModel.allInventoryMovements.collectAsStateWithLifecycle()
@@ -678,8 +679,11 @@ fun AppNavigation(
                             BankLedgerScreen(
                                 accounts = allBankAccounts,
                                 transactions = allBankTransactions,
+                                statementLines = allBankStatementLines,
                                 onSaveAccount = { peopleFinanceViewModel.saveBankAccount(it) },
                                 onRecordTransaction = { peopleFinanceViewModel.recordBankTransaction(it) },
+                                onAddStatementLine = { id, line -> peopleFinanceViewModel.importBankStatementLines(id, listOf(line)) },
+                                onMatchStatementLine = { lineId, transactionId -> peopleFinanceViewModel.matchBankStatementLine(lineId, transactionId) },
                                 onReconcile = { id, endMillis, balance -> peopleFinanceViewModel.reconcileBankAccount(id, endMillis, balance) },
                                 onBack = { navController.popBackStack() }
                             )
