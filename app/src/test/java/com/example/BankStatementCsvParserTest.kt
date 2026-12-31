@@ -67,4 +67,14 @@ class BankStatementCsvParserTest {
             BankStatementCsvParser.parse(csv, 1, 1, mapping)
         }
     }
+
+    @Test
+    fun `parses decimal comma amount format`() {
+        val csv = "Date,Description,Reference,Debit,Credit\n2026-12-01,Deposit,REF,,1234,56"
+        // This CSV uses a comma delimiter, so decimal-comma values must be quoted.
+        val quoted = "Date,Description,Reference,Debit,Credit\n2026-12-01,Deposit,REF,,\"1234,56\""
+        val result = BankStatementCsvParser.parse(quoted, 1, 1, mapping, ZoneOffset.UTC)
+        assertEquals(1234.56, result.lines.single().credit, 0.001)
+    }
+
 }
