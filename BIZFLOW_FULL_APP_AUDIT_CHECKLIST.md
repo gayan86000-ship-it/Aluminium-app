@@ -1,0 +1,164 @@
+# BizFlow ERP — Full Application Audit & Completion Checklist
+
+**Audit date:** 2026-12-31  
+**Audited branch:** `feature/multi-business-system`  
+**Audited head before checklist commit:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
+**Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
+
+## Audit status and safety
+- [x] Reviewed repository tree, product/roadmap documents, Android manifest and Gradle configuration.
+- [x] Reviewed Room entities, DAOs, repositories, backup/restore, sync gateway, entitlement rules, navigation and key screen implementations.
+- [x] Reviewed available unit/instrumentation test inventory and GitHub Actions state.
+- [ ] Complete interactive testing on real Android phones/tablets and end-to-end workflows.
+- [ ] Refresh the older `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema; its recorded revision is stale.
+- [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
+
+**Evidence found at audit time:** Room schema version 8; the existing application ID and database name are retained. Most business-owned entities now carry `businessId`, but DAOs still expose unscoped list/get/delete methods. Camera permission is absent from AndroidManifest; CameraX versions exist in the version catalog but app dependencies are commented out. Current stock has a barcode field from the initial milestone, but no camera scanning/label workflow. Purchases exist, but a separate PO lifecycle is not present. Bank accounts and reconciliation are not yet modeled as proper linked entities. In-app legal text exists, but public privacy policy and Play compliance remain open. CI for the audited head was still running, not verified.
+
+## P0 — Data safety, tenant isolation and release blockers
+- [ ] Inventory every entity/table and classify business-owned, child-owned, account-owned and global data.
+- [ ] Audit every DAO query, insert, update and delete; remove or strictly isolate unscoped methods from customer-facing paths.
+- [ ] Enforce active-business ownership for detail screens, search, dropdowns, document numbering, payment links, attendance, payroll, assets, stock, purchases, projects, reminders, reports, exports, backups and sync.
+- [ ] Validate parent-child ownership in transactions (invoice↔items/payments, quotation↔items, employee↔attendance, project↔costs, purchase↔items, stock item↔movements).
+- [ ] Prevent cross-business ID references and duplicate business-scoped document numbers/barcodes.
+- [ ] Add tests proving Business A cannot read, update, delete, attach, export, back up or restore Business B records.
+- [ ] Test fresh install and every supported Room migration path, including v7→v8 barcode migration, with realistic existing Alawala records.
+- [ ] Verify migration preserves package ID `com.aistudio.alawalaaluminium.mzkqrw.migrated`, database `alawala_aluminium.db`, Alawala business ID 1 and all historical records.
+- [ ] Make backup export scope explicit (active business vs all businesses); ensure metadata, relationships and logos are correct for each business.
+- [ ] Validate backup JSON fully before restore; reject malformed, duplicate, foreign-tenant and broken parent-child references without partially overwriting data.
+- [ ] Test legacy backup compatibility, multi-business round-trip counts, interrupted restore recovery and large backup files.
+- [ ] Audit cloud API authentication, authorization, session expiry/revocation, rate limiting, replay protection and tenant scoping on every endpoint.
+- [ ] Test sync conflict resolution, concurrent edits, offline queues, retries, idempotency and no cross-tenant overwrite.
+- [ ] Protect credentials and tokens using Android secure storage; review PIN hashing, lockout, reset and biometric/device security options.
+- [ ] Run dependency, secret, network-security, exported-component, file-provider and permission audits.
+
+## P1 — Core sales and document workflows
+- [ ] Invoice create/edit/duplicate/delete/preview/history and automatic numbering are correct per business and financial year.
+- [ ] Quotation create/edit/duplicate/delete/convert-to-invoice/history and automatic numbering are correct per business.
+- [ ] Validate required fields, dates, quantities, prices, decimals, discounts, tax, rounding and negative/zero values.
+- [ ] Keep the requested compact line-item order: Item | area | qty | unit | price | line total; verify on narrow phones and larger screens.
+- [ ] Customer selection, new-customer creation, customer balances and document history stay business-scoped.
+- [ ] Invoice payment receipts support partial payments, multiple payments, edits/reversals and accurate remaining balances.
+- [ ] Add credit notes, refunds, void/cancel flows and audit trail where required; do not silently delete issued financial records.
+- [ ] Add a proper receipt/payment voucher and supplier payment voucher workflow.
+- [ ] Add QR codes to Invoice, Quotation and Purchase Order print/PDF/JPG; use privacy-safe opaque signed tokens and in-app verification.
+- [ ] Ensure QR stays stable across reprints, does not disclose private customer/financial details and handles offline verification.
+- [ ] Add business-specific document design for Invoice, Quotation and Reports: templates, colors, font scale, spacing, preview, save/reset.
+- [ ] Verify chosen designs render consistently in PDF and JPG, with readable contrast and page breaks.
+- [ ] Test long names, Sinhala/Tamil text, many line items, multi-page documents, signatures, logos and bank details.
+- [ ] Verify WhatsApp/share sheet behavior, attachment permissions, filenames and message preview; never auto-send.
+- [ ] Confirm Free/Premium sharing and export restrictions are enforced in both UI and underlying action paths.
+
+## P1 — Customers, suppliers, finance and banking
+- [ ] Customer ledger: invoices, receipts, credits, opening balance, outstanding amount and customer statement.
+- [ ] Supplier ledger: purchases, supplier payments, returns, credits, opening balance and supplier statement.
+- [ ] Cash account: opening balance, cash receipts/payments, transfers and closing balance reconciliation.
+- [ ] Implement proper bank-account records (bank, account name, masked account number, branch, currency, opening balance/date, status).
+- [ ] Link each bank transaction to a specific bank account; do not infer account from a generic “Bank” payment method.
+- [ ] Implement bank statement import/manual entry, matching, unmatched entries, reconciliation difference and reconciliation history.
+- [ ] Validate income/expense categories, suggestions, custom categories, recurring entries and attachments.
+- [ ] Ensure finance transaction edits/deletes correctly update linked balances and reports.
+- [ ] Test P&L, balance sheet, cash flow, receivables, payables, tax and opening-balance calculations against known examples.
+- [ ] Verify exactly USD, LKR and INR support, including Indian digit grouping (12,34,567.89), decimal precision and currency symbols.
+- [ ] Verify exchange-rate handling is explicit if multi-currency transactions are allowed; never silently mix currencies in totals.
+
+## P1 — Stock, purchasing and barcode/QR
+- [ ] Finish barcode field migration, uniqueness and backup/sync coverage for each business.
+- [ ] Add offline barcode generation, camera scanning, permission rationale, torch, scan debounce and manual fallback.
+- [ ] Support keyboard-wedge USB/Bluetooth scanners and common EAN/UPC/Code 128/Code 39 formats.
+- [ ] Add barcode label preview, print/share, SKU, item name and price.
+- [ ] Scan to find/select items in Stock, Invoice, Quotation and Purchase Order without cross-business lookup.
+- [ ] Implement stock ledger for opening balances, receipts, sales/issues, usage, returns, adjustments and transfers.
+- [ ] Calculate on-hand from movements; prevent negative stock unless a documented per-business policy allows it.
+- [ ] Add optional warehouses/locations, transfer validation and per-location balances.
+- [ ] Add reorder levels, low/out-of-stock alerts, stock valuation, average-cost method and movement history.
+- [ ] Add configurable units and safe conversions (pcs, length, area, weight, packs).
+- [ ] Add optional batch/serial/expiry tracking where relevant.
+- [ ] Implement Purchase Order lifecycle: draft, approved, sent, partially received, received, cancelled.
+- [ ] Support partial receiving, rejected/damaged quantities, goods-received notes and supplier returns.
+- [ ] Ensure PO receipt creates stock and payable entries exactly once; preserve existing purchase history without double counting.
+- [ ] Add stock and purchasing reports with date/item/category/supplier/location filters.
+
+## P1 — Operations, payroll and assets
+- [ ] Projects/jobs: customer links, status, milestones, budgets, material usage and job costing.
+- [ ] Link stock usage to project/job costs exactly once and prevent negative inventory.
+- [ ] Employee records, attendance, overtime, advances, payments and payroll calculations are business-scoped.
+- [ ] Validate attendance duplicate prevention, date/time-zone behavior and payroll period boundaries.
+- [ ] Confirm country-specific payroll/tax rules are configurable and not presented as legal calculations without validation.
+- [ ] Asset register: ownership, purchase date/cost, location, condition, depreciation method, disposals and audit history.
+- [ ] Reminders: due date/time, snooze, done, overdue state, notification permission, reboot rescheduling and duplicate alarm handling.
+- [ ] Ensure operational modules remain discoverable in the More/Modules area without overcrowding the primary navigation.
+
+## P1 — Reports, dashboard and exports
+- [ ] Dashboard totals are calculated from real active-business data only and reconcile with source ledgers.
+- [ ] Verify date ranges, month/year boundaries, financial year, timezone, filters and empty states.
+- [ ] Add separate report calculations for sales, purchases, profit/loss, cash flow, receivables, payables, stock, projects, payroll, assets and tax.
+- [ ] Validate every report against independently calculated sample datasets.
+- [ ] PDF export handles all rows and page breaks; JPG export clearly indicates any row limit; CSV exports all rows with correct escaping and UTF-8.
+- [ ] Enforce Free PDF-only reports; Premium JPG/CSV only when server-verified entitlement allows.
+- [ ] Verify report branding, currency, business logo and design settings are isolated per business.
+- [ ] Add loading, empty, error, retry and large-data performance handling.
+
+## P1 — Settings, onboarding, localization and usability
+- [ ] First-run onboarding: business name/type, currency, language and optional profile fields with skip paths.
+- [ ] Business switcher shows the active business clearly and refreshes every screen/state safely after switching.
+- [ ] Verify exactly three supported app languages: Sinhala, English and Tamil; remove unsupported language choices.
+- [ ] Complete translations for every screen, dialog, validation message, notification, PDF/JPG and legal page; no mixed-language leftovers.
+- [ ] Verify Sinhala/Tamil font shaping, line wrapping, date and number formatting.
+- [ ] Consistent SAP Fiori-inspired design across all screens, phone/tablet layouts, bottom navigation, back behavior and keyboard handling.
+- [ ] Add global search where useful, contextual help, first-use guidance and clear error messages.
+- [ ] Add accessibility checks: screen reader labels, touch target sizes, contrast, font scaling and keyboard navigation.
+- [ ] Verify app PIN lock, auto-lock timeout, lock screen privacy and safe PIN change/reset.
+
+## P1 — Backup, account, support and subscriptions
+- [ ] Verify manual backup/restore and email backup end-to-end, including attachment/file size, network failure and duplicate backup handling.
+- [ ] Verify Google Drive authorization, token expiry/revocation and backup file replacement/recovery.
+- [ ] Add backup version migration, checksum/integrity validation, encryption-at-rest policy and clear restore confirmation.
+- [ ] Complete account registration, email verification, login, logout, password recovery, session revocation and account deletion.
+- [ ] Add account data export and deletion workflow, including cloud data deletion and lawful retention explanation.
+- [ ] Verify 7-day all-feature trial uses trusted server time and expires to Free without deleting data.
+- [ ] Verify Free limit is 20 invoices/year and 20 quotations/year separately; reset on Jan 1; no WhatsApp share; PDF reports only.
+- [ ] Verify Premium prices everywhere: LKR 999/month, first 100 eligible customers LKR 499/month, LKR 10,000/year. Resolve stale conflicting product documentation before launch.
+- [ ] Confirm Premium activation only from server-verified owner-approved payment; test pending/approved/rejected/refund/expiry paths.
+- [ ] Keep bank-transfer/manual approval as current approved payment model; do not enable a gateway or automatic recurring billing without a separate decision.
+- [ ] Add Help & Support, FAQ, issue reporting and owner-approved support contact without exposing private data.
+- [ ] Add privacy-conscious diagnostics only after consent, redaction, retention and access controls are defined.
+
+## P0 — Google Play and legal release readiness
+- [ ] Publish a public HTTPS Privacy Policy page and make it accessible from Play listing and app.
+- [ ] Finalize legal operator identity, address, contact and support channels.
+- [ ] Complete Data Safety form from actual SDK/network/data flows; audit every Android permission.
+- [ ] Review `REQUEST_INSTALL_PACKAGES` permission necessity and Play policy eligibility; remove if not required.
+- [ ] Add camera permission only with a clear scanner feature and runtime consent; explain use and avoid unrelated media access.
+- [ ] Implement and test in-app and external account deletion before public account creation.
+- [ ] Confirm Play Billing policy for paid digital features and subscription/payment approach before publishing.
+- [ ] Complete target audience, content rating, ads declaration, app access/reviewer instructions and store listing.
+- [ ] Verify target API, AAB, stable signing, upgrade compatibility, app links/deep links and release build minification/security.
+- [ ] Complete internal/closed testing and account-specific Play Console requirements; verify exact tester/device/package constraints.
+- [ ] Run Play pre-launch report, crash/ANR review, accessibility and privacy checks.
+- [ ] Do not publish or deploy until separately authorized and every release gate is evidenced.
+
+## P2 — Engineering quality and operational readiness
+- [ ] Add Room schema export and automated migration tests for all supported versions.
+- [ ] Add repository/DAO integration tests for tenant isolation and transactional consistency.
+- [ ] Add UI tests for invoice, quotation, customer, finance, stock, PO, reports and backup flows.
+- [ ] Add property-based tests for money rounding, quantity conversions, stock ledger and document numbering.
+- [ ] Add performance tests for large histories, search, reports, backup and sync.
+- [ ] Add crash monitoring, structured redacted logs, correlation IDs and safe user-facing error reporting.
+- [ ] Verify offline operation and reconnect recovery for every supported workflow.
+- [ ] Verify Android OS versions, low-memory devices, tablet layouts and accessibility settings.
+- [ ] Verify CI validation and APK build on the exact final commit; keep artifacts and test reports.
+- [ ] Keep roadmap, completion tracker, data-isolation audit, pricing docs and legal checklist consistent with actual owner decisions.
+
+## Audit findings requiring immediate follow-up
+1. **Tenant safety:** businessId exists on current business-owned entities, but DAO still exposes unscoped list/get/delete and broad delete-all methods. Audit all callers and enforce scope.
+2. **Barcode readiness:** barcode field exists in stock data/form; Android manifest has no CAMERA permission and CameraX dependencies are not enabled in the app module.
+3. **Purchasing:** existing purchases are not a full Purchase Order/partial receiving workflow.
+4. **Banking:** current bank opening-balance UI stores a generic financial-position item; it is not a multi-account ledger or bank reconciliation system.
+5. **Document design:** a separate design specification exists; full user-controlled Invoice/Quotation/Report design still needs end-to-end verification.
+6. **Legal/Play:** in-app Terms/Privacy text exists, but public Privacy Policy, account deletion, Data Safety, permissions and payment-policy review remain open.
+7. **Documentation drift:** some product documents contain outdated language and pricing. Reconcile them to the current approved three languages, three currencies, Free limits and Premium pricing.
+8. **Verification:** at audit time the validation and APK workflows for the audited head were still running; do not record success until they complete.
+
+## Completion rule
+A checkbox may be marked complete only when implementation exists, relevant automated tests pass, the workflow succeeds on the exact commit, and required runtime/integration checks are evidenced. A build alone does not prove business correctness. Preserve all existing data and never merge, deploy or publish without separate authorization.
