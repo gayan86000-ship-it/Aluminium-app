@@ -470,28 +470,47 @@ fun AppNavigation(
                         .weight(1f)
                         .fillMaxSize()
                 ) {
-                    if (isMainTabRoute && useDesktopNavigation) {
-                        Row(
+                    // SAP Fiori-inspired shell bar: persistent BizFlow identity on every screen.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = if (useDesktopNavigation) 24.dp else 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.bizflow_logo),
+                            contentDescription = "BizFlow logo",
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(horizontal = 24.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = mainTabs.firstOrNull { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }?.label ?: "Workspace",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                                .width(34.dp)
+                                .height(34.dp)
+                        )
+                        Text(
+                            text = "BizFlow",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            modifier = Modifier.padding(start = 9.dp)
+                        )
+                        Text(
+                            text = "ERP",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 5.dp, top = 5.dp)
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (maxWidth >= 600.dp) {
                             Text(
                                 text = profile.businessName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        HorizontalDivider()
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
