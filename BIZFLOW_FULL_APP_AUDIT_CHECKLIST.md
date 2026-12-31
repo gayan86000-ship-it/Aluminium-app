@@ -2,7 +2,8 @@
 
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
-**Audited head before checklist commit:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
+**Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
+**Latest source review:** `bddee6ccc160dd8165d17e0b36f65d25597cc798`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -10,7 +11,7 @@
 - [x] Reviewed Room entities, DAOs, repositories, backup/restore, sync gateway, entitlement rules, navigation and key screen implementations.
 - [x] Reviewed available unit/instrumentation test inventory and GitHub Actions state.
 - [ ] Complete interactive testing on real Android phones/tablets and end-to-end workflows.
-- [ ] Refresh the older `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema; its recorded revision is stale.
+- [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
 **Evidence found at audit time:** Room schema version 8; the existing application ID and database name are retained. Most business-owned entities now carry `businessId`, but DAOs still expose unscoped list/get/delete methods. Camera permission is absent from AndroidManifest; CameraX versions exist in the version catalog but app dependencies are commented out. Current stock has a barcode field from the initial milestone, but no camera scanning/label workflow. Purchases exist, but a separate PO lifecycle is not present. Bank accounts and reconciliation are not yet modeled as proper linked entities. In-app legal text exists, but public privacy policy and Play compliance remain open. CI for the audited head was still running, not verified.
@@ -151,7 +152,7 @@
 - [ ] Keep roadmap, completion tracker, data-isolation audit, pricing docs and legal checklist consistent with actual owner decisions.
 
 ## Audit findings requiring immediate follow-up
-1. **Tenant safety:** businessId exists on current business-owned entities, but DAO still exposes unscoped list/get/delete and broad delete-all methods. Audit all callers and enforce scope.
+1. **Tenant safety:** businessId exists on all current business-owned entities. Reviewed unscoped per-record detail/delete methods were removed or replaced with business-scoped methods. Unscoped all-record reads remain for whole-dataset backup export and broad delete-all methods remain for restore; restrict callers and complete integration tests.
 2. **Barcode readiness:** barcode field exists in stock data/form; Android manifest has no CAMERA permission and CameraX dependencies are not enabled in the app module.
 3. **Purchasing:** existing purchases are not a full Purchase Order/partial receiving workflow.
 4. **Banking:** current bank opening-balance UI stores a generic financial-position item; it is not a multi-account ledger or bank reconciliation system.
@@ -162,3 +163,15 @@
 
 ## Completion rule
 A checkbox may be marked complete only when implementation exists, relevant automated tests pass, the workflow succeeds on the exact commit, and required runtime/integration checks are evidenced. A build alone does not prove business correctness. Preserve all existing data and never merge, deploy or publish without separate authorization.
+
+
+## 2026-12-31 progress — P0 tenant and restore checks
+
+- [x] Added invoice, quotation and financial-position deletion regression tests proving an active business cannot delete another business's row.
+- [x] Added restore validator regression tests rejecting a cross-business invoice-item parent link and a backup missing original Alawala profile ID 1.
+- [x] Removed the audited unused unscoped per-record DAO lookup/delete surface; the financial-position delete now requires record ID plus business ID.
+- [x] Updated the data-isolation audit to distinguish whole-dataset backup reads from customer-facing scoped reads.
+- [ ] Await exact-head CI for the regression test commit; no pass is claimed until both validation and APK workflows complete.
+- [ ] Continue migration tests, restore round-trip tests, full repository/screen/worker caller audit and real-device verification.
+
+Important: backup export remains all-business by design. The app must communicate that scope and must not reuse those all-record DAO reads for an active-business-only export. Restore validation executes before the database transaction and the transaction replaces the full dataset atomically; end-to-end recovery tests are still required.
