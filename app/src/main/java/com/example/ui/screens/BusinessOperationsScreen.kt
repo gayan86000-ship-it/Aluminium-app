@@ -44,13 +44,22 @@ import com.example.data.local.ProjectCostEntity
 import com.example.data.local.ProjectEntity
 import com.example.data.local.PurchaseEntity
 import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
+import com.example.data.local.PurchaseOrderStatus
+import com.example.data.local.GoodsReceiptEntity
+import com.example.data.local.GoodsReceiptItemEntity
+import com.example.data.local.GoodsReceiptStatus
+import com.example.data.local.SupplierReturnEntity
+import com.example.data.local.SupplierReturnItemEntity
+import com.example.data.local.SupplierReturnStatus
 import com.example.data.local.SupplierEntity
 import com.example.util.Formatters
 import java.time.LocalDate
 
 private enum class OperationsSection(val label: String) {
     STOCK("Stock"), STOCK_LEDGER("Stock Ledger"), PROJECTS("Projects"), SUPPLIERS("Suppliers"),
-    PURCHASES("Purchases"), JOB_COSTS("Job Costs"), REMINDERS("Reminders")
+    PURCHASES("Purchases"), PURCHASE_ORDERS("Purchase Orders"), GOODS_RECEIPTS("Goods Receipts"), SUPPLIER_RETURNS("Supplier Returns"), JOB_COSTS("Job Costs"), REMINDERS("Reminders")
 }
 
 @Composable
@@ -60,6 +69,12 @@ fun BusinessOperationsScreen(
     suppliers: List<SupplierEntity>,
     purchases: List<PurchaseEntity>,
     inventoryMovements: List<InventoryMovementEntity> = emptyList(),
+    purchaseOrders: List<PurchaseOrderEntity> = emptyList(),
+    purchaseOrderItems: List<PurchaseOrderItemEntity> = emptyList(),
+    goodsReceipts: List<GoodsReceiptEntity> = emptyList(),
+    goodsReceiptItems: List<GoodsReceiptItemEntity> = emptyList(),
+    supplierReturns: List<SupplierReturnEntity> = emptyList(),
+    supplierReturnItems: List<SupplierReturnItemEntity> = emptyList(),
     costs: List<ProjectCostEntity>,
     reminders: List<BusinessReminderEntity>,
     currencyCode: String,
@@ -71,6 +86,10 @@ fun BusinessOperationsScreen(
     onSaveSupplier: (SupplierEntity) -> Unit,
     onDeleteSupplier: (Long) -> Unit,
     onSavePurchase: (PurchaseEntity, List<PurchaseItemEntity>) -> Unit,
+    onSavePurchaseOrder: (PurchaseOrderEntity, List<PurchaseOrderItemEntity>) -> Unit,
+    onTransitionPurchaseOrder: (Long, String) -> Unit,
+    onPostGoodsReceipt: (GoodsReceiptEntity, List<GoodsReceiptItemEntity>) -> Unit,
+    onPostSupplierReturn: (SupplierReturnEntity, List<SupplierReturnItemEntity>) -> Unit,
     onRecordSupplierPayment: (Long, Double) -> Unit,
     onSaveCost: (ProjectCostEntity) -> Unit,
     onDeleteCost: (Long) -> Unit,
@@ -110,6 +129,22 @@ fun BusinessOperationsScreen(
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var barcodeScanPurpose by remember { mutableStateOf("CREATE") }
     var scannedBarcodeLookup by remember { mutableStateOf<String?>(null) }
+    var poDescription by remember { mutableStateOf("") }
+    var poUnit by remember { mutableStateOf("pcs") }
+    var poQuantity by remember { mutableStateOf("1") }
+    var poUnitCost by remember { mutableStateOf("0") }
+    var poDiscount by remember { mutableStateOf("0") }
+    var poTax by remember { mutableStateOf("0") }
+    var poInventoryId by remember { mutableStateOf<Long?>(null) }
+    var selectedPurchaseOrderForReceiving by remember { mutableStateOf<PurchaseOrderEntity?>(null) }
+    var receiptAcceptedQuantity by remember { mutableStateOf("") }
+    var receiptRejectedQuantity by remember { mutableStateOf("0") }
+    var receiptUnitCost by remember { mutableStateOf("") }
+    var selectedGoodsReceiptId by remember { mutableStateOf<Long?>(null) }
+    var returnInventoryId by remember { mutableStateOf<Long?>(null) }
+    var returnQuantity by remember { mutableStateOf("") }
+    var returnUnitCost by remember { mutableStateOf("") }
+    var returnReason by remember { mutableStateOf("") }
 
     fun resetForm(type: String) {
         dialog = type
@@ -119,6 +154,9 @@ fun BusinessOperationsScreen(
         dueDate = LocalDate.now().plusDays(7).toString()
         description = ""; amount = ""; supplierId = null; inventoryId = null
         projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
+        poDescription = ""; poUnit = "pcs"; poQuantity = "1"; poUnitCost = "0"; poDiscount = "0"; poTax = "0"; poInventoryId = null
+        selectedPurchaseOrderForReceiving = null; receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
+        selectedGoodsReceiptId = null; returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,6 +192,9 @@ fun BusinessOperationsScreen(
                 OperationsSection.PROJECTS -> "Customer projects"
                 OperationsSection.SUPPLIERS -> "Suppliers"
                 OperationsSection.PURCHASES -> "Purchase history"
+                OperationsSection.PURCHASE_ORDERS -> "Purchase orders and approvals"
+                OperationsSection.GOODS_RECEIPTS -> "Goods received notes"
+                OperationsSection.SUPPLIER_RETURNS -> "Supplier returns"
                 OperationsSection.JOB_COSTS -> "Project costs and profit"
                 OperationsSection.REMINDERS -> "Work calendar and reminders"
             }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -164,7 +205,7 @@ fun BusinessOperationsScreen(
                         showBarcodeScanner = true
                     }) { Text("Scan to find") }
                 }
-                if (section != OperationsSection.STOCK_LEDGER) {
+                if (section != OperationsSection.STOCK_LEDGER && section != OperationsSection.GOODS_RECEIPTS) {
                     Button(onClick = {
                         barcodeScanPurpose = "CREATE"
                         resetForm(when(section) {
@@ -173,6 +214,9 @@ fun BusinessOperationsScreen(
                             OperationsSection.PROJECTS -> "project"
                             OperationsSection.SUPPLIERS -> "supplier"
                             OperationsSection.PURCHASES -> "purchase"
+                            OperationsSection.PURCHASE_ORDERS -> "purchaseorder"
+                            OperationsSection.GOODS_RECEIPTS -> "goodsreceipt"
+                            OperationsSection.SUPPLIER_RETURNS -> "supplierreturn"
                             OperationsSection.JOB_COSTS -> "cost"
                             OperationsSection.REMINDERS -> "reminder"
                         })
@@ -333,6 +377,80 @@ fun BusinessOperationsScreen(
                         Card { Column(Modifier.padding(12.dp)) { Text(p.referenceNumber.ifBlank { "Purchase #" + p.id }, fontWeight = FontWeight.Bold); Text(p.supplierName + " • " + p.totalAmount + " " + currencyCode); Text("Paid: " + p.paidAmount + " • " + p.paymentStatus); Text(p.notes) } }
                     }
                 }
+                OperationsSection.PURCHASE_ORDERS -> {
+                    if (purchaseOrders.isEmpty()) item { EmptyOperationsCard("Create a purchase order before receiving stock. Existing purchase history remains separate.") }
+                    items(purchaseOrders, key = { it.id }) { order ->
+                        val lines = purchaseOrderItems.filter { it.purchaseOrderId == order.id }
+                        val accepted = goodsReceiptItems.filter { item -> goodsReceipts.any { it.id == item.goodsReceiptId && it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED } }
+                            .groupBy { it.purchaseOrderItemId }.mapValues { (_, rows) -> rows.sumOf { it.acceptedQuantity } }
+                        Card {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(order.orderNumber, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(order.supplierName + " • " + order.status.replace("_", " "))
+                                Text("Total: " + Formatters.formatCurrency(order.totalAmount, order.currencyCode))
+                                lines.forEach { line ->
+                                    Text(line.description + " • " + (accepted[line.id] ?: 0.0) + " / " + line.quantity + " " + line.unit, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (order.notes.isNotBlank()) Text(order.notes, style = MaterialTheme.typography.bodySmall)
+                                if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (order.status == PurchaseOrderStatus.DRAFT) {
+                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.APPROVED) }) { Text("Approve") }
+                                    }
+                                    if (order.status == PurchaseOrderStatus.APPROVED) {
+                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.SENT) }) { Text("Mark Sent") }
+                                    }
+                                    if (order.status == PurchaseOrderStatus.SENT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+                                        TextButton(onClick = {
+                                            selectedPurchaseOrderForReceiving = order
+                                            val firstLine = lines.firstOrNull()
+                                            val already = firstLine?.let { accepted[it.id] ?: 0.0 } ?: 0.0
+                                            receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
+                                            receiptRejectedQuantity = "0"
+                                            receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
+                                            resetForm("goodsreceipt")
+                                            selectedPurchaseOrderForReceiving = order
+                                            receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
+                                            receiptRejectedQuantity = "0"
+                                            receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
+                                        }) { Text("Receive Goods") }
+                                    }
+                                    if (order.status == PurchaseOrderStatus.DRAFT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.SENT && goodsReceipts.none { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }) {
+                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.CANCELLED) }) { Text("Cancel") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                OperationsSection.GOODS_RECEIPTS -> {
+                    if (goodsReceipts.isEmpty()) item { EmptyOperationsCard("Posted goods receipts will appear here. Receive goods from an approved or sent purchase order.") }
+                    items(goodsReceipts, key = { it.id }) { receipt ->
+                        val order = purchaseOrders.firstOrNull { it.id == receipt.purchaseOrderId }
+                        val rows = goodsReceiptItems.filter { it.goodsReceiptId == receipt.id }
+                        Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(receipt.receiptNumber, fontWeight = FontWeight.Bold)
+                            Text((order?.orderNumber ?: "Purchase order") + " • " + receipt.status)
+                            rows.forEach { row ->
+                                val itemName = inventory.firstOrNull { it.id == row.inventoryItemId }?.name ?: purchaseOrderItems.firstOrNull { it.id == row.purchaseOrderItemId }?.description.orEmpty()
+                                Text(itemName + " • Accepted: " + row.acceptedQuantity + " • Rejected: " + row.rejectedQuantity, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (receipt.notes.isNotBlank()) Text(receipt.notes, style = MaterialTheme.typography.bodySmall)
+                        } }
+                    }
+                }
+                OperationsSection.SUPPLIER_RETURNS -> {
+                    if (supplierReturns.isEmpty()) item { EmptyOperationsCard("Record returned stock against an accepted goods receipt.") }
+                    items(supplierReturns, key = { it.id }) { record ->
+                        val lines = supplierReturnItems.filter { it.supplierReturnId == record.id }
+                        Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(record.returnNumber, fontWeight = FontWeight.Bold)
+                            Text(record.supplierName + " • " + record.status)
+                            Text("Total: " + Formatters.formatCurrency(record.totalAmount, currencyCode))
+                            lines.forEach { line -> Text(line.description + " • " + line.quantity + " " + line.unit, style = MaterialTheme.typography.bodySmall) }
+                            if (record.reason.isNotBlank()) Text(record.reason, style = MaterialTheme.typography.bodySmall)
+                        } }
+                    }
+                }
                 OperationsSection.JOB_COSTS -> {
                     if (costs.isEmpty()) item { EmptyOperationsCard("Add material, labour, transport and other costs to each project.") }
                     items(costs, key = { it.id }) { c ->
@@ -381,7 +499,8 @@ fun BusinessOperationsScreen(
             title = { Text(when(dialog) {
                 "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"; "stockadjust" -> "Adjust Stock"
                 "project" -> "New Project"; "supplier" -> "New Supplier"
-                "purchase" -> "Record Purchase"; "supplierpayment" -> "Record Supplier Payment"; "cost" -> "Add Project Cost"
+                "purchase" -> "Record Purchase"; "purchaseorder" -> "New Purchase Order"; "goodsreceipt" -> "Receive Goods"; "supplierreturn" -> "Supplier Return"
+                "supplierpayment" -> "Record Supplier Payment"; "cost" -> "Add Project Cost"
                 else -> "Add Reminder"
             }) },
             text = {
@@ -459,6 +578,82 @@ fun BusinessOperationsScreen(
                                 inventory.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { inventoryId = item.id; stockMenu = false }) }
                             }
                         }
+                        "purchaseorder" -> {
+                            OpsField(poDescription, { poDescription = it }, "Item description")
+                            OpsField(poUnit, { poUnit = it }, "Unit")
+                            OpsField(poQuantity, { poQuantity = it }, "Quantity", true)
+                            OpsField(poUnitCost, { poUnitCost = it }, "Unit cost", true)
+                            OpsField(poDiscount, { poDiscount = it }, "Discount", true)
+                            OpsField(poTax, { poTax = it }, "Tax", true)
+                            Text("Supplier")
+                            var poSupplierMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { poSupplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
+                            DropdownMenu(expanded = poSupplierMenu, onDismissRequest = { poSupplierMenu = false }) {
+                                suppliers.forEach { s -> DropdownMenuItem(text = { Text(s.name) }, onClick = { supplierId = s.id; poSupplierMenu = false }) }
+                            }
+                            Text("Link stock item (optional)")
+                            var poStockMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { poStockMenu = true }) { Text(inventory.firstOrNull { it.id == poInventoryId }?.name ?: "Choose stock item") }
+                            DropdownMenu(expanded = poStockMenu, onDismissRequest = { poStockMenu = false }) {
+                                DropdownMenuItem(text = { Text("No stock link") }, onClick = { poInventoryId = null; poStockMenu = false })
+                                inventory.forEach { stock -> DropdownMenuItem(text = { Text(stock.name) }, onClick = {
+                                    poInventoryId = stock.id; poDescription = stock.name; poUnit = stock.unit
+                                    poUnitCost = stock.averageCost.toString(); poStockMenu = false
+                                }) }
+                            }
+                        }
+                        "goodsreceipt" -> {
+                            val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
+                            val firstLine = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id }
+                            Text("Purchase order: " + order.orderNumber)
+                            Text("Supplier: " + order.supplierName)
+                            if (firstLine != null) {
+                                val alreadyAccepted = goodsReceiptItems.filter { row ->
+                                    row.purchaseOrderItemId == firstLine.id && goodsReceipts.any { it.id == row.goodsReceiptId && it.status == GoodsReceiptStatus.POSTED }
+                                }.sumOf { it.acceptedQuantity }
+                                Text("Item: " + firstLine.description)
+                                Text("Remaining accepted quantity: " + (firstLine.quantity - alreadyAccepted).coerceAtLeast(0.0) + " " + firstLine.unit)
+                                OpsField(receiptAcceptedQuantity, { receiptAcceptedQuantity = it }, "Accepted quantity", true)
+                                OpsField(receiptRejectedQuantity, { receiptRejectedQuantity = it }, "Rejected quantity", true)
+                                OpsField(receiptUnitCost, { receiptUnitCost = it }, "Unit cost", true)
+                            } else Text("This purchase order has no item lines.")
+                            OpsField(description, { description = it }, "Receiving notes")
+                        }
+                        "supplierreturn" -> {
+                            Text("Goods receipt")
+                            var returnReceiptMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { returnReceiptMenu = true }) {
+                                Text(goodsReceipts.firstOrNull { it.id == selectedGoodsReceiptId }?.receiptNumber ?: "Choose goods receipt")
+                            }
+                            DropdownMenu(expanded = returnReceiptMenu, onDismissRequest = { returnReceiptMenu = false }) {
+                                goodsReceipts.filter { it.status == GoodsReceiptStatus.POSTED }.forEach { grn ->
+                                    DropdownMenuItem(text = { Text(grn.receiptNumber) }, onClick = {
+                                        selectedGoodsReceiptId = grn.id
+                                        val first = goodsReceiptItems.firstOrNull { it.goodsReceiptId == grn.id && it.inventoryItemId != null }
+                                        returnInventoryId = first?.inventoryItemId
+                                        returnUnitCost = first?.unitCost?.toString() ?: "0"
+                                        returnReceiptMenu = false
+                                    })
+                                }
+                            }
+                            Text("Stock item")
+                            var returnStockMenu by remember { mutableStateOf(false) }
+                            OutlinedButton(onClick = { returnStockMenu = true }) {
+                                Text(inventory.firstOrNull { it.id == returnInventoryId }?.name ?: "Choose stock item")
+                            }
+                            DropdownMenu(expanded = returnStockMenu, onDismissRequest = { returnStockMenu = false }) {
+                                val grnItems = goodsReceiptItems.filter { it.goodsReceiptId == selectedGoodsReceiptId && it.inventoryItemId != null }
+                                grnItems.forEach { row ->
+                                    val stock = inventory.firstOrNull { it.id == row.inventoryItemId }
+                                    DropdownMenuItem(text = { Text(stock?.name ?: row.inventoryItemId.toString()) }, onClick = {
+                                        returnInventoryId = row.inventoryItemId; returnUnitCost = row.unitCost.toString(); returnStockMenu = false
+                                    })
+                                }
+                            }
+                            OpsField(returnQuantity, { returnQuantity = it }, "Return quantity", true)
+                            OpsField(returnUnitCost, { returnUnitCost = it }, "Unit cost", true)
+                            OpsField(returnReason, { returnReason = it }, "Return reason")
+                        }
                         "supplierpayment" -> {
                             val purchase = selectedPurchaseForPayment ?: error("Select a purchase first.")
                             Text("Purchase: " + purchase.referenceNumber.ifBlank { "Purchase #" + purchase.id })
@@ -531,6 +726,69 @@ fun BusinessOperationsScreen(
                                 val itemName = inventory.firstOrNull { it.id == inventoryId }?.name ?: description.ifBlank { "Materials" }
                                 val total = qty * unitCost
                                 onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(purchaseId = 0L, inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
+                            }
+                            "purchaseorder" -> {
+                                val qty = poQuantity.toDoubleOrNull() ?: error("Enter a valid order quantity.")
+                                val unitCost = poUnitCost.toDoubleOrNull() ?: error("Enter a valid unit cost.")
+                                val discountValue = poDiscount.toDoubleOrNull() ?: error("Enter a valid discount.")
+                                val taxValue = poTax.toDoubleOrNull() ?: error("Enter a valid tax amount.")
+                                require(poDescription.isNotBlank() && qty > 0.0 && unitCost >= 0.0 && discountValue >= 0.0 && taxValue >= 0.0) { "Enter valid purchase order details." }
+                                val lineTotal = qty * unitCost
+                                val total = lineTotal - discountValue + taxValue
+                                require(total >= 0.0) { "Discount cannot exceed the order subtotal." }
+                                onSavePurchaseOrder(
+                                    PurchaseOrderEntity(
+                                        supplierId = supplierId,
+                                        supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(),
+                                        supplierPhone = suppliers.firstOrNull { it.id == supplierId }?.phone.orEmpty(),
+                                        currencyCode = currencyCode, subtotal = lineTotal, discount = discountValue,
+                                        tax = taxValue, totalAmount = total, notes = description
+                                    ),
+                                    listOf(PurchaseOrderItemEntity(
+                                        purchaseOrderId = 0, inventoryItemId = poInventoryId,
+                                        description = poDescription.trim(), unit = poUnit.trim(),
+                                        quantity = qty, unitCost = unitCost, lineTotal = lineTotal
+                                    ))
+                                )
+                            }
+                            "goodsreceipt" -> {
+                                val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
+                                val line = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id } ?: error("Purchase order has no items.")
+                                val acceptedQty = receiptAcceptedQuantity.toDoubleOrNull() ?: error("Enter accepted quantity.")
+                                val rejectedQty = receiptRejectedQuantity.toDoubleOrNull() ?: error("Enter rejected quantity.")
+                                val unitCost = receiptUnitCost.toDoubleOrNull() ?: error("Enter unit cost.")
+                                require(acceptedQty >= 0.0 && rejectedQty >= 0.0 && unitCost >= 0.0 && acceptedQty + rejectedQty > 0.0) { "Enter valid received quantities and unit cost." }
+                                onPostGoodsReceipt(
+                                    GoodsReceiptEntity(receiptNumber = "", purchaseOrderId = order.id, supplierId = order.supplierId, notes = description),
+                                    listOf(GoodsReceiptItemEntity(
+                                        goodsReceiptId = 0, purchaseOrderItemId = line.id, inventoryItemId = line.inventoryItemId,
+                                        acceptedQuantity = acceptedQty, rejectedQuantity = rejectedQty, unitCost = unitCost,
+                                        rejectionReason = if (rejectedQty > 0.0) description else ""
+                                    ))
+                                )
+                                selectedPurchaseOrderForReceiving = null
+                            }
+                            "supplierreturn" -> {
+                                val grnId = selectedGoodsReceiptId ?: error("Choose the goods receipt.")
+                                val grn = goodsReceipts.firstOrNull { it.id == grnId } ?: error("Goods receipt not found.")
+                                val stockId = returnInventoryId ?: error("Choose a stock item.")
+                                val stock = inventory.firstOrNull { it.id == stockId } ?: error("Stock item not found.")
+                                val qty = returnQuantity.toDoubleOrNull() ?: error("Enter return quantity.")
+                                val unitCost = returnUnitCost.toDoubleOrNull() ?: error("Enter unit cost.")
+                                require(qty > 0.0 && unitCost >= 0.0 && returnReason.isNotBlank()) { "Enter a positive quantity, valid cost and return reason." }
+                                val total = qty * unitCost
+                                onPostSupplierReturn(
+                                    SupplierReturnEntity(
+                                        returnNumber = "", supplierId = grn.supplierId,
+                                        supplierName = suppliers.firstOrNull { it.id == grn.supplierId }?.name.orEmpty(),
+                                        purchaseOrderId = grn.purchaseOrderId, goodsReceiptId = grn.id,
+                                        totalAmount = total, reason = returnReason.trim()
+                                    ),
+                                    listOf(SupplierReturnItemEntity(
+                                        supplierReturnId = 0, inventoryItemId = stock.id, description = stock.name,
+                                        unit = stock.unit, quantity = qty, unitCost = unitCost, lineTotal = total
+                                    ))
+                                )
                             }
                             "supplierpayment" -> {
                                 val purchase = selectedPurchaseForPayment ?: error("Select a purchase first.")
