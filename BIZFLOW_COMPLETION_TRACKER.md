@@ -174,3 +174,13 @@ No merge, main-branch changes, Production deployment or release.
 - [x] No match leaves manual item entry available and displays localized guidance.
 - [ ] CI for latest source revision and physical-device camera workflow tests pending.
 - [ ] This is item selection only; it does not deduct stock or create stock movements. Sales posting/stock ledger rules remain separate work.
+
+
+## 2026-12-31 — Stock ledger milestone
+
+- [x] Added active-business Stock Ledger screen.
+- [x] New opening balances and quantity edits create auditable inventory movements transactionally.
+- [x] Room schema version advanced from 8 to 9 with a carry-forward migration for existing positive stock balances.
+- [x] Sinhala/Tamil translations added.
+- [ ] CI and upgrade verification pending; physical device validation pending.
+- [ ] Purchase Order lifecycle and Goods Receiving are still not implemented.
