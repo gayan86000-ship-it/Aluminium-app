@@ -89,8 +89,8 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 ## 2026-12-31 — Full application audit checklist
 
 - [x] Repository and app-wide source audit started on `feature/multi-business-system` at `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`: reviewed product specifications, Android manifest/build config, Room schema/entities/DAOs, repositories, backup/restore, cloud sync, entitlements, navigation, localization, legal text, key screens and current tests.
-- [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#8](https://github.com/gayan86000-ship-it/Aluminium-app/issues/9).
-- [ ] Refresh stale `BIZFLOW_DATA_ISOLATION_AUDIT.md` against current schema and inspect every unscoped DAO method/caller.
+- [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#9](https://github.com/gayan86000-ship-it/Aluminium-app/issues/9).
+- [x] Refresh stale `BIZFLOW_DATA_ISOLATION_AUDIT.md` against current Room entities and repository usage; the refreshed report distinguishes scoped app paths from legacy unscoped DAO APIs reserved/used by backup and restore. Full caller-by-caller isolation tests remain open.
 - [ ] Complete runtime end-to-end tests on real devices; repository review alone is not runtime verification.
 - [ ] Resolve all P0 data-safety, tenant-isolation, migration, backup/restore, cloud authorization and Google Play blockers.
 - [ ] Complete P1 workflows: sales documents, customer/supplier ledgers, finance/banking, inventory/purchasing/barcodes/QR, operations/payroll/assets, reports, settings/localization and subscriptions.
@@ -99,3 +99,16 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 Audit evidence: current Room schema version 8; existing package/database identifiers remain intact. Most current business-owned entities have `businessId`, but unscoped DAO methods and broad deletes still exist and require caller-by-caller review. Manifest currently lacks CAMERA permission; CameraX dependencies are listed but commented out in app dependencies. Stock barcode data entry is only an initial milestone; camera scanning/labels are pending. Purchases are not a separate PO lifecycle. Bank account UI is not a true multi-account ledger/reconciliation. In-app legal content exists, but public privacy policy/account deletion/Play compliance remain open. CI was still in progress at audit time; no success claimed.
 
 Safety: all work remains on `feature/multi-business-system`; no main-branch change, merge, Production deployment or release was performed.
+
+
+## 2026-12-31 — P0 tenant-delete hardening
+
+- [x] Added business-scoped invoice deletion DAO method requiring both invoice ID and active business ID.
+- [x] Added business-scoped quotation deletion DAO method requiring both quotation ID and active business ID.
+- [x] Updated repository delete workflows to call the scoped methods after verifying active-business ownership.
+- [x] Refreshed `BIZFLOW_DATA_ISOLATION_AUDIT.md`: corrected stale entity inventory (all persisted business-owned entities currently include `businessId`) and documented remaining unscoped DAO/backup/restore risks.
+- [ ] Await GitHub Actions validation and APK build on the exact current branch head; no CI result is recorded for the new changes until those runs complete.
+- [ ] Continue the broader P0 audit: classify every unscoped DAO API/caller, enforce all parent-child ownership invariants, and add cross-business integration tests.
+- [ ] Continue backup/restore malformed-input, multi-business round-trip and interrupted-restore tests.
+
+Current code commits: `4de13a730c6303b93cbc6c9bf657d83eac3699cd` (scoped DAO deletes), `b43a22cf9be4d0100b0e3f044f636e4ddc82c69e` (repository uses scoped deletes), `9991488b46e2738448f31292add2deade8b07fdd` (refreshed data-isolation audit). Work remains only on `feature/multi-business-system`; no merge, deployment or release.
