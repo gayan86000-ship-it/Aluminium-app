@@ -322,6 +322,13 @@ private val sinhalaExtended = mapOf(
     "Opening stock balance" to "ආරම්භක තොග ශේෂය",
     "Manual stock balance adjustment" to "අතින් කළ තොග ශේෂ සංශෝධනය",
     "Opening balance carried forward during database upgrade to v9" to "දත්තගබඩාව v9 වෙත යාවත්කාලීන කළ අවස්ථාවේ ඉදිරියට ගෙන ආ ආරම්භක ශේෂය",
+    "Adjust Stock" to "තොගය සංශෝධනය කරන්න",
+    "Quantity change (+ or -)" to "ප්‍රමාණ වෙනස (+ හෝ -)",
+    "Adjustment reason" to "සංශෝධනයට හේතුව",
+    "Current balance: " to "වත්මන් ශේෂය: ",
+    "Enter a valid signed quantity change." to "නිවැරදි ධන හෝ ඍණ ප්‍රමාණ වෙනසක් ඇතුළත් කරන්න.",
+    "Adjustment quantity must be non-zero." to "සංශෝධන ප්‍රමාණය ශූන්‍ය නොවිය යුතුය.",
+    "Enter an adjustment reason." to "සංශෝධනයට හේතුව ඇතුළත් කරන්න.",
 )
 
 private val tamilExtended = mapOf(
@@ -550,6 +557,13 @@ private val tamilExtended = mapOf(
     "Opening stock balance" to "தொடக்க சரக்கு இருப்பு",
     "Manual stock balance adjustment" to "கைமுறை சரக்கு இருப்பு சரிசெய்தல்",
     "Opening balance carried forward during database upgrade to v9" to "தரவுத்தளம் v9 ஆக மேம்படுத்தப்பட்டபோது எடுத்துச் செல்லப்பட்ட தொடக்க இருப்பு",
+    "Adjust Stock" to "சரக்கைச் சரிசெய்",
+    "Quantity change (+ or -)" to "அளவு மாற்றம் (+ அல்லது -)",
+    "Adjustment reason" to "சரிசெய்தலுக்கான காரணம்",
+    "Current balance: " to "தற்போதைய இருப்பு: ",
+    "Enter a valid signed quantity change." to "சரியான நேர்ம அல்லது எதிர்ம அளவு மாற்றத்தை உள்ளிடவும்.",
+    "Adjustment quantity must be non-zero." to "சரிசெய்தல் அளவு பூஜ்ஜியமாக இருக்கக்கூடாது.",
+    "Enter an adjustment reason." to "சரிசெய்தலுக்கான காரணத்தை உள்ளிடவும்.",
 )
 
 @Composable
