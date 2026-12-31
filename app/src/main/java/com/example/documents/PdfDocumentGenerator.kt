@@ -109,7 +109,8 @@ class PdfDocumentGenerator(private val context: Context) {
                 textPaint(9.5f, COLOR_TEXT),
                 (colWidths[1] - 10f).toInt()
             )
-            val rowHeight = maxOf(locLayout.height, descLayout.height).toFloat() + 14f
+            val rowPadding = if (activeDesign.get()?.compact == true) 8f else 14f
+            val rowHeight = maxOf(locLayout.height, descLayout.height).toFloat() + rowPadding
 
             if (y + rowHeight > MAX_CONTENT_Y) {
                 drawFooter(canvas, profile, pageNumber)
@@ -263,7 +264,8 @@ class PdfDocumentGenerator(private val context: Context) {
                 textPaint(9.5f, COLOR_TEXT),
                 (colWidths[1] - 10f).toInt()
             )
-            val rowHeight = maxOf(locLayout.height, descLayout.height).toFloat() + 14f
+            val rowPadding = if (activeDesign.get()?.compact == true) 8f else 14f
+            val rowHeight = maxOf(locLayout.height, descLayout.height).toFloat() + rowPadding
 
             if (y + rowHeight > MAX_CONTENT_Y) {
                 drawFooter(canvas, profile, pageNumber)
@@ -432,7 +434,8 @@ class PdfDocumentGenerator(private val context: Context) {
                     val w = (colWidths.getOrElse(colIdx) { 80f } - 8f).toInt().coerceAtLeast(20)
                     buildStaticLayout(cell, textPaint(8.5f, COLOR_TEXT), w)
                 }
-                val rowHeight = (layouts.maxOfOrNull { it.height } ?: 14) + 12f
+                val rowPadding = if (activeDesign.get()?.compact == true) 7f else 12f
+                val rowHeight = (layouts.maxOfOrNull { it.height } ?: 14) + rowPadding
 
                 if (y + rowHeight > MAX_CONTENT_Y) {
                     drawFooter(canvas, profile, pageNumber)
@@ -452,7 +455,7 @@ class PdfDocumentGenerator(private val context: Context) {
                 var x = MARGIN_X
                 layouts.forEachIndexed { colIdx, layout ->
                     canvas.save()
-                    canvas.translate(x + 4f, y + 6f)
+                    canvas.translate(x + 4f, y + if (activeDesign.get()?.compact == true) 3f else 6f)
                     layout.draw(canvas)
                     canvas.restore()
                     x += colWidths.getOrElse(colIdx) { 80f }
