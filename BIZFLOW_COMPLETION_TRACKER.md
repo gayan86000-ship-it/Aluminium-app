@@ -238,3 +238,13 @@ No merge, main-branch changes, Production deployment or release.
 - [x] Added regression coverage for undoing a manual match and preventing another business from undoing it.
 - [ ] Exact-head Android build and validation are running for commit `fe06646bed0c4c7d181aa6bf5bb47b5465c7945b`.
 - [ ] This implements reversible manual matching in the bank ledger. A separate explicit Finance-transaction-to-bank-transaction matching register is not yet implemented; no automatic Finance posting is enabled.
+
+
+## 2026-12-31 — Account lifecycle and production provisioning
+
+- [x] Server-side password recovery and cloud account deletion endpoints added.
+- [x] Android password recovery gate and Settings deletion confirmation wired to the BizFlow-only ViewModel path.
+- [x] Production Worker and D1 provisioned separately from staging and Alawala; production database is empty and has no migrated customer data.
+- [ ] Production email sender and live HTTP smoke tests are pending.
+- [ ] Full tenant isolation matrix and real-device tests remain release blockers.
+- [ ] Current source revision: `7f5de8d38eb8f87e3d5c830eecf5dac8e9e0dccf`; exact-head CI pending.
