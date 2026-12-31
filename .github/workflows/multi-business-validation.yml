@@ -18,9 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check Cloudflare Worker JavaScript syntax
-        run: node --check cloudflare/staging-worker.js && node --check cloudflare/production-worker.js && node --check cloudflare/mcp-worker.js
+        run: node --check cloudflare/staging-worker.js && node --check cloudflare/bizflow-production-worker.js && node --check cloudflare/production-worker.js && node --check cloudflare/mcp-worker.js
       - name: Run subscription API tests
-        run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/production-worker.test.js cloudflare/production-migration.test.js cloudflare/email-backup.test.js cloudflare/payment-api.test.js cloudflare/mcp-worker.test.js cloudflare/document-qr.test.js
+        run: node --test cloudflare/account-lifecycle.test.js cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/production-worker.test.js cloudflare/production-migration.test.js cloudflare/email-backup.test.js cloudflare/payment-api.test.js cloudflare/mcp-worker.test.js cloudflare/document-qr.test.js
       - name: End-to-end test deployed BizFlow staging QR API
         env:
           QR_TEST_RUN_ID: ${{ github.run_id }}
