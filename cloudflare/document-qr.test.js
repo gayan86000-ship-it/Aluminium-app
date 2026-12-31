@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+import worker, {
   issueDocumentVerification,
   revokeDocumentVerification,
   validateDocumentQrPayload,
@@ -87,6 +87,10 @@ class QrFakeD1 {
             throw new Error("Unexpected QR SQL run: " + sql);
           },
           async first() {
+            if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
+            if (sql.startsWith("SELECT user_id FROM sessions")) {
+              return args[0] === "session-token" ? { user_id: "owner-1" } : null;
+            }
             if (sql.startsWith("SELECT data_json FROM app_data")) {
               const data_json = db.accounts.get(args[0]);
               return data_json ? { data_json } : null;
@@ -200,4 +204,26 @@ test("expired tokens are rejected and verification requests are rate limited", a
   let result;
   for (let i = 0; i < 31; i++) result = await verifyDocumentVerification({ DB }, token, "192.0.2.3", 60000);
   assert.equal(result.status, 429);
+});
+
+
+test("Worker HTTP routes expose public verification and protect QR issuance", async () => {
+  const DB = new QrFakeD1();
+  const health = await worker.fetch(new Request("https://staging.example/health"), { DB });
+  assert.equal(health.status, 200);
+  const unauthenticated = await worker.fetch(new Request("https://staging.example/documents/verification", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(validDocument)
+  }), { DB });
+  assert.equal(unauthenticated.status, 401);
+  const issued = await worker.fetch(new Request("https://staging.example/documents/verification", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer session-token" },
+    body: JSON.stringify(validDocument)
+  }), { DB });
+  assert.equal(issued.status, 201);
+  const payload = await issued.json();
+  const token = new URL(payload.verificationUrl).pathname.split("/").pop();
+  const verified = await worker.fetch(new Request("https://staging.example/verify/" + token), { DB });
+  assert.equal(verified.status, 200);
+  assert.equal((await verified.json()).verified, true);
 });
