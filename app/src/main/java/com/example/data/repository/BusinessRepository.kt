@@ -937,14 +937,19 @@ class BusinessRepository(
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         require(item.name.isNotBlank()) { "Stock item name is required." }
         require(item.unit.isNotBlank()) { "Stock unit is required." }
+        val normalizedBarcode = item.barcode.trim()
+        if (normalizedBarcode.isNotBlank()) {
+            val duplicate = operationsDao.getInventoryItemByBarcodeForBusiness(normalizedBarcode, activeId)
+            require(duplicate == null || duplicate.id == item.id) { "This barcode is already assigned to another stock item in this business." }
+        }
         require(item.quantityOnHand.isFinite() && item.quantityOnHand >= 0.0) { "Stock quantity must be a valid non-negative number." }
         require(item.reorderLevel.isFinite() && item.reorderLevel >= 0.0) { "Reorder level must be a valid non-negative number." }
         require(item.averageCost.isFinite() && item.salePrice.isFinite() && item.averageCost >= 0.0 && item.salePrice >= 0.0) { "Stock prices must be valid non-negative numbers." }
-        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId, name = item.name.trim(), unit = item.unit.trim()))
+        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(), unit = item.unit.trim()))
         else {
             operationsDao.getInventoryItemForBusiness(item.id, activeId)
                 ?: error("Inventory item not found for the active business")
-            operationsDao.updateInventoryItem(item.copy(businessId = activeId, name = item.name.trim(), unit = item.unit.trim(), updatedAt = System.currentTimeMillis()))
+            operationsDao.updateInventoryItem(item.copy(businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(), unit = item.unit.trim(), updatedAt = System.currentTimeMillis()))
             item.id
         }
     }
