@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
         BusinessReminderEntity::class,
         AssetEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -162,6 +162,28 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Seeds an auditable carry-forward balance for existing stock records.
+         * This is the balance at upgrade time, not a reconstruction of historical movements.
+         */
+        private val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    INSERT INTO inventory_movements (
+                        businessId, inventoryItemId, movementType, quantityChange,
+                        unitCost, movementDateMillis, projectId, purchaseId, notes
+                    )
+                    SELECT businessId, id, 'OPENING', quantityOnHand,
+                           averageCost, strftime('%s','now') * 1000, NULL, NULL,
+                           'Opening balance carried forward during database upgrade to v9'
+                    FROM inventory_items
+                    WHERE quantityOnHand > 0
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -177,7 +199,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
             return instance
         }
