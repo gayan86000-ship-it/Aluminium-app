@@ -91,3 +91,20 @@ The two `*WithDetails` data classes are Room relation projections, not independe
 ## Release gate
 
 BizFlow must not be described as fully multi-business-safe until every business-owned data path, including DAO, repository, parent-child relations, reports, backup/restore and cloud sync, is tenant-scoped and automated tests prove isolation and migration preservation.
+
+
+## Incremental verification — account lifecycle and final tenant checks (2026-12-31)
+
+**Source revision:** `7f5de8d38eb8f87e3d5c830eecf5dac8e9e0dccf` (CI pending at time of update).
+
+- [x] Reviewed current BusinessRepository scoped reads and mutations for customers, invoices, quotations, employees, attendance, finance, bank ledger, suppliers, inventory, projects, project costs, purchases, purchase orders, goods receipts, supplier returns, reminders and assets.
+- [x] Confirmed remaining unscoped all-record DAO reads are required by whole-dataset backup/restore; customer-facing flows use business-scoped methods in the reviewed paths.
+- [x] Added regression test that a business cannot attach another business's project to a project cost, supplier to a purchase, inventory item to a purchase, or inventory item to a stock movement.
+- [x] Existing regression coverage includes business switching for customers/invoices/items; quotations/employees/attendance/finance; supplier/stock/project/cost/purchase visibility; foreign invoice customer/quotation links; foreign purchase-order/goods-receipt references; bank match undo and business scope; and restore integrity checks.
+- [x] Added server account deletion with current-password recheck and explicit deletion of account-owned cloud rows.
+- [x] Added one-time verified-email password recovery with hashed code, expiry, attempts and per-IP throttling.
+- [ ] The full parent-child matrix is not yet proven for every entity and every mutation path. Remaining checks include reminder links, supplier return / goods receipt references, report and global-search call sites, cloud sync tenant scoping, backup round-trip counts and interrupted restore.
+- [ ] Exact-head Android and Worker test workflows must pass before this audit can be marked validated.
+- [ ] Real-device checks remain required for app switching, local data retention after cloud deletion, password reset flow, camera/QR and full restore.
+
+**Conclusion:** Source review and targeted cross-business regression coverage have improved, but this is not a claim of complete tenant-isolation certification. Whole-dataset backup/restore intentionally remains a privileged all-business path and requires the remaining runtime checks.
