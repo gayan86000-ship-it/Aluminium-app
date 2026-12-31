@@ -225,6 +225,10 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         container.cloudSessionStore.readDocumentQrUrl(key)?.let { return it }
         return runCatching {
             val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
+            val apiHost = java.net.URI(baseUrl).host?.lowercase()
+            require(apiHost == "bizflow-erp-staging-api.gayan86000.workers.dev") {
+                "QR verification is disabled until BizFlow has its own production API. The configured Alawala Aluminium API must not receive BizFlow document backups."
+            }
             val backupJson = container.backupManager.createBackupJsonString()
             container.syncGateway.uploadData(baseUrl, session, backupJson)
             val registration = container.syncGateway.issueDocumentVerification(baseUrl, session, businessId, type, documentId)
