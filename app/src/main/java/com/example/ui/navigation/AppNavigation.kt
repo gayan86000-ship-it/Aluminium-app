@@ -154,13 +154,13 @@ private data class BottomNavTab(
     val tag: String
 )
 
+// Keep the primary workspace focused on the agreed core modules. Legacy feature routes remain
+// registered below so existing data and deep links are not deleted by this navigation cleanup.
 private val mainTabs = listOf(
     BottomNavTab(Routes.DASHBOARD, "Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
-    BottomNavTab(Routes.DOCUMENTS, "Docs", Icons.Filled.Description, Icons.Outlined.Description, "nav_documents"),
-    BottomNavTab(Routes.CUSTOMERS, "Clients", Icons.Filled.People, Icons.Outlined.People, "nav_customers"),
-    BottomNavTab(Routes.PAYROLL, "Payroll", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
-    BottomNavTab(Routes.FINANCE, "Finance", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
-    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Work", Icons.Filled.Work, Icons.Outlined.Work, "nav_work"),
+    BottomNavTab(Routes.DOCUMENTS, "Invoices & Quotations", Icons.Filled.Description, Icons.Outlined.Description, "nav_documents"),
+    BottomNavTab(Routes.CUSTOMERS, "Customers & Suppliers", Icons.Filled.People, Icons.Outlined.People, "nav_customers"),
+    BottomNavTab(Routes.FINANCE, "Finance & Expenses", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
     BottomNavTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
@@ -168,18 +168,13 @@ private val mobileTabs = listOf(
     mainTabs[0],
     mainTabs[1],
     mainTabs[2],
-    mainTabs[4]
+    mainTabs[3]
 )
 
 private val mobileMoreTabs = listOf(
-    BottomNavTab(Routes.PAYROLL, "Payroll & Attendance", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
-    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Business Operations", Icons.Filled.Work, Icons.Outlined.Work, "nav_work"),
     BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
-    BottomNavTab(Routes.FINANCIAL_STATEMENTS, "Financial Statements", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_financial_statements"),
-    BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
-    BottomNavTab(Routes.ACCOUNTS_MENU, "Accounts", Icons.Filled.People, Icons.Outlined.People, "nav_accounts"),
-    BottomNavTab(Routes.BACKUP_RESTORE, "Backup & Restore", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore"),
-    BottomNavTab(Routes.SETTINGS, "Admin & Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
+    BottomNavTab(Routes.BACKUP_RESTORE, "Reports & Backups", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore"),
+    BottomNavTab(Routes.SETTINGS, "Settings & Admin", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -395,17 +390,14 @@ fun AppNavigation(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
                         val workspaceMenuTabs = mainTabs + listOf(
                             BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
-                            BottomNavTab(Routes.FINANCIAL_STATEMENTS, "Financial Statements", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_financial_statements"),
-                            BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
-                            BottomNavTab(Routes.ACCOUNTS_MENU, "Accounts", Icons.Filled.People, Icons.Outlined.People, "nav_accounts"),
-                            BottomNavTab(Routes.BACKUP_RESTORE, "Backup & Restore", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore")
+                            BottomNavTab(Routes.BACKUP_RESTORE, "Reports & Backups", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore")
                         )
                         val menuSections = listOf(
                             "OVERVIEW" to listOf(Routes.DASHBOARD),
                             "SALES & CUSTOMERS" to listOf(Routes.DOCUMENTS, Routes.CUSTOMERS),
-                            "OPERATIONS & FINANCE" to listOf(Routes.BUSINESS_OPERATIONS, Routes.PAYROLL, Routes.FINANCE, Routes.FINANCIAL_STATEMENTS, Routes.ASSET_REGISTER),
-                            "INSIGHTS" to listOf(Routes.REPORTS),
-                            "ADMINISTRATION" to listOf(Routes.ACCOUNTS_MENU, Routes.BACKUP_RESTORE, Routes.SETTINGS)
+                            "FINANCE" to listOf(Routes.FINANCE),
+                            "INSIGHTS & BACKUPS" to listOf(Routes.REPORTS, Routes.BACKUP_RESTORE),
+                            "ADMINISTRATION" to listOf(Routes.SETTINGS)
                         )
                         menuSections.forEach { (sectionTitle, sectionRoutes) ->
                             Text(
