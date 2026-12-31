@@ -55,6 +55,7 @@ import com.example.data.local.SupplierReturnItemEntity
 import com.example.data.local.SupplierReturnStatus
 import com.example.data.local.SupplierEntity
 import com.example.util.Formatters
+import com.example.ui.localization.localizedUiText
 import java.time.LocalDate
 
 private enum class OperationsSection(val label: String) {
@@ -182,7 +183,7 @@ fun BusinessOperationsScreen(
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(OperationsSection.entries) { tab ->
-                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab.label) })
+                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(localizedUiText(tab.label)) })
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -192,9 +193,9 @@ fun BusinessOperationsScreen(
                 OperationsSection.PROJECTS -> "Customer projects"
                 OperationsSection.SUPPLIERS -> "Suppliers"
                 OperationsSection.PURCHASES -> "Purchase history"
-                OperationsSection.PURCHASE_ORDERS -> "Purchase orders and approvals"
-                OperationsSection.GOODS_RECEIPTS -> "Goods received notes"
-                OperationsSection.SUPPLIER_RETURNS -> "Supplier returns"
+                OperationsSection.PURCHASE_ORDERS -> localizedUiText("Purchase orders and approvals")
+                OperationsSection.GOODS_RECEIPTS -> localizedUiText("Goods received notes")
+                OperationsSection.SUPPLIER_RETURNS -> localizedUiText("Supplier returns")
                 OperationsSection.JOB_COSTS -> "Project costs and profit"
                 OperationsSection.REMINDERS -> "Work calendar and reminders"
             }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -378,7 +379,7 @@ fun BusinessOperationsScreen(
                     }
                 }
                 OperationsSection.PURCHASE_ORDERS -> {
-                    if (purchaseOrders.isEmpty()) item { EmptyOperationsCard("Create a purchase order before receiving stock. Existing purchase history remains separate.") }
+                    if (purchaseOrders.isEmpty()) item { EmptyOperationsCard(localizedUiText("Create a purchase order before receiving stock. Existing purchase history remains separate.")) }
                     items(purchaseOrders, key = { it.id }) { order ->
                         val lines = purchaseOrderItems.filter { it.purchaseOrderId == order.id }
                         val accepted = goodsReceiptItems.filter { item -> goodsReceipts.any { it.id == item.goodsReceiptId && it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED } }
@@ -394,10 +395,10 @@ fun BusinessOperationsScreen(
                                 if (order.notes.isNotBlank()) Text(order.notes, style = MaterialTheme.typography.bodySmall)
                                 if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (order.status == PurchaseOrderStatus.DRAFT) {
-                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.APPROVED) }) { Text("Approve") }
+                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.APPROVED) }) { Text(localizedUiText("Approve")) }
                                     }
                                     if (order.status == PurchaseOrderStatus.APPROVED) {
-                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.SENT) }) { Text("Mark Sent") }
+                                        TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.SENT) }) { Text(localizedUiText("Mark Sent")) }
                                     }
                                     if (order.status == PurchaseOrderStatus.SENT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.PARTIALLY_RECEIVED) {
                                         TextButton(onClick = {
@@ -412,7 +413,7 @@ fun BusinessOperationsScreen(
                                             receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
                                             receiptRejectedQuantity = "0"
                                             receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
-                                        }) { Text("Receive Goods") }
+                                        }) { Text(localizedUiText("Receive Goods")) }
                                     }
                                     if (order.status == PurchaseOrderStatus.DRAFT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.SENT && goodsReceipts.none { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }) {
                                         TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.CANCELLED) }) { Text("Cancel") }
@@ -565,37 +566,37 @@ fun BusinessOperationsScreen(
                             OpsField(quantity, { quantity = it }, "Quantity", true)
                             OpsField(costPrice, { costPrice = it }, "Unit cost", true)
                             OpsField(amount, { amount = it }, "Amount paid", true)
-                            Text("Supplier")
+                            Text(localizedUiText("Supplier"))
                             var supplierMenu by remember { mutableStateOf(false) }
-                            OutlinedButton(onClick = { supplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
+                            OutlinedButton(onClick = { supplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: localizedUiText("Choose supplier")) }
                             DropdownMenu(expanded = supplierMenu, onDismissRequest = { supplierMenu = false }) {
                                 suppliers.forEach { s -> DropdownMenuItem(text = { Text(s.name) }, onClick = { supplierId = s.id; supplierMenu = false }) }
                             }
                             Text("Stock item (optional)")
                             var stockMenu by remember { mutableStateOf(false) }
-                            OutlinedButton(onClick = { stockMenu = true }) { Text(inventory.firstOrNull { it.id == inventoryId }?.name ?: "Choose stock item") }
+                            OutlinedButton(onClick = { stockMenu = true }) { Text(inventory.firstOrNull { it.id == inventoryId }?.name ?: localizedUiText("Choose stock item")) }
                             DropdownMenu(expanded = stockMenu, onDismissRequest = { stockMenu = false }) {
                                 inventory.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { inventoryId = item.id; stockMenu = false }) }
                             }
                         }
                         "purchaseorder" -> {
-                            OpsField(poDescription, { poDescription = it }, "Item description")
+                            OpsField(poDescription, { poDescription = it }, localizedUiText("Item description"))
                             OpsField(poUnit, { poUnit = it }, "Unit")
                             OpsField(poQuantity, { poQuantity = it }, "Quantity", true)
-                            OpsField(poUnitCost, { poUnitCost = it }, "Unit cost", true)
+                            OpsField(poUnitCost, { poUnitCost = it }, localizedUiText("Unit cost"), true)
                             OpsField(poDiscount, { poDiscount = it }, "Discount", true)
-                            OpsField(poTax, { poTax = it }, "Tax", true)
+                            OpsField(poTax, { poTax = it }, localizedUiText("Tax"), true)
                             Text("Supplier")
                             var poSupplierMenu by remember { mutableStateOf(false) }
                             OutlinedButton(onClick = { poSupplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
                             DropdownMenu(expanded = poSupplierMenu, onDismissRequest = { poSupplierMenu = false }) {
                                 suppliers.forEach { s -> DropdownMenuItem(text = { Text(s.name) }, onClick = { supplierId = s.id; poSupplierMenu = false }) }
                             }
-                            Text("Link stock item (optional)")
+                            Text(localizedUiText("Link stock item (optional)"))
                             var poStockMenu by remember { mutableStateOf(false) }
                             OutlinedButton(onClick = { poStockMenu = true }) { Text(inventory.firstOrNull { it.id == poInventoryId }?.name ?: "Choose stock item") }
                             DropdownMenu(expanded = poStockMenu, onDismissRequest = { poStockMenu = false }) {
-                                DropdownMenuItem(text = { Text("No stock link") }, onClick = { poInventoryId = null; poStockMenu = false })
+                                DropdownMenuItem(text = { Text(localizedUiText("No stock link")) }, onClick = { poInventoryId = null; poStockMenu = false })
                                 inventory.forEach { stock -> DropdownMenuItem(text = { Text(stock.name) }, onClick = {
                                     poInventoryId = stock.id; poDescription = stock.name; poUnit = stock.unit
                                     poUnitCost = stock.averageCost.toString(); poStockMenu = false
@@ -605,16 +606,16 @@ fun BusinessOperationsScreen(
                         "goodsreceipt" -> {
                             val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
                             val firstLine = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id }
-                            Text("Purchase order: " + order.orderNumber)
+                            Text(localizedUiText("Purchase order") + ": " + order.orderNumber)
                             Text("Supplier: " + order.supplierName)
                             if (firstLine != null) {
                                 val alreadyAccepted = goodsReceiptItems.filter { row ->
                                     row.purchaseOrderItemId == firstLine.id && goodsReceipts.any { it.id == row.goodsReceiptId && it.status == GoodsReceiptStatus.POSTED }
                                 }.sumOf { it.acceptedQuantity }
                                 Text("Item: " + firstLine.description)
-                                Text("Remaining accepted quantity: " + (firstLine.quantity - alreadyAccepted).coerceAtLeast(0.0) + " " + firstLine.unit)
-                                OpsField(receiptAcceptedQuantity, { receiptAcceptedQuantity = it }, "Accepted quantity", true)
-                                OpsField(receiptRejectedQuantity, { receiptRejectedQuantity = it }, "Rejected quantity", true)
+                                Text(localizedUiText("Remaining accepted quantity") + ": " + (firstLine.quantity - alreadyAccepted).coerceAtLeast(0.0) + " " + firstLine.unit)
+                                OpsField(receiptAcceptedQuantity, { receiptAcceptedQuantity = it }, localizedUiText("Accepted quantity"), true)
+                                OpsField(receiptRejectedQuantity, { receiptRejectedQuantity = it }, localizedUiText("Rejected quantity"), true)
                                 OpsField(receiptUnitCost, { receiptUnitCost = it }, "Unit cost", true)
                             } else Text("This purchase order has no item lines.")
                             OpsField(description, { description = it }, "Receiving notes")
