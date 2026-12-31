@@ -830,7 +830,7 @@ class BackupManager(
      * deletes any existing rows. Legacy records without businessId are parsed as
      * business 1 above, preserving the original Alawala backup format.
      */
-    private fun validateRestoreTenantIntegrity(
+    internal fun validateRestoreTenantIntegrity(
         profiles: List<BusinessProfileEntity>,
         customers: List<CustomerEntity>,
         invoices: List<InvoiceEntity>,
