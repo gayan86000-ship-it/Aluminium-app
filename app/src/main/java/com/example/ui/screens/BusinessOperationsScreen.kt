@@ -159,23 +159,12 @@ fun BusinessOperationsScreen(
     var barcodeScanPurpose by remember { mutableStateOf("CREATE") }
     var scannedBarcodeLookup by remember { mutableStateOf<String?>(null) }
     val poLines = remember { mutableStateListOf(PurchaseOrderDraftLine()) }
-    var poDescription by remember { mutableStateOf("") }
-    var poUnit by remember { mutableStateOf("pcs") }
-    var poQuantity by remember { mutableStateOf("1") }
-    var poUnitCost by remember { mutableStateOf("0") }
     var poDiscount by remember { mutableStateOf("0") }
     var poTax by remember { mutableStateOf("0") }
-    var poInventoryId by remember { mutableStateOf<Long?>(null) }
     var selectedPurchaseOrderForReceiving by remember { mutableStateOf<PurchaseOrderEntity?>(null) }
     val receiptLines = remember { mutableStateListOf<GoodsReceiptDraftLine>() }
-    var receiptAcceptedQuantity by remember { mutableStateOf("") }
-    var receiptRejectedQuantity by remember { mutableStateOf("0") }
-    var receiptUnitCost by remember { mutableStateOf("") }
     var selectedGoodsReceiptId by remember { mutableStateOf<Long?>(null) }
     val returnLines = remember { mutableStateListOf<SupplierReturnDraftLine>() }
-    var returnInventoryId by remember { mutableStateOf<Long?>(null) }
-    var returnQuantity by remember { mutableStateOf("") }
-    var returnUnitCost by remember { mutableStateOf("") }
     var returnReason by remember { mutableStateOf("") }
 
     fun resetForm(type: String) {
@@ -187,9 +176,9 @@ fun BusinessOperationsScreen(
         description = ""; amount = ""; supplierId = null; inventoryId = null
         projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
         poLines.clear(); poLines.add(PurchaseOrderDraftLine())
-        poDescription = ""; poUnit = "pcs"; poQuantity = "1"; poUnitCost = "0"; poDiscount = "0"; poTax = "0"; poInventoryId = null
-        selectedPurchaseOrderForReceiving = null; receiptLines.clear(); receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
-        selectedGoodsReceiptId = null; returnLines.clear(); returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
+        poDiscount = "0"; poTax = "0"
+        selectedPurchaseOrderForReceiving = null; receiptLines.clear()
+        selectedGoodsReceiptId = null; returnLines.clear(); returnReason = ""
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -651,16 +640,6 @@ fun BusinessOperationsScreen(
                             OutlinedButton(onClick = { poSupplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
                             DropdownMenu(expanded = poSupplierMenu, onDismissRequest = { poSupplierMenu = false }) {
                                 suppliers.forEach { s -> DropdownMenuItem(text = { Text(s.name) }, onClick = { supplierId = s.id; poSupplierMenu = false }) }
-                            }
-                            Text(localizedUiText("Link stock item (optional)"))
-                            var poStockMenu by remember { mutableStateOf(false) }
-                            OutlinedButton(onClick = { poStockMenu = true }) { Text(inventory.firstOrNull { it.id == poInventoryId }?.name ?: "Choose stock item") }
-                            DropdownMenu(expanded = poStockMenu, onDismissRequest = { poStockMenu = false }) {
-                                DropdownMenuItem(text = { Text(localizedUiText("No stock link")) }, onClick = { poInventoryId = null; poStockMenu = false })
-                                inventory.forEach { stock -> DropdownMenuItem(text = { Text(stock.name) }, onClick = {
-                                    poInventoryId = stock.id; poDescription = stock.name; poUnit = stock.unit
-                                    poUnitCost = stock.averageCost.toString(); poStockMenu = false
-                                }) }
                             }
                         }
                         "goodsreceipt" -> {
