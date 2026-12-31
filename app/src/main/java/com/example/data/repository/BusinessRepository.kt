@@ -970,8 +970,8 @@ class BusinessRepository(
     suspend fun matchBankStatementLine(lineId: Long, transactionId: Long): Result<Unit> = runCatching {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         val dao = db.bankLedgerDao()
-        val lines = dao.getStatementLines(activeId, dao.getAccounts(activeId).firstOrNull()?.id ?: -1L)
-        val line = lines.firstOrNull { it.id == lineId } ?: error("Statement row not found for the active business.")
+        val line = dao.getStatementLine(lineId, activeId)
+            ?: error("Statement row not found for the active business.")
         val tx = dao.getTransaction(transactionId, activeId, line.bankAccountId)
             ?: error("Bank transaction does not belong to the same business and account.")
         val statementAmount = if (line.credit > 0.0) line.credit else line.debit
