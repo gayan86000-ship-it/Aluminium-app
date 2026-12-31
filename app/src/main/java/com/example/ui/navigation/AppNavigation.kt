@@ -82,6 +82,7 @@ import com.example.ui.screens.CustomersScreen
 import com.example.ui.screens.DailyAttendanceScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DocumentsHistoryScreen
+import com.example.ui.screens.DocumentQrVerificationScreen
 import com.example.ui.screens.EmployeeDetailScreen
 import com.example.ui.screens.FinanceScreen
 import com.example.ui.screens.FinancialStatementsScreen
@@ -125,6 +126,7 @@ object Routes {
     const val REPORTS = "reports"
     const val FINANCIAL_STATEMENTS = "financial_statements"
     const val BACKUP_RESTORE = "backup_restore"
+    const val DOCUMENT_QR_VERIFY = "document_qr_verify"
 
     fun invoiceEditor(
         invoiceId: Long? = null,
@@ -175,6 +177,7 @@ private val mobileTabs = listOf(
 
 private val mobileMoreTabs = listOf(
     BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
+    BottomNavTab(Routes.DOCUMENT_QR_VERIFY, "Verify Document QR", Icons.Filled.Description, Icons.Outlined.Description, "nav_document_qr_verify"),
     BottomNavTab(Routes.BACKUP_RESTORE, "Reports & Backups", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore"),
     BottomNavTab(Routes.PAYROLL, "Payroll & Attendance", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
     BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
@@ -215,6 +218,8 @@ fun AppNavigation(
 
     val mainMsg by mainViewModel.statusMessage.collectAsStateWithLifecycle()
     val docsMsg by documentsViewModel.message.collectAsStateWithLifecycle()
+    val qrVerificationResult by documentsViewModel.verificationResult.collectAsStateWithLifecycle()
+    val isVerifyingQr by documentsViewModel.isVerifyingQr.collectAsStateWithLifecycle()
     val peopleMsg by peopleFinanceViewModel.message.collectAsStateWithLifecycle()
 
     LaunchedEffect(mainMsg) {
@@ -1010,6 +1015,16 @@ fun AppNavigation(
                                 onSavePositionItem = peopleFinanceViewModel::saveFinancialPositionItem,
                                 onDeletePositionItem = peopleFinanceViewModel::deleteFinancialPositionItem,
                                 onExportPdf = peopleFinanceViewModel::exportReportPdf,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.DOCUMENT_QR_VERIFY) {
+                            DocumentQrVerificationScreen(
+                                result = qrVerificationResult,
+                                isVerifying = isVerifyingQr,
+                                onVerify = documentsViewModel::verifyDocumentQr,
+                                onClear = documentsViewModel::clearQrVerification,
                                 onBack = { navController.popBackStack() }
                             )
                         }
