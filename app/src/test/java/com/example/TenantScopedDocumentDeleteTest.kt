@@ -3,7 +3,10 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.backup.BackupManager
 import com.example.data.local.AlawalaDatabase
+import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.QuotationEntity
@@ -11,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +25,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class TenantScopedDocumentDeleteTest {
     private lateinit var db: AlawalaDatabase
+    private lateinit var backupManager: BackupManager
 
     @Before
     fun setUp() {
@@ -28,11 +33,87 @@ class TenantScopedDocumentDeleteTest {
         db = Room.inMemoryDatabaseBuilder(context, AlawalaDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        backupManager = BackupManager(context, db, com.example.data.local.PreferencesManager(context))
     }
 
     @After
     fun tearDown() {
         db.close()
+    }
+
+
+    @Test
+    fun restoreValidationRejectsInvoiceItemAttachedAcrossBusinesses() {
+        val profiles = listOf(
+            BusinessProfileEntity(id = 1, businessName = "Business A"),
+            BusinessProfileEntity(id = 2, businessName = "Business B")
+        )
+        val invoice = InvoiceEntity(
+            id = 100,
+            businessId = 1,
+            invoiceNumber = "INV-A-1",
+            invoiceDateMillis = 1L,
+            customerName = "Customer A"
+        )
+        val foreignItem = InvoiceItemEntity(
+            id = 200,
+            businessId = 2,
+            invoiceId = 100,
+            description = "Foreign child row"
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            backupManager.validateRestoreTenantIntegrity(
+                profiles = profiles,
+                customers = emptyList(),
+                invoices = listOf(invoice),
+                invoiceItems = listOf(foreignItem),
+                invoicePayments = emptyList(),
+                quotations = emptyList(),
+                quotationItems = emptyList(),
+                employees = emptyList(),
+                attendance = emptyList(),
+                finance = emptyList(),
+                financialPositionItems = emptyList(),
+                suppliers = emptyList(),
+                inventory = emptyList(),
+                projects = emptyList(),
+                projectCosts = emptyList(),
+                purchases = emptyList(),
+                purchaseItems = emptyList(),
+                movements = emptyList(),
+                reminders = emptyList(),
+                assets = emptyList()
+            )
+        }
+    }
+
+    @Test
+    fun restoreValidationRejectsMissingOriginalBusinessProfile() {
+        assertThrows(IllegalArgumentException::class.java) {
+            backupManager.validateRestoreTenantIntegrity(
+                profiles = listOf(BusinessProfileEntity(id = 2, businessName = "Business B")),
+                customers = emptyList(),
+                invoices = emptyList(),
+                invoiceItems = emptyList(),
+                invoicePayments = emptyList(),
+                quotations = emptyList(),
+                quotationItems = emptyList(),
+                employees = emptyList(),
+                attendance = emptyList(),
+                finance = emptyList(),
+                financialPositionItems = emptyList(),
+                suppliers = emptyList(),
+                inventory = emptyList(),
+                projects = emptyList(),
+                projectCosts = emptyList(),
+                purchases = emptyList(),
+                purchaseItems = emptyList(),
+                movements = emptyList(),
+                reminders = emptyList(),
+                assets = emptyList()
+            )
+        }
     }
 
     @Test
