@@ -228,3 +228,14 @@ Important: backup export remains all-business by design. The app must communicat
 - [ ] Add stock reservation/availability checks and explicit stock posting rules to invoice finalization; this scanner integration only selects an item and does not itself change stock quantities.
 
 - [x] Scanner lifecycle cleanup now reads the latest CameraX provider state when the dialog is disposed, preventing stale-state cleanup from missing `unbindAll()`.
+
+
+## 2026-12-31 — Stock opening balances and movement ledger
+
+- [x] Added a Stock Ledger view using the active-business-scoped inventory movement stream.
+- [x] New stock item opening quantities now create an OPENING movement in the same Room transaction as the stock item insert.
+- [x] Editing a stock quantity records a signed ADJUSTMENT movement in the same transaction; negative stock remains rejected by existing movement validation.
+- [x] Added Room migration 8→9 to carry each existing positive on-hand balance into the ledger as an explicitly dated upgrade-time opening balance. This is not represented as historical movement reconstruction.
+- [x] Added Sinhala/Tamil labels for the ledger and movement types; backup/restore already serializes inventory movements and remains schema-compatible.
+- [ ] Exact-head APK/validation CI and upgrade testing on a copy of a real v8 database are pending.
+- [ ] Purchase Orders, Goods Receipts/partial receiving, warehouse transfers, batch/serial/expiry and invoice stock posting remain open.
