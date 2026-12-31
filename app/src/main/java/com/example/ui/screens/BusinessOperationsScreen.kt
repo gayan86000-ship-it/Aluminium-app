@@ -605,6 +605,9 @@ fun BusinessOperationsScreen(
                             }
                         }
                         "purchaseorder" -> {
+                            val subtotalPreview = poLines.sumOf { (it.quantity.toDoubleOrNull() ?: 0.0) * (it.unitCost.toDoubleOrNull() ?: 0.0) }
+                            val discountPreview = poDiscount.toDoubleOrNull() ?: 0.0
+                            val taxPreview = poTax.toDoubleOrNull() ?: 0.0
                             Text(localizedUiText("Purchase order items"), fontWeight = FontWeight.SemiBold)
                             poLines.forEachIndexed { index, line ->
                                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -635,6 +638,10 @@ fun BusinessOperationsScreen(
                             OutlinedButton(onClick = { poLines.add(PurchaseOrderDraftLine()) }) { Text("+ " + localizedUiText("Add item")) }
                             OpsField(poDiscount, { poDiscount = it }, "Discount", true)
                             OpsField(poTax, { poTax = it }, localizedUiText("Tax"), true)
+                            Text("Subtotal: " + Formatters.formatCurrency(subtotalPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text("Discount: " + Formatters.formatCurrency(discountPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text("Tax: " + Formatters.formatCurrency(taxPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text("Order total: " + Formatters.formatCurrency(subtotalPreview - discountPreview + taxPreview, currencyCode), fontWeight = FontWeight.SemiBold)
                             Text("Supplier")
                             var poSupplierMenu by remember { mutableStateOf(false) }
                             OutlinedButton(onClick = { poSupplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
@@ -780,12 +787,13 @@ fun BusinessOperationsScreen(
                                 require(poLines.isNotEmpty()) { "Add at least one purchase order item." }
                                 val discountValue = poDiscount.toDoubleOrNull() ?: error("Enter a valid discount.")
                                 val taxValue = poTax.toDoubleOrNull() ?: error("Enter a valid tax amount.")
-                                require(discountValue >= 0.0 && taxValue >= 0.0) { "Enter valid discount and tax amounts." }
+                                require(discountValue.isFinite() && taxValue.isFinite() && discountValue >= 0.0 && taxValue >= 0.0) { "Enter valid discount and tax amounts." }
                                 val savedLines = poLines.map { line ->
                                     val qty = line.quantity.toDoubleOrNull() ?: error("Enter a valid quantity for every item.")
                                     val unitCost = line.unitCost.toDoubleOrNull() ?: error("Enter a valid unit cost for every item.")
-                                    require(line.description.isNotBlank() && line.unit.isNotBlank() && qty > 0.0 && unitCost >= 0.0) { "Each item needs a description, unit, positive quantity and valid unit cost." }
+                                    require(line.description.isNotBlank() && line.unit.isNotBlank() && qty.isFinite() && unitCost.isFinite() && qty > 0.0 && unitCost >= 0.0) { "Each item needs a description, unit, positive quantity and valid unit cost." }
                                     val lineTotal = qty * unitCost
+                                    require(lineTotal.isFinite()) { "Item line total is too large." }
                                     PurchaseOrderItemEntity(purchaseOrderId = 0, inventoryItemId = line.inventoryId, description = line.description.trim(), unit = line.unit.trim(), quantity = qty, unitCost = unitCost, lineTotal = lineTotal)
                                 }
                                 val subtotal = savedLines.sumOf { it.lineTotal }
