@@ -276,7 +276,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isGeneratingFile.value = true
             runCatching {
-                val profile = container.businessManagementRepository.observeBusiness(order.businessId).first()
+                val profile = container.database.businessProfileDao().getProfileById(order.businessId)
                     ?: container.repository.businessProfile.first()
                 val qr = ensureDocumentQr(order.businessId, VerifiedDocumentType.PURCHASE_ORDER, order.id)
                 container.pdfGenerator.generatePurchaseOrderPdf(order, items, profile, qr)
