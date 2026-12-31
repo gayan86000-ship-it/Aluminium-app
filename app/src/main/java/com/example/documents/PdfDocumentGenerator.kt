@@ -215,7 +215,8 @@ class PdfDocumentGenerator(private val context: Context) {
     suspend fun generateQuotationPdf(
         quotationWithDetails: QuotationWithDetails,
         profile: BusinessProfileEntity,
-        design: DocumentDesign = DocumentDesign.Default
+        design: DocumentDesign = DocumentDesign.Default,
+        verificationUrl: String? = null
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
