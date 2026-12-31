@@ -175,7 +175,7 @@ fun SettingsScreen(
     var showAdminAuditEvents by remember { mutableStateOf(false) }
     var showOwnerAdminControls by remember { mutableStateOf(false) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
-    val canRegisterCloudAccount = backendUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)
+    val canRegisterCloudAccount = preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
