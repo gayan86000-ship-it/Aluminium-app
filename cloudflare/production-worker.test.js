@@ -118,6 +118,60 @@ async function call(path, {method="GET", token="owner-token", body}={}) {
   return worker.fetch(request,{DB:db});
 }
 let db;
+
+class RegistrationTestD1 {
+  constructor() { this.users=new Map(); this.sessions=new Map(); this.attempts=[]; this.subscriptions=new Map(); }
+  prepare(sql) {
+    const db=this; let args=[];
+    const statement={
+      bind(...values){args=values;return statement;},
+      async first(){
+        if(sql.startsWith("SELECT COUNT(*) AS n FROM account_registration_attempts")) return {n:db.attempts.filter(x=>x.ip===args[0]&&x.attempted_at>=args[1]).length};
+        if(sql.startsWith("SELECT id FROM app_users WHERE lower(username)=?")) return [...db.users.values()].find(x=>x.username===args[0])||null;
+        if(sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return null;
+        throw new Error("Unexpected registration first SQL: "+sql);
+      },
+      async run(){
+        if(sql.startsWith("CREATE TABLE IF NOT EXISTS account_registration_attempts")) return {success:true};
+        if(sql.startsWith("DELETE FROM account_registration_attempts")) {db.attempts=db.attempts.filter(x=>x.attempted_at>=args[0]);return {success:true};}
+        if(sql.startsWith("INSERT INTO account_registration_attempts")) {db.attempts.push({ip:args[0],attempted_at:args[1]});return {success:true};}
+        if(sql.startsWith("INSERT INTO app_users(id,username,password_hash,premium_code,created_at)")) {
+          const [id,username,password_hash,premium_code]=args;
+          if([...db.users.values()].some(x=>x.username===username)) throw new Error("duplicate");
+          db.users.set(id,{id,username,password_hash,premium_code});return {success:true};
+        }
+        if(sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {db.subscriptions.set(args[0],{plan:"free",status:"free"});return {success:true};}
+        if(sql.startsWith("INSERT INTO sessions")) {db.sessions.set(args[0],{user_id:args[1]});return {success:true};}
+        throw new Error("Unexpected registration run SQL: "+sql);
+      }
+    };
+    return statement;
+  }
+}
+
+test("production registration creates a Free account and authenticated session",async()=>{
+  db=new RegistrationTestD1();
+  const response=await call("/register",{method:"POST",body:{username:"NewBizFlow",password:"P".repeat(12)}});
+  const payload=await response.json();
+  assert.equal(response.status,200,JSON.stringify(payload));
+  assert.equal(payload.username,"newbizflow");
+  assert.ok(payload.token);
+  assert.ok(payload.premiumCode.startsWith("BFP-"));
+  const created=[...db.users.values()][0];
+  assert.ok(created.password_hash.includes(":"));
+  assert.equal(db.subscriptions.get(created.id).plan,"free");
+  assert.equal(db.sessions.get(payload.token).user_id,created.id);
+});
+
+test("production registration rejects weak passwords and duplicate usernames",async()=>{
+  db=new RegistrationTestD1();
+  let response=await call("/register",{method:"POST",body:{username:"newuser",password:"short"}});
+  assert.equal(response.status,400);
+  db.users.set("existing",{id:"existing",username:"owner",premium_code:null});
+  response=await call("/register",{method:"POST",body:{username:"OWNER",password:"P".repeat(12)}});
+  assert.equal(response.status,409);
+});
+
 test("production owner overview uses live counts and refuses unverified users", async()=>{
   db=new AdminTestD1();
   const owner=await call("/admin/overview");
