@@ -16,7 +16,7 @@
 - [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
-**Updated evidence (2026-12-31):** Room schema version 10; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for whole-dataset backup and restore, while every caller still needs an explicit tenant-boundary audit. Camera permission is optional hardware, CameraX and ML Kit are enabled, and the scanner supports runtime permission, rationale, torch where available, one-result debounce and manual fallback; physical-device verification remains open. Stock opening balances and movement ledger are implemented, and barcode lookup is integrated into Invoice/Quotation item entry. Purchase Order, Goods Receipt and Supplier Return screens and repository workflows have been added, including status transitions, partial receiving and stock updates; exact-head CI and dedicated integration tests for these flows remain open. Warehouses, labels and linked multi-account bank reconciliation remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open.
+**Updated evidence (2026-12-31):** Room schema version 11; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for whole-dataset backup and restore, while every caller still needs an explicit tenant-boundary audit. Camera permission is optional hardware, CameraX and ML Kit are enabled, and the scanner supports runtime permission, rationale, torch where available, one-result debounce and manual fallback; physical-device verification remains open. Stock opening balances and movement ledger are implemented, and barcode lookup is integrated into Invoice/Quotation item entry. Purchase Order, Goods Receipt and Supplier Return screens and repository workflows have been added, including status transitions, partial receiving and stock updates; exact-head CI and dedicated integration tests for these flows remain open. Bank ledger v1 is now implemented additively: business-scoped bank accounts, masked account numbers, manual credit/debit entries, manually entered statement rows, one-to-one exact amount/direction matching, reconciliation snapshots, and backup/restore validation. CSV statement import, grouped matches, audited adjustments, Finance/invoice/supplier payment integration, and physical-device verification remain open. Warehouses and labels remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open.
 
 ## P0 — Data safety, tenant isolation and release blockers
 - [ ] Inventory every entity/table and classify business-owned, child-owned, account-owned and global data.
@@ -56,9 +56,14 @@
 - [ ] Customer ledger: invoices, receipts, credits, opening balance, outstanding amount and customer statement.
 - [ ] Supplier ledger: purchases, supplier payments, returns, credits, opening balance and supplier statement.
 - [ ] Cash account: opening balance, cash receipts/payments, transfers and closing balance reconciliation.
-- [ ] Implement proper bank-account records (bank, account name, masked account number, branch, currency, opening balance/date, status).
-- [ ] Link each bank transaction to a specific bank account; do not infer account from a generic “Bank” payment method.
-- [ ] Implement bank statement import/manual entry, matching, unmatched entries, reconciliation difference and reconciliation history.
+- [x] Implement proper bank-account records (bank, account name, masked account number, branch, currency, opening balance/date, status) with additive Room v10→v11 migration.
+- [x] Add a tenant-scoped bank ledger with manual credit/debit entries linked to a specific active-business bank account.
+- [x] Add manual statement-row entry and one-to-one matching by account, direction and amount; reject duplicate row keys and double matches.
+- [x] Add reconciliation snapshots with book-balance calculation, difference display, zero-difference close rule and open-record update path.
+- [x] Include bank accounts, transactions, statement rows and reconciliation snapshots in backup/restore validation and round-trip regression tests (pending exact-head CI confirmation).
+- [ ] Link existing invoice receipts, supplier payments and other Finance transactions to specific bank accounts.
+- [ ] Add CSV statement file import, column mapping, duplicate-file detection, grouped matching and audited adjustment/reversal workflows.
+- [ ] Verify reconciliation workflows on real Android devices and test statement edge cases, precision and concurrent posting.
 - [ ] Validate income/expense categories, suggestions, custom categories, recurring entries and attachments.
 - [ ] Ensure finance transaction edits/deletes correctly update linked balances and reports.
 - [ ] Test P&L, balance sheet, cash flow, receivables, payables, tax and opening-balance calculations against known examples.
