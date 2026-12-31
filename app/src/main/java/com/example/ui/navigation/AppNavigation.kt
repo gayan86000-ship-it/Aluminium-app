@@ -762,6 +762,7 @@ fun AppNavigation(
                                 onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
                                 onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
                                 onCloudLogout = mainViewModel::logoutCloudAccount,
+                                onDeleteCloudAccount = mainViewModel::deleteCloudAccount,
                                 onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) }
                             )
                         }
