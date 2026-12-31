@@ -276,8 +276,8 @@ export async function resolveCanonicalDocument(env, userId, body) {
       return { status: 409, error: "Only approved or completed purchase orders can receive a public verification QR." };
     }
   }
-  const documentNumber = String(documentType === "INVOICE" ? document.invoiceNumber :
-    documentType === "QUOTATION" ? document.quotationNumber : document.orderNumber || "").trim();
+  const documentNumber = String((documentType === "INVOICE" ? document.invoiceNumber :
+    documentType === "QUOTATION" ? document.quotationNumber : document.orderNumber) || "").trim();
   const currencyCode = String(document.currencyCode || profile.currencyCode || "LKR").toUpperCase();
   const canonical = validateDocumentQrPayload({
     businessId, documentType, documentId, documentNumber, issueDate,
