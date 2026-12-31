@@ -206,9 +206,6 @@ fun AppNavigation(
     val adminPayments by mainViewModel.adminPayments.collectAsStateWithLifecycle()
     val adminAuditEvents by mainViewModel.adminAuditEvents.collectAsStateWithLifecycle()
     val customerPaymentRequests by mainViewModel.customerPaymentRequests.collectAsStateWithLifecycle()
-    val trackerTasks by mainViewModel.trackerTasks.collectAsStateWithLifecycle()
-    val trackerSummary by mainViewModel.trackerSummary.collectAsStateWithLifecycle()
-    val trackerMcpToken by mainViewModel.trackerMcpToken.collectAsStateWithLifecycle()
     val subscriptionSnapshot by mainViewModel.subscriptionSnapshot.collectAsStateWithLifecycle()
     val isSubscriptionBusy by mainViewModel.isSubscriptionBusy.collectAsStateWithLifecycle()
     val premiumFeaturesEnabled = SubscriptionEntitlements.premiumFeaturesEnabledForClient(preferences.backendBaseUrl, subscriptionSnapshot)
@@ -693,14 +690,6 @@ fun AppNavigation(
                                 customerPaymentRequests = customerPaymentRequests,
                                 onRefreshCustomerPaymentRequests = mainViewModel::refreshCustomerPaymentRequests,
                                 onSubmitPremiumPaymentRequest = mainViewModel::submitPremiumPaymentRequest,
-                                trackerTasks = trackerTasks,
-                                trackerSummary = trackerSummary,
-                                trackerMcpToken = trackerMcpToken,
-                                onRefreshTracker = mainViewModel::refreshDevelopmentTracker,
-                                onCreateTrackerMcpToken = mainViewModel::createDevelopmentTrackerMcpToken,
-                                onRevokeTrackerMcpToken = mainViewModel::revokeDevelopmentTrackerMcpToken,
-                                onStartTrackerTask = mainViewModel::startDevelopmentTrackerTask,
-                                onUpdateTrackerTask = mainViewModel::updateDevelopmentTrackerTask,
                                 onReviewPayment = mainViewModel::reviewCustomerPayment,
                                 onRequestEmailVerification = mainViewModel::requestCloudEmailVerification,
                                 onVerifyEmail = mainViewModel::verifyCloudEmail,
@@ -723,7 +712,6 @@ fun AppNavigation(
                                 onSaveBackendUrl = mainViewModel::saveBackendUrl,
                                 onCheckConnectivity = mainViewModel::checkBackendConnectivity,
                                 onCloudLogin = mainViewModel::loginCloudAccount,
-                                onCloudRegister = mainViewModel::registerStagingCloudAccount,
                                 onCloudUpload = mainViewModel::uploadCloudBackup,
                                 onCloudRestore = { mainViewModel.prepareCloudRestore { navController.navigate(Routes.BACKUP_RESTORE) } },
                                 onCloudEmailBackup = mainViewModel::sendCloudEmailBackup,
