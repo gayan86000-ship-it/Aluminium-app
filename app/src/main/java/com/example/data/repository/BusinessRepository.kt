@@ -831,7 +831,7 @@ class BusinessRepository(
 
     suspend fun deleteFinancialPositionItem(id: Long) {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
-        if (financialPositionDao.getItemForBusiness(id, activeId) != null) financialPositionDao.deleteById(id)
+        if (financialPositionDao.getItemForBusiness(id, activeId) != null) financialPositionDao.deleteForBusiness(id, activeId)
     }
 
     // --- Finance (Income & Expenses) ---
