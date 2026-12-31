@@ -131,7 +131,7 @@ fun BankLedgerScreen(
                             val expectedDirection = if (line.credit > 0.0) BankLedgerDirection.CREDIT else BankLedgerDirection.DEBIT
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    (if (line.credit > 0.0) "Credit " else "Debit ") + Formatters.formatCurrency(amount, account.currencyCode) + " • " + line.description,
+                                    (if (line.credit > 0.0) localizedUiText("Credit ") else localizedUiText("Debit ")) + Formatters.formatCurrency(amount, account.currencyCode) + " • " + line.description,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (matched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
