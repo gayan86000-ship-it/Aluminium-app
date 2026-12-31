@@ -21,6 +21,27 @@ jobs:
         run: node --check cloudflare/staging-worker.js && node --check cloudflare/production-worker.js && node --check cloudflare/mcp-worker.js
       - name: Run subscription API tests
         run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/production-worker.test.js cloudflare/production-migration.test.js cloudflare/email-backup.test.js cloudflare/payment-api.test.js cloudflare/mcp-worker.test.js cloudflare/document-qr.test.js
+      - name: Smoke-test deployed BizFlow staging QR API
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const base = "https://bizflow-erp-staging-api.gayan86000.workers.dev";
+          const health = await fetch(base + "/health");
+          assert.equal(health.status, 200, "staging health endpoint must be available");
+          const healthBody = await health.json();
+          assert.equal(healthBody.ok, true);
+          const unknownToken = await fetch(base + "/verify/" + "0".repeat(64));
+          assert.equal(unknownToken.status, 404, "unknown QR token must not verify");
+          const unknownBody = await unknownToken.json();
+          assert.equal(unknownBody.verified, false);
+          const protectedIssue = await fetch(base + "/documents/verification", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({})
+          });
+          assert.equal(protectedIssue.status, 401, "QR issuance must require an authenticated session");
+          console.log("BizFlow staging QR health, public unknown-token rejection, and authenticated issue guard passed.");
+          NODE
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
