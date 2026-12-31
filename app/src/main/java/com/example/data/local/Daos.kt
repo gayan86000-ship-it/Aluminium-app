@@ -408,6 +408,19 @@ interface BusinessOperationsDao {
     @Query("DELETE FROM business_assets")
     suspend fun deleteAllAssets()
 
+    @Query("DELETE FROM supplier_return_items")
+    suspend fun deleteAllSupplierReturnItems()
+    @Query("DELETE FROM supplier_returns")
+    suspend fun deleteAllSupplierReturns()
+    @Query("DELETE FROM goods_receipt_items")
+    suspend fun deleteAllGoodsReceiptItems()
+    @Query("DELETE FROM goods_receipts")
+    suspend fun deleteAllGoodsReceipts()
+    @Query("DELETE FROM purchase_order_items")
+    suspend fun deleteAllPurchaseOrderItems()
+    @Query("DELETE FROM purchase_orders")
+    suspend fun deleteAllPurchaseOrders()
+
     @Query("DELETE FROM purchase_items")
     suspend fun deleteAllPurchaseItems()
     @Query("DELETE FROM inventory_movements")
@@ -454,6 +467,71 @@ interface BusinessOperationsDao {
     @Query("DELETE FROM project_costs WHERE id = :id AND businessId = :businessId")
     suspend fun deleteProjectCostForBusiness(id: Long, businessId: Int)
 
+    @Query("SELECT * FROM purchase_orders WHERE businessId = :businessId ORDER BY orderDateMillis DESC, id DESC")
+    fun observePurchaseOrdersForBusiness(businessId: Int): Flow<List<PurchaseOrderEntity>>
+    @Query("SELECT * FROM purchase_orders WHERE businessId = :businessId ORDER BY id")
+    suspend fun getPurchaseOrdersForBusiness(businessId: Int): List<PurchaseOrderEntity>
+    @Query("SELECT * FROM purchase_orders WHERE id = :id AND businessId = :businessId")
+    suspend fun getPurchaseOrderForBusiness(id: Long, businessId: Int): PurchaseOrderEntity?
+    @Query("SELECT * FROM purchase_orders WHERE businessId = :businessId AND orderNumber = :orderNumber COLLATE NOCASE LIMIT 1")
+    suspend fun findPurchaseOrderNumber(businessId: Int, orderNumber: String): PurchaseOrderEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchaseOrder(item: PurchaseOrderEntity): Long
+    @Update
+    suspend fun updatePurchaseOrder(item: PurchaseOrderEntity)
+    @Query("DELETE FROM purchase_orders WHERE id = :id AND businessId = :businessId")
+    suspend fun deletePurchaseOrderForBusiness(id: Long, businessId: Int)
+    @Query("SELECT * FROM purchase_order_items WHERE businessId = :businessId ORDER BY purchaseOrderId, id")
+    suspend fun getPurchaseOrderItemsForBusiness(businessId: Int): List<PurchaseOrderItemEntity>
+    @Query("SELECT * FROM purchase_order_items WHERE purchaseOrderId = :purchaseOrderId AND businessId = :businessId ORDER BY id")
+    suspend fun getItemsForPurchaseOrderBusiness(purchaseOrderId: Long, businessId: Int): List<PurchaseOrderItemEntity>
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchaseOrderItems(items: List<PurchaseOrderItemEntity>)
+    @Query("DELETE FROM purchase_order_items WHERE purchaseOrderId = :purchaseOrderId AND businessId = :businessId")
+    suspend fun deletePurchaseOrderItemsForBusiness(purchaseOrderId: Long, businessId: Int)
+
+    @Query("SELECT * FROM goods_receipts WHERE businessId = :businessId ORDER BY receivedAtMillis DESC, id DESC")
+    fun observeGoodsReceiptsForBusiness(businessId: Int): Flow<List<GoodsReceiptEntity>>
+    @Query("SELECT * FROM goods_receipts WHERE businessId = :businessId ORDER BY id")
+    suspend fun getGoodsReceiptsForBusiness(businessId: Int): List<GoodsReceiptEntity>
+    @Query("SELECT * FROM goods_receipts WHERE id = :id AND businessId = :businessId")
+    suspend fun getGoodsReceiptForBusiness(id: Long, businessId: Int): GoodsReceiptEntity?
+    @Query("SELECT * FROM goods_receipts WHERE businessId = :businessId AND receiptNumber = :receiptNumber COLLATE NOCASE LIMIT 1")
+    suspend fun findGoodsReceiptNumber(businessId: Int, receiptNumber: String): GoodsReceiptEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGoodsReceipt(item: GoodsReceiptEntity): Long
+    @Update
+    suspend fun updateGoodsReceipt(item: GoodsReceiptEntity)
+    @Query("SELECT * FROM goods_receipt_items WHERE businessId = :businessId ORDER BY goodsReceiptId, id")
+    suspend fun getGoodsReceiptItemsForBusiness(businessId: Int): List<GoodsReceiptItemEntity>
+    @Query("SELECT * FROM goods_receipt_items WHERE goodsReceiptId = :goodsReceiptId AND businessId = :businessId ORDER BY id")
+    suspend fun getItemsForGoodsReceiptBusiness(goodsReceiptId: Long, businessId: Int): List<GoodsReceiptItemEntity>
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGoodsReceiptItems(items: List<GoodsReceiptItemEntity>)
+    @Query("DELETE FROM goods_receipt_items WHERE goodsReceiptId = :goodsReceiptId AND businessId = :businessId")
+    suspend fun deleteGoodsReceiptItemsForBusiness(goodsReceiptId: Long, businessId: Int)
+
+    @Query("SELECT * FROM supplier_returns WHERE businessId = :businessId ORDER BY returnDateMillis DESC, id DESC")
+    fun observeSupplierReturnsForBusiness(businessId: Int): Flow<List<SupplierReturnEntity>>
+    @Query("SELECT * FROM supplier_returns WHERE businessId = :businessId ORDER BY id")
+    suspend fun getSupplierReturnsForBusiness(businessId: Int): List<SupplierReturnEntity>
+    @Query("SELECT * FROM supplier_returns WHERE id = :id AND businessId = :businessId")
+    suspend fun getSupplierReturnForBusiness(id: Long, businessId: Int): SupplierReturnEntity?
+    @Query("SELECT * FROM supplier_returns WHERE businessId = :businessId AND returnNumber = :returnNumber COLLATE NOCASE LIMIT 1")
+    suspend fun findSupplierReturnNumber(businessId: Int, returnNumber: String): SupplierReturnEntity?
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSupplierReturn(item: SupplierReturnEntity): Long
+    @Update
+    suspend fun updateSupplierReturn(item: SupplierReturnEntity)
+    @Query("SELECT * FROM supplier_return_items WHERE businessId = :businessId ORDER BY supplierReturnId, id")
+    suspend fun getSupplierReturnItemsForBusiness(businessId: Int): List<SupplierReturnItemEntity>
+    @Query("SELECT * FROM supplier_return_items WHERE supplierReturnId = :supplierReturnId AND businessId = :businessId ORDER BY id")
+    suspend fun getItemsForSupplierReturnBusiness(supplierReturnId: Long, businessId: Int): List<SupplierReturnItemEntity>
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSupplierReturnItems(items: List<SupplierReturnItemEntity>)
+    @Query("DELETE FROM supplier_return_items WHERE supplierReturnId = :supplierReturnId AND businessId = :businessId")
+    suspend fun deleteSupplierReturnItemsForBusiness(supplierReturnId: Long, businessId: Int)
+
     @Query("SELECT * FROM purchases WHERE businessId = :businessId ORDER BY purchaseDateMillis DESC, id DESC")
     fun observePurchasesForBusiness(businessId: Int): Flow<List<PurchaseEntity>>
     @Query("SELECT * FROM purchases WHERE businessId = :businessId ORDER BY id")
@@ -485,6 +563,12 @@ interface BusinessOperationsDao {
 
     @Transaction
     suspend fun deleteAllBusinessOperations() {
+        deleteAllSupplierReturnItems()
+        deleteAllSupplierReturns()
+        deleteAllGoodsReceiptItems()
+        deleteAllGoodsReceipts()
+        deleteAllPurchaseOrderItems()
+        deleteAllPurchaseOrders()
         deleteAllPurchaseItems()
         deleteAllInventoryMovements()
         deleteAllProjectCosts()
