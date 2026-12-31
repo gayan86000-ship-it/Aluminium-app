@@ -357,7 +357,7 @@ fun BusinessOperationsScreen(
                             OpsField(name, { name = it }, "Item name")
                             OpsField(sku, { sku = it }, "SKU / code")
                             OpsField(barcode, { barcode = it }, "Barcode")
-                            OutlinedButton(onClick = { showBarcodeScanner = true }) { Text("Scan barcode with camera") }
+                            OutlinedButton(onClick = { barcodeScanPurpose = "CREATE"; showBarcodeScanner = true }) { Text("Scan barcode with camera") }
                             OpsField(category, { category = it }, "Category (Aluminium, Glass, Hardware...)")
                             OpsField(unit, { unit = it }, "Unit (pcs, ft, m², kg)")
                             OpsField(quantity, { quantity = it }, "Opening quantity", true)
