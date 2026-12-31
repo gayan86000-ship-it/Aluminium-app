@@ -18,9 +18,10 @@ The current app has business-profile bank display fields and generic `FinancialP
 - Manual statement rows can be entered and matched one-to-one to ledger entries by same account, direction and exact amount tolerance. Duplicate statement row keys and double-matching are rejected.
 - Reconciliation computes book balance from opening balance and ledger entries, compares the entered statement closing balance, requires all manually entered statement rows to be matched, and closes only at a zero difference. Non-zero differences remain open for review; open snapshots can be updated, closed snapshots cannot be overwritten.
 - Bank accounts, ledger entries, statement rows and reconciliation snapshots are included in backup/restore with tenant and parent-reference validation.
+- The Android cloud backup upload serializes the full BackupManager JSON under the existing `androidAppBackup` namespace, so these bank collections travel with a full backup upload; this is backup-based transfer, not incremental/real-time bank-ledger sync or conflict-aware merge.
 - A new Accounts → Bank Account Ledger & Reconciliation screen exposes these workflows.
 
-**Known gaps:** CSV file import and column mapping are not yet available; manual statement-row entry is currently supported. Grouped matching, audited adjustments, reversal/correction flows, reconciliation period locking, transaction edit/delete and linkage from existing invoice/supplier finance payments to bank accounts remain open. Do not claim the whole finance ledger is account-linked yet. Unit/CI and real-device validation are still required for the newest changes.
+**Known gaps:** CSV file import and column mapping are not yet available; manual statement-row entry is currently supported. Grouped matching, audited adjustments, reversal/correction flows, reconciliation period locking, transaction edit/delete and linkage from existing invoice/supplier finance payments to bank accounts remain open. Do not claim the whole finance ledger is account-linked yet. Exact-head GitHub validation and APK workflows passed for commit `2037b2ffc61d93d83952230d524a7d97b27eb2a1` (validation run `52920629935`; APK run `52920630362`). Real-device validation remains open.
 
 ### Proposed additive entities
 
@@ -44,7 +45,7 @@ All account and child references must be tenant-scoped. Account currency must ma
 7. Close reconciliation only when difference is zero or an authorized adjustment is explicitly recorded with audit reason.
 8. Posted reconciliation is immutable; corrections use reversal/new reconciliation.
 9. Keep cash transactions separate from bank accounts.
-10. Backup/restore, sync, reports and business switching include account ownership and reconciliation state.
+10. Backup/restore includes account ownership and reconciliation state. Cloud transfer currently carries the full backup payload; incremental sync, conflict handling and merge validation for bank records are not implemented.
 
 ### Tests
 
@@ -78,6 +79,13 @@ All account and child references must be tenant-scoped. Account currency must ma
 4. Add QR to Invoice and Quotation templates, then Purchase Order after PO lifecycle exists.
 5. Test forged, expired, revoked, cross-business and copied-token cases.
 6. Only then enable QR in production document exports.
+
+### Current verification evidence
+
+- Source branch head: `2037b2ffc61d93d83952230d524a7d97b27eb2a1`.
+- Validation workflow run `52920629935`: success.
+- Android APK workflow run `52920630362`: success; artifact `BizFlow-APK` (artifact ID `18311910992`).
+- These CI results do not replace physical-device testing, Play compliance review or production endpoint verification.
 
 ## Non-goals
 
