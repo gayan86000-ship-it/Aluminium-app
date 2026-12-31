@@ -21,26 +21,97 @@ jobs:
         run: node --check cloudflare/staging-worker.js && node --check cloudflare/production-worker.js && node --check cloudflare/mcp-worker.js
       - name: Run subscription API tests
         run: node --test cloudflare/subscription-api.test.js cloudflare/staging-worker.test.js cloudflare/production-worker.test.js cloudflare/production-migration.test.js cloudflare/email-backup.test.js cloudflare/payment-api.test.js cloudflare/mcp-worker.test.js cloudflare/document-qr.test.js
-      - name: Smoke-test deployed BizFlow staging QR API
+      - name: End-to-end test deployed BizFlow staging QR API
+        env:
+          QR_TEST_RUN_ID: ${{ github.run_id }}
+          QR_TEST_ATTEMPT: ${{ github.run_attempt }}
         run: |
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
+          import { randomBytes } from "node:crypto";
           const base = "https://bizflow-erp-staging-api.gayan86000.workers.dev";
           const health = await fetch(base + "/health");
           assert.equal(health.status, 200, "staging health endpoint must be available");
-          const healthBody = await health.json();
-          assert.equal(healthBody.ok, true);
+          assert.equal((await health.json()).ok, true);
           const unknownToken = await fetch(base + "/verify/" + "0".repeat(64));
           assert.equal(unknownToken.status, 404, "unknown QR token must not verify");
-          const unknownBody = await unknownToken.json();
-          assert.equal(unknownBody.verified, false);
+          assert.equal((await unknownToken.json()).verified, false);
           const protectedIssue = await fetch(base + "/documents/verification", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({})
           });
           assert.equal(protectedIssue.status, 401, "QR issuance must require an authenticated session");
-          console.log("BizFlow staging QR health, public unknown-token rejection, and authenticated issue guard passed.");
+
+          const username = "qr-ci-" + process.env.QR_TEST_RUN_ID + "-" + process.env.QR_TEST_ATTEMPT;
+          console.log("TEMP_QR_TEST_USERNAME=" + username);
+          const registered = await fetch(base + "/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password: randomBytes(24).toString("hex") })
+          });
+          assert.equal(registered.status, 200, "temporary QR test account registration must succeed");
+          const session = await registered.json();
+          assert.ok(session.token, "registration must return an authenticated session");
+
+          const dateMillis = Date.UTC(2026, 11, 30, 18, 30, 0);
+          const backup = {
+            businessProfiles: [{ id: 12, businessName: "BizFlow QR CI Test", currencyCode: "LKR" }],
+            invoices: [{
+              id: 1001, businessId: 12, invoiceNumber: "INV-CI-1001",
+              invoiceDateMillis: dateMillis, subtotal: 125000, discount: 0,
+              paymentStatus: "UNPAID", customerName: "PRIVATE CUSTOMER MUST NOT LEAK"
+            }],
+            quotations: [{
+              id: 2001, businessId: 12, quotationNumber: "QUO-CI-2001",
+              quotationDateMillis: dateMillis, grandTotal: 99000
+            }],
+            purchaseOrders: [{
+              id: 3001, businessId: 12, orderNumber: "PO-CI-3001",
+              orderDateMillis: dateMillis, totalAmount: 75000,
+              currencyCode: "LKR", status: "APPROVED"
+            }]
+          };
+          const auth = { "Authorization": "Bearer " + session.token, "Content-Type": "application/json" };
+          const saved = await fetch(base + "/data", {
+            method: "PUT", headers: auth, body: JSON.stringify({ data: { androidAppBackup: backup } })
+          });
+          assert.equal(saved.status, 200, "temporary test document backup must sync");
+
+          const docs = [
+            { businessId:"12", documentType:"INVOICE", documentId:"1001", documentNumber:"INV-CI-1001", totalAmount:125000, documentStatus:"ISSUED" },
+            { businessId:"12", documentType:"QUOTATION", documentId:"2001", documentNumber:"QUO-CI-2001", totalAmount:99000, documentStatus:"ISSUED" },
+            { businessId:"12", documentType:"PURCHASE_ORDER", documentId:"3001", documentNumber:"PO-CI-3001", totalAmount:75000, documentStatus:"APPROVED" }
+          ];
+          for (const doc of docs) {
+            const issue = await fetch(base + "/documents/verification", {
+              method: "POST", headers: auth,
+              body: JSON.stringify({ ...doc, issueDate:"2026-12-31", currencyCode:"LKR" })
+            });
+            assert.equal(issue.status, 201, doc.documentType + " QR issuance must succeed");
+            const issued = await issue.json();
+            assert.ok(issued.verificationUrl);
+            const verify = await fetch(issued.verificationUrl);
+            assert.equal(verify.status, 200, doc.documentType + " QR must verify");
+            const result = await verify.json();
+            assert.equal(result.verified, true);
+            assert.equal(result.document.businessName, "BizFlow QR CI Test");
+            assert.equal(result.document.documentNumber, doc.documentNumber);
+            assert.equal(result.document.totalAmount, doc.totalAmount);
+            assert.equal(result.document.issueDate, "2026-12-31");
+            assert.equal(result.verificationScope, "REGISTERED_CLOUD_RECORD");
+            assert.equal(JSON.stringify(result).includes("PRIVATE CUSTOMER"), false);
+            const revoke = await fetch(base + "/documents/verification/revoke", {
+              method: "POST", headers: auth,
+              body: JSON.stringify({ businessId:doc.businessId, documentType:doc.documentType, documentId:doc.documentId })
+            });
+            assert.equal(revoke.status, 200);
+            assert.equal((await revoke.json()).revoked, true);
+            const afterRevoke = await fetch(issued.verificationUrl);
+            assert.equal(afterRevoke.status, 404, "revoked QR must stop verifying");
+          }
+          await fetch(base + "/logout", { method:"POST", headers:auth });
+          console.log("BizFlow staging live QR issue, verify, privacy, local date and revoke checks passed for Invoice, Quotation and Purchase Order.");
           NODE
       - uses: actions/setup-java@v4
         with:
