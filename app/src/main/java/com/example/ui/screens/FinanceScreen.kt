@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -390,6 +392,12 @@ private fun FinanceTransactionDialog(
 
     val expenseCategories = listOf("Materials & Aluminium", "Glass & Hardware", "Transport", "Tools & Workshop", "Utilities & Rent", "General Expense")
     val incomeCategories = listOf("Project Income", "Scrap Sales", "Consultation", "Other Income")
+    val categoryOptions = if (type == FinanceType.INCOME) incomeCategories else expenseCategories
+    val matchingCategories = remember(category, categoryOptions) {
+        if (category.trim().length >= 3) categoryOptions.filter { it.contains(category.trim(), ignoreCase = true) }
+        else emptyList()
+    }
+    var showCategorySuggestions by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -417,13 +425,36 @@ private fun FinanceTransactionDialog(
                     }
                 }
                 item {
-                    OutlinedTextField(
-                        value = category,
-                        onValueChange = { category = it },
-                        label = { Text("Category") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = {
+                                category = it
+                                showCategorySuggestions = it.trim().length >= 3
+                            },
+                            label = { Text("Category") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        DropdownMenu(
+                            expanded = showCategorySuggestions && matchingCategories.isNotEmpty(),
+                            onDismissRequest = { showCategorySuggestions = false },
+                            modifier = Modifier.fillMaxWidth(0.88f)
+                        ) {
+                            matchingCategories.forEach { suggestion ->
+                                DropdownMenuItem(
+                                    text = { Text(suggestion) },
+                                    onClick = {
+                                        category = suggestion
+                                        showCategorySuggestions = false
+                                    }
+                                )
+                            }
+                        }
+                        if (category.trim().length in 1..2) {
+                            Text("Type 3 or more letters to see matching categories.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 item {
                     AppDatePickerField(
