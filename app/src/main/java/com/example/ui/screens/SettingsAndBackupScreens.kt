@@ -180,6 +180,17 @@ fun SettingsScreen(
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
+
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showDeleteCloudAccountDialog by remember { mutableStateOf(false) }
+    var deleteCloudPassword by remember { mutableStateOf("") }
+    var showCreateBusinessDialog by remember { mutableStateOf(false) }
+    var newBusinessName by remember { mutableStateOf("") }
+    var newBusinessPhone by remember { mutableStateOf("") }
+    var newBusinessWhatsapp by remember { mutableStateOf("") }
+    var newBusinessEmail by remember { mutableStateOf("") }
+    var newBusinessAddress by remember { mutableStateOf("") }
+
     if (showDeleteCloudAccountDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -224,15 +235,6 @@ fun SettingsScreen(
         )
     }
 
-    var showPinDialog by remember { mutableStateOf(false) }
-    var showDeleteCloudAccountDialog by remember { mutableStateOf(false) }
-    var deleteCloudPassword by remember { mutableStateOf("") }
-    var showCreateBusinessDialog by remember { mutableStateOf(false) }
-    var newBusinessName by remember { mutableStateOf("") }
-    var newBusinessPhone by remember { mutableStateOf("") }
-    var newBusinessWhatsapp by remember { mutableStateOf("") }
-    var newBusinessEmail by remember { mutableStateOf("") }
-    var newBusinessAddress by remember { mutableStateOf("") }
 
     // Zero-permission Android Photo Picker (compliant with Google Play policy)
     val photoPickerLauncher = rememberLauncherForActivityResult(
