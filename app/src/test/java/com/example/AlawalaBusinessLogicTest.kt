@@ -232,6 +232,59 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `goods receipt rejects accepted plus rejected quantity above remaining purchase order`() = runBlocking {
+        val stockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(
+                name = "Aluminium Profile",
+                quantityOnHand = 0.0,
+                averageCost = 100.0
+            )
+        )
+        val orderId = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(
+                orderNumber = "PO-TEST-OVER-RECEIPT",
+                totalAmount = 500.0
+            ),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(
+                    purchaseOrderId = 0,
+                    inventoryItemId = stockId,
+                    description = "Aluminium Profile",
+                    unit = "pcs",
+                    quantity = 5.0,
+                    unitCost = 100.0,
+                    lineTotal = 500.0
+                )
+            )
+        ).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
+
+        val rejected = repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(
+                receiptNumber = "GRN-TEST-OVER-RECEIPT",
+                purchaseOrderId = orderId
+            ),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(
+                    goodsReceiptId = 0,
+                    purchaseOrderItemId = db.businessOperationsDao()
+                        .getItemsForPurchaseOrderBusiness(orderId, 1).single().id,
+                    inventoryItemId = stockId,
+                    acceptedQuantity = 1.0,
+                    rejectedQuantity = 5.0,
+                    unitCost = 100.0
+                )
+            )
+        )
+
+        assertTrue("Accepted plus rejected quantity cannot exceed the outstanding PO quantity", rejected.isFailure)
+        assertEquals(0.0, repository.allInventoryItems.first().single().quantityOnHand, 0.000001)
+        assertTrue(db.businessOperationsDao().getGoodsReceiptsForBusiness(1).isEmpty())
+        assertTrue(db.businessOperationsDao().getInventoryMovementsForBusiness(1).isEmpty())
+    }
+
+    @Test
     fun `historical receivables exclude payments received after report date`() {
         val reportDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 30))
         val invoiceDate = Formatters.localDateToEpochMillis(LocalDate.of(2026, 6, 1))
