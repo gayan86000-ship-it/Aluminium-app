@@ -344,6 +344,7 @@ object FinancialPositionType {
 
 // --- Business operations: inventory, projects, purchasing and reminders ---
 object InventoryMovementType {
+    const val OPENING = "OPENING"
     const val PURCHASE = "PURCHASE"
     const val USED = "USED"
     const val ADJUSTMENT = "ADJUSTMENT"
