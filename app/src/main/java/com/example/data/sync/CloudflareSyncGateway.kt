@@ -202,6 +202,31 @@ class CloudflareSyncGateway {
             CloudflareLoginResult(token, response.optString("username", username.trim()))
         }
 
+    suspend fun requestPasswordRecovery(baseUrl: String, username: String): String =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/account/recovery/request", "POST", JSONObject().put("username", username.trim()))
+                .optString("message", "If this account has a verified email, a recovery code will be sent.")
+        }
+
+    suspend fun confirmPasswordRecovery(
+        baseUrl: String, username: String, code: String, newPassword: String
+    ): CloudflareLoginResult = withContext(Dispatchers.IO) {
+        require(newPassword.length >= 12) { "Use a password with at least 12 characters." }
+        val response = request(
+            baseUrl, "/account/recovery/confirm", "POST",
+            JSONObject().put("username", username.trim()).put("code", code.trim()).put("newPassword", newPassword)
+        )
+        val token = response.optString("token")
+        require(token.isNotBlank()) { "Password recovery did not return a new session." }
+        CloudflareLoginResult(token, response.optString("username", username.trim()))
+    }
+
+    suspend fun deleteCloudAccount(baseUrl: String, token: String, password: String): String =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/account/delete", "POST", JSONObject().put("password", password), token)
+                .optString("message", "Cloud account and cloud data deleted.")
+        }
+
     suspend fun uploadData(baseUrl: String, token: String, backupJson: String): String =
         withContext(Dispatchers.IO) {
             val current = request(baseUrl, "/data", "GET", token = token)
