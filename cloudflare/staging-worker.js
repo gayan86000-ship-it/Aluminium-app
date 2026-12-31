@@ -254,7 +254,8 @@ export async function resolveCanonicalDocument(env, userId, body) {
   const millis = Number(documentType === "INVOICE" ? document.invoiceDateMillis :
     documentType === "QUOTATION" ? document.quotationDateMillis : document.orderDateMillis);
   if (!Number.isFinite(millis) || millis <= 0) return { status: 409, error: "The saved document date is invalid." };
-  const issueDate = new Date(millis).toISOString().slice(0, 10);
+  // BizFlow stores calendar dates as local start-of-day epoch values for Sri Lanka/India (UTC+05:30).
+  const issueDate = new Date(millis + 330 * 60 * 1000).toISOString().slice(0, 10);
   let totalAmount;
   let documentStatus;
   if (documentType === "INVOICE") {
