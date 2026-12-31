@@ -40,24 +40,6 @@ android {
     }
   }
 
-  // Separate Android install identities: existing Alawala installs remain untouched,
-  // while BizFlow gets its own app sandbox, local database and isolated cloud endpoint.
-  flavorDimensions += "edition"
-  productFlavors {
-    create("alawala") {
-      dimension = "edition"
-      applicationId = "com.aistudio.alawalaaluminium.mzkqrw.migrated"
-      buildConfigField("String", "DEFAULT_BACKEND_URL", "\"https://alawala-aluminium-api.gayan86000.workers.dev\"")
-      buildConfigField("boolean", "BIZFLOW_EDITION", "false")
-    }
-    create("bizflow") {
-      dimension = "edition"
-      applicationId = "com.bizflow.erp"
-      buildConfigField("String", "DEFAULT_BACKEND_URL", "\"https://bizflow-erp-staging-api.gayan86000.workers.dev\"")
-      buildConfigField("boolean", "BIZFLOW_EDITION", "true")
-    }
-  }
-
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {
