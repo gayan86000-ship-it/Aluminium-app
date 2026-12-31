@@ -1581,7 +1581,8 @@ class AlawalaBusinessLogicTest {
                 accountName = "Current",
                 maskedAccountNumber = "****1234",
                 currencyCode = "LKR",
-                openingBalance = 0.0
+                openingBalance = 0.0,
+                openingBalanceDateMillis = 0L
             )
         ).getOrThrow()
         val transactionId = repository.recordBankTransaction(
