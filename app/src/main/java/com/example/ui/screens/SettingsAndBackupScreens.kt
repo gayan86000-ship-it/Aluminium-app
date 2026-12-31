@@ -170,6 +170,7 @@ fun SettingsScreen(
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     var showAdminAuditEvents by remember { mutableStateOf(false) }
+    var showOwnerAdminControls by remember { mutableStateOf(false) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
@@ -901,6 +902,17 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Check Owner Admin Access") }
                         if (isOwnerAdmin) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Owner Admin", fontWeight = FontWeight.SemiBold)
+                                TextButton(onClick = { showOwnerAdminControls = !showOwnerAdminControls }) {
+                                    Text(if (showOwnerAdminControls) "Hide controls" else "Open controls")
+                                }
+                            }
+                            if (showOwnerAdminControls) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 modifier = Modifier.fillMaxWidth()
@@ -989,6 +1001,7 @@ fun SettingsScreen(
                             }
 
                                 }
+                            }
                             }
                         }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
