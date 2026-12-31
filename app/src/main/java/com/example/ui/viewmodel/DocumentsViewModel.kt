@@ -209,14 +209,15 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
     private suspend fun ensureDocumentQr(
         businessId: Int,
         type: VerifiedDocumentType,
-        documentId: Long
+        documentId: Long,
+        documentRevision: Long
     ): String? {
         val session = container.cloudSessionStore.readToken()
         if (session.isNullOrBlank()) {
             _message.value = "Document exported without a verification QR. Connect a BizFlow cloud account and sync to enable QR verification."
             return null
         }
-        val key = "${businessId}_${type.apiValue}_${documentId}"
+        val key = "${businessId}_${type.apiValue}_${documentId}_${documentRevision}"
         container.cloudSessionStore.readDocumentQrUrl(key)?.let { return it }
         return runCatching {
             val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
@@ -236,7 +237,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val profile = container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().invoiceDesign
-                container.pdfGenerator.generateInvoicePdf(details, profile, design, ensureDocumentQr(details.invoice.businessId, VerifiedDocumentType.INVOICE, details.invoice.id))
+                container.pdfGenerator.generateInvoicePdf(details, profile, design, ensureDocumentQr(details.invoice.businessId, VerifiedDocumentType.INVOICE, details.invoice.id, details.invoice.updatedAt))
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -270,7 +271,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val profile = container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().quotationDesign
-                container.pdfGenerator.generateQuotationPdf(details, profile, design, ensureDocumentQr(details.quotation.businessId, VerifiedDocumentType.QUOTATION, details.quotation.id))
+                container.pdfGenerator.generateQuotationPdf(details, profile, design, ensureDocumentQr(details.quotation.businessId, VerifiedDocumentType.QUOTATION, details.quotation.id, details.quotation.updatedAt))
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -304,7 +305,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val profile = container.database.businessProfileDao().getProfileById(order.businessId)
                     ?: container.repository.businessProfile.first()
-                val qr = ensureDocumentQr(order.businessId, VerifiedDocumentType.PURCHASE_ORDER, order.id)
+                val qr = ensureDocumentQr(order.businessId, VerifiedDocumentType.PURCHASE_ORDER, order.id, order.updatedAtMillis)
                 container.pdfGenerator.generatePurchaseOrderPdf(order, items, profile, qr)
             }.onSuccess { _isGeneratingFile.value = false; onReady(it) }
                 .onFailure { _isGeneratingFile.value = false; _message.value = "Purchase Order PDF failed: ${it.message}" }
