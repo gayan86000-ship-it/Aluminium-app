@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BusinessReminderEntity
@@ -56,6 +57,8 @@ import com.example.data.local.SupplierReturnItemEntity
 import com.example.data.local.SupplierReturnStatus
 import com.example.data.local.SupplierEntity
 import com.example.util.Formatters
+import com.example.documents.ShareHelper
+import java.io.File
 import com.example.ui.localization.localizedUiText
 import java.time.LocalDate
 
@@ -117,6 +120,8 @@ fun BusinessOperationsScreen(
     onSavePurchase: (PurchaseEntity, List<PurchaseItemEntity>) -> Unit,
     onSavePurchaseOrder: (PurchaseOrderEntity, List<PurchaseOrderItemEntity>) -> Unit,
     onTransitionPurchaseOrder: (Long, String) -> Unit,
+    onGeneratePurchaseOrderPdf: (PurchaseOrderEntity, List<PurchaseOrderItemEntity>, (File) -> Unit) -> Unit,
+    onGeneratePurchaseOrderJpg: (PurchaseOrderEntity, List<PurchaseOrderItemEntity>, (File) -> Unit) -> Unit,
     onPostGoodsReceipt: (GoodsReceiptEntity, List<GoodsReceiptItemEntity>) -> Unit,
     onPostSupplierReturn: (SupplierReturnEntity, List<SupplierReturnItemEntity>) -> Unit,
     onRecordSupplierPayment: (Long, Double) -> Unit,
@@ -128,6 +133,7 @@ fun BusinessOperationsScreen(
     readOnly: Boolean = false,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     var section by remember { mutableStateOf(OperationsSection.STOCK) }
     var dialog by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -414,6 +420,18 @@ fun BusinessOperationsScreen(
                                     Text(line.description + " • " + (accepted[line.id] ?: 0.0) + " / " + line.quantity + " " + line.unit, style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (order.notes.isNotBlank()) Text(order.notes, style = MaterialTheme.typography.bodySmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(onClick = {
+                                        onGeneratePurchaseOrderPdf(order, lines) { file ->
+                                            ShareHelper.sharePdf(context, file, "Purchase Order ${order.orderNumber}")
+                                        }
+                                    }) { Text("PDF") }
+                                    OutlinedButton(onClick = {
+                                        onGeneratePurchaseOrderJpg(order, lines) { file ->
+                                            ShareHelper.shareImageJpg(context, file, "Purchase Order ${order.orderNumber}")
+                                        }
+                                    }) { Text("JPG") }
+                                }
                                 if (!readOnly) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (order.status == PurchaseOrderStatus.DRAFT) {
                                         TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.APPROVED) }) { Text(localizedUiText("Approve")) }
