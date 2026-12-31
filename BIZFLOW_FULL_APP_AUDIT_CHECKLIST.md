@@ -208,3 +208,10 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Confirmed Room schema remains version 8; a real bank-account model must be introduced through a new additive migration with business-scoped account IDs, currency, account metadata, opening balance and transaction/reconciliation relationships. No schema migration was attempted in this review.
 - [ ] Audit all uses of `REQUEST_INSTALL_PACKAGES` and justify/remove it before Play submission if not essential; review CAMERA and notification permission flows and Data Safety declarations.
 - [ ] Continue implementation only after entity/DAO/repository/viewmodel/backup/sync and tenant-boundary impacts are mapped; no placeholder reconciliation or fake bank matching.
+
+
+## 2026-12-31 — Google Play permission minimisation
+
+- [x] Removed `android.permission.REQUEST_INSTALL_PACKAGES` from `AndroidManifest.xml` after source-tree review found no in-app APK installation workflow using it. This avoids requesting a restricted/high-scrutiny permission without a demonstrated core need.
+- [x] Retained CAMERA as required by the barcode scanner and POST_NOTIFICATIONS for reminder notifications; runtime permission flows and actual device behaviour still require physical-device testing.
+- [ ] Verify exact-head validation and APK build after the manifest change; review merged manifest/dependency permissions before Play submission.
