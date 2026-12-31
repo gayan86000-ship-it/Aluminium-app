@@ -341,3 +341,12 @@ Important: backup export remains all-business by design. The app must communicat
 - [ ] Physical-device, accessibility, Play Data Safety, Play Billing, account deletion, password recovery and public support/privacy URL checks remain release blockers.
 
 **Account/onboarding decision:** cloud registration is not required to open and use the offline-first local app. A cloud account is required for cloud backup/sync and server-side QR issuance. Production self-registration is intentionally not enabled until the production API rollout is approved. Existing Alawala user data is preserved; new installations start with a neutral profile.
+
+
+## Exact-head CI confirmation — 2026-12-31
+
+- [x] Validation run [52947637873](https://github.com/gayan86000-ship-it/Aluminium-app/actions/runs/52947637873) passed on `88a86b319b879ef6817d2f682037ab780fc12749`.
+- [x] APK build run [52947637874](https://github.com/gayan86000-ship-it/Aluminium-app/actions/runs/52947637874) passed on the same exact commit; artifact `BizFlow-APK` ID `18323520290` is available until 2027-01-14.
+- [x] Current Gradle configuration proves separate application identities: Alawala `com.aistudio.alawalaaluminium.mzkqrw.migrated`; BizFlow `com.bizflow.erp`. Earlier audit notes saying BizFlow still uses the legacy Alawala application ID are stale and superseded by this verified flavor configuration.
+- [ ] Exact-device install/upgrade, cloud account registration/login/session restore, offline-only first launch and side-by-side installation checks remain outstanding.
+- [ ] CI success does not close production account lifecycle, legal/privacy, Play compliance, comprehensive tenant-isolation, accounting integration or physical-device release gates.
