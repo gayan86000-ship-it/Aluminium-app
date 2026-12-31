@@ -164,17 +164,20 @@ fun BusinessOperationsScreen(
                         showBarcodeScanner = true
                     }) { Text("Scan to find") }
                 }
-                Button(onClick = {
-                    barcodeScanPurpose = "CREATE"
-                    resetForm(when(section) {
-                        OperationsSection.STOCK -> "stock"
-                        OperationsSection.PROJECTS -> "project"
-                        OperationsSection.SUPPLIERS -> "supplier"
-                        OperationsSection.PURCHASES -> "purchase"
-                        OperationsSection.JOB_COSTS -> "cost"
-                        OperationsSection.REMINDERS -> "reminder"
-                    })
-                }, enabled = !readOnly) { Text("Add") }
+                if (section != OperationsSection.STOCK_LEDGER) {
+                    Button(onClick = {
+                        barcodeScanPurpose = "CREATE"
+                        resetForm(when(section) {
+                            OperationsSection.STOCK -> "stock"
+                            OperationsSection.STOCK_LEDGER -> "stock"
+                            OperationsSection.PROJECTS -> "project"
+                            OperationsSection.SUPPLIERS -> "supplier"
+                            OperationsSection.PURCHASES -> "purchase"
+                            OperationsSection.JOB_COSTS -> "cost"
+                            OperationsSection.REMINDERS -> "reminder"
+                        })
+                    }, enabled = !readOnly) { Text("Add") }
+                }
             }
         }
 
