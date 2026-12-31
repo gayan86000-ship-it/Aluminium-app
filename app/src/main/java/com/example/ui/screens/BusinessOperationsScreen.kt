@@ -738,7 +738,7 @@ fun BusinessOperationsScreen(
                                 require(total >= 0.0) { "Discount cannot exceed the order subtotal." }
                                 onSavePurchaseOrder(
                                     PurchaseOrderEntity(
-                                        supplierId = supplierId,
+                                        orderNumber = "", supplierId = supplierId,
                                         supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(),
                                         supplierPhone = suppliers.firstOrNull { it.id == supplierId }?.phone.orEmpty(),
                                         currencyCode = currencyCode, subtotal = lineTotal, discount = discountValue,
