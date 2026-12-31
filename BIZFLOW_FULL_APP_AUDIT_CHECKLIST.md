@@ -215,3 +215,14 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Removed `android.permission.REQUEST_INSTALL_PACKAGES` from `AndroidManifest.xml` after source-tree review found no in-app APK installation workflow using it. This avoids requesting a restricted/high-scrutiny permission without a demonstrated core need.
 - [x] Retained CAMERA as required by the barcode scanner and POST_NOTIFICATIONS for reminder notifications; runtime permission flows and actual device behaviour still require physical-device testing.
 - [ ] Verify exact-head validation and APK build after the manifest change; review merged manifest/dependency permissions before Play submission.
+
+
+## 2026-12-31 — Stock barcode scanning in sales documents
+
+- [x] Added a **Scan Stock** action to Invoice and Quotation item entry.
+- [x] Scanned barcode or SKU is matched against the active business inventory stream only (`observeInventoryForBusiness(activeBusinessId)`).
+- [x] On match, the selected line receives the stock item's name, unit and sale price; quantity remains editable and is not auto-increased.
+- [x] If no stock item matches, show localized guidance in Sinhala/Tamil/English and leave the line editable for manual entry.
+- [x] Existing manual Add Item workflow remains available; scanner dialog retains manual fallback and camera permission handling.
+- [ ] Verify exact-head APK/validation CI, then exercise matching, unmatched, permission-denied, torch and manual fallback on physical Android devices.
+- [ ] Add stock reservation/availability checks and explicit stock posting rules to invoice finalization; this scanner integration only selects an item and does not itself change stock quantities.
