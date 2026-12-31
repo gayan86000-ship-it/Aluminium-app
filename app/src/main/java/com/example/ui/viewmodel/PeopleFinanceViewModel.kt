@@ -18,6 +18,12 @@ import com.example.data.local.ProjectEntity
 import com.example.data.local.ProjectCostEntity
 import com.example.data.local.PurchaseEntity
 import com.example.data.local.PurchaseItemEntity
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
+import com.example.data.local.GoodsReceiptEntity
+import com.example.data.local.GoodsReceiptItemEntity
+import com.example.data.local.SupplierReturnEntity
+import com.example.data.local.SupplierReturnItemEntity
 import com.example.data.local.InventoryMovementEntity
 import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.InvoiceWithDetails
@@ -82,6 +88,12 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     val allPurchases: StateFlow<List<PurchaseEntity>> = repository.allPurchases
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allInventoryMovements: StateFlow<List<InventoryMovementEntity>> = repository.allInventoryMovements
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allPurchaseOrders: StateFlow<List<PurchaseOrderEntity>> = repository.allPurchaseOrders
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allGoodsReceipts: StateFlow<List<GoodsReceiptEntity>> = repository.allGoodsReceipts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allSupplierReturns: StateFlow<List<SupplierReturnEntity>> = repository.allSupplierReturns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allBusinessReminders: StateFlow<List<BusinessReminderEntity>> = repository.allBusinessReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -176,6 +188,34 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
             repository.savePurchase(purchase, items)
                 .onSuccess { _message.value = "Purchase saved and linked stock quantities updated." }
                 .onFailure { _message.value = "Purchase failed: " + it.message }
+        }
+    }
+    fun savePurchaseOrder(order: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>) {
+        viewModelScope.launch {
+            repository.savePurchaseOrder(order, items)
+                .onSuccess { _message.value = "Purchase order saved as draft." }
+                .onFailure { _message.value = "Purchase order failed: " + it.message }
+        }
+    }
+    fun transitionPurchaseOrder(id: Long, status: String) {
+        viewModelScope.launch {
+            repository.transitionPurchaseOrder(id, status)
+                .onSuccess { _message.value = "Purchase order status updated." }
+                .onFailure { _message.value = it.message ?: "Purchase order status update failed." }
+        }
+    }
+    fun postGoodsReceipt(receipt: GoodsReceiptEntity, items: List<GoodsReceiptItemEntity>) {
+        viewModelScope.launch {
+            repository.postGoodsReceipt(receipt, items)
+                .onSuccess { _message.value = "Goods receipt posted and accepted stock quantities updated." }
+                .onFailure { _message.value = "Goods receipt failed: " + it.message }
+        }
+    }
+    fun postSupplierReturn(record: SupplierReturnEntity, items: List<SupplierReturnItemEntity>) {
+        viewModelScope.launch {
+            repository.postSupplierReturn(record, items)
+                .onSuccess { _message.value = "Supplier return posted and stock quantities reduced." }
+                .onFailure { _message.value = "Supplier return failed: " + it.message }
         }
     }
     fun recordSupplierPayment(purchaseId: Long, amount: Double) {
