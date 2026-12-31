@@ -496,6 +496,7 @@ interface BusinessOperationsDao {
     suspend fun deletePurchaseOrderForBusiness(id: Long, businessId: Int)
     @Query("SELECT * FROM purchase_order_items WHERE businessId = :businessId ORDER BY purchaseOrderId, id")
     fun observePurchaseOrderItemsForBusiness(businessId: Int): Flow<List<PurchaseOrderItemEntity>>
+    @Query("SELECT * FROM purchase_order_items WHERE businessId = :businessId ORDER BY purchaseOrderId, id")
     suspend fun getPurchaseOrderItemsForBusiness(businessId: Int): List<PurchaseOrderItemEntity>
     @Query("SELECT * FROM purchase_order_items WHERE purchaseOrderId = :purchaseOrderId AND businessId = :businessId ORDER BY id")
     suspend fun getItemsForPurchaseOrderBusiness(purchaseOrderId: Long, businessId: Int): List<PurchaseOrderItemEntity>
@@ -518,6 +519,7 @@ interface BusinessOperationsDao {
     suspend fun updateGoodsReceipt(item: GoodsReceiptEntity)
     @Query("SELECT * FROM goods_receipt_items WHERE businessId = :businessId ORDER BY goodsReceiptId, id")
     fun observeGoodsReceiptItemsForBusiness(businessId: Int): Flow<List<GoodsReceiptItemEntity>>
+    @Query("SELECT * FROM goods_receipt_items WHERE businessId = :businessId ORDER BY goodsReceiptId, id")
     suspend fun getGoodsReceiptItemsForBusiness(businessId: Int): List<GoodsReceiptItemEntity>
     @Query("SELECT * FROM goods_receipt_items WHERE goodsReceiptId = :goodsReceiptId AND businessId = :businessId ORDER BY id")
     suspend fun getItemsForGoodsReceiptBusiness(goodsReceiptId: Long, businessId: Int): List<GoodsReceiptItemEntity>
@@ -540,6 +542,7 @@ interface BusinessOperationsDao {
     suspend fun updateSupplierReturn(item: SupplierReturnEntity)
     @Query("SELECT * FROM supplier_return_items WHERE businessId = :businessId ORDER BY supplierReturnId, id")
     fun observeSupplierReturnItemsForBusiness(businessId: Int): Flow<List<SupplierReturnItemEntity>>
+    @Query("SELECT * FROM supplier_return_items WHERE businessId = :businessId ORDER BY supplierReturnId, id")
     suspend fun getSupplierReturnItemsForBusiness(businessId: Int): List<SupplierReturnItemEntity>
     @Query("SELECT * FROM supplier_return_items WHERE supplierReturnId = :supplierReturnId AND businessId = :businessId ORDER BY id")
     suspend fun getItemsForSupplierReturnBusiness(supplierReturnId: Long, businessId: Int): List<SupplierReturnItemEntity>
