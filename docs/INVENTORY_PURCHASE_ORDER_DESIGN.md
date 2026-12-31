@@ -1,62 +1,56 @@
 # BizFlow ERP — Inventory & Purchase Order Implementation Design
 
-**Status:** design baseline; not implemented  
+**Status:** partially implemented in source; CI and device verification pending  
 **Branch:** `feature/multi-business-system`  
 **Date:** 2026-12-31
 
 ## Why this is separate from the current purchase history
 
-The current `PurchaseEntity` / `PurchaseItemEntity` represent completed purchase records with totals and payment status. They do not model an order that can be drafted, approved, sent, partially received, or cancelled. Reusing these tables as a Purchase Order would risk changing existing purchase history and double-posting stock/payables.
+The current `PurchaseEntity` / `PurchaseItemEntity` remain completed purchase records with totals and payment status. They are not reused as purchase orders. The new workflow uses additive tables so existing purchase history and Alawala business data are preserved.
 
-The current inventory item also stores `quantityOnHand` as a mutable total, and inventory movements currently have only PURCHASE, USED and ADJUSTMENT types. The next implementation must preserve historical records and make the movement ledger the auditable source of stock changes.
+## Implemented source foundations (not yet CI-verified at this revision)
 
-## Proposed additive data model
+- Room schema v10 adds `purchase_orders`, `purchase_order_items`, `goods_receipts`, `goods_receipt_items`, `supplier_returns`, and `supplier_return_items`; migration 9→10 creates the tables and indexes without rewriting old purchase rows.
+- Every new record has `businessId`; DAO reads and mutations used by the workflow are tenant-scoped. Full-table reads are limited to full-backup export.
+- Draft purchase orders support supplier snapshot, item snapshot, unit, quantity, unit cost, discount, tax, currency and generated PO number.
+- Draft PO edits are blocked after a posted receipt. Status transitions support DRAFT → APPROVED → SENT, partial/full receipt states and cancellation before receipt.
+- Goods receipt posting runs in a Room transaction, validates PO/supplier/item tenant relationships and remaining accepted quantity, updates stock and average cost for linked inventory items, and writes PURCHASE movements. A posted GRN is immutable through the current UI/service.
+- Supplier return posting runs transactionally, requires an inventory item and sufficient on-hand quantity, decreases stock and writes a SUPPLIER_RETURN movement. When linked to a GRN, it checks the accepted quantity remaining for return.
+- Backup JSON format v5 includes the new records. Restore parsing, atomic restore insertion, ID/business/parent relationship validation and legacy backup compatibility were extended.
+- Business Operations has Purchase Orders, Goods Receipts and Supplier Returns sections. Current first UI iteration creates one stock/non-stock line per PO and receives one line per GRN; multi-line editor improvements remain open.
+- Sinhala/Tamil labels for the new purchasing sections and key actions were added.
 
-All new business-owned rows must include `businessId`, with indexes for tenant-scoped lookups.
+## Known limitations / remaining work
 
-- `purchase_orders`: businessId, orderNumber, supplierId, supplier snapshot fields, orderDate, expectedDate, status, currencyCode, subtotal, discount, tax, total, notes, approvedAt, sentAt, createdAt, updatedAt.
-- `purchase_order_items`: businessId, purchaseOrderId, inventoryItemId (nullable for non-stock lines), description snapshot, orderedQty, unit, unitCost, receivedQty, rejectedQty, lineTotal, sortOrder.
-- `goods_receipts`: businessId, receiptNumber, purchaseOrderId, supplierId, receivedAt, status, notes, createdAt.
-- `goods_receipt_items`: businessId, goodsReceiptId, purchaseOrderItemId, inventoryItemId, acceptedQty, rejectedQty, unitCost, rejectionReason.
-- `supplier_returns` and `supplier_return_items` (later milestone): businessId, sourceReceiptId, inventoryItemId, returnedQty, reason, status, createdAt.
-- Extend stock movement taxonomy with RECEIPT, SALE, PROJECT_ISSUE, RETURN_IN, RETURN_OUT, TRANSFER_IN, TRANSFER_OUT and OPENING_BALANCE; retain compatibility with existing PURCHASE/USED/ADJUSTMENT values.
-- Add warehouse/location tables and transfer headers/items in a later additive migration.
+- Exact-head GitHub Actions build and validation for the latest revision are still pending; do not treat the feature as verified until both pass.
+- No real Room 9→10 migration fixture test or physical-device workflow test has been completed.
+- The current receipt workflow posts a GRN directly; a separate editable GRN draft screen and explicit duplicate-tap/idempotency UI guard are still needed.
+- Rejected quantities are recorded separately and do not reduce outstanding accepted quantity; supplier replacement deliveries can be received later. This policy needs UI explanation and tests.
+- Supplier returns reduce stock, but supplier credit notes, payables, and finance-ledger postings are not automatically created. No accounting impact is claimed.
+- PO/GRN/return forms currently support a single item line; multi-line entry and document preview/export are outstanding.
+- Warehouse/location/transfer, reorder notifications, stock valuation reports, batch/serial/expiry and invoice stock posting are not yet implemented.
+- QR verification remains separate: do not encode customer or financial details in QR. Secure QR requires opaque tokens and a live verification endpoint.
 
-## Required invariants
+## Required invariants and tests before completion
 
-1. Every parent and child lookup/mutation is scoped by the active business ID.
-2. Supplier and inventory item references must belong to the same business as the order/receipt.
-3. Ordered, accepted, rejected and returned quantities must be non-negative; accepted + rejected cannot exceed outstanding ordered quantity.
-4. A receipt can be posted exactly once. Posting is transactional and creates stock movements and payable/purchase accounting entries atomically.
-5. Editing or deleting a posted receipt is prohibited; use a controlled reversal/return workflow with audit history.
-6. Partial receipts leave the PO in PARTIALLY_RECEIVED; full accepted/rejected resolution moves it to RECEIVED; cancellation is blocked once received quantities exist unless a remaining balance is explicitly cancelled.
-7. Inventory on-hand must reconcile to opening balances plus posted movements. Do not silently mutate stock totals independently of the ledger.
-8. Negative stock policy must be explicit per business and checked transactionally.
-9. Existing `purchases`, `purchase_items`, inventory items and movement history must be preserved; do not auto-convert old purchase history into new POs without a verified migration strategy.
-10. Backup/restore and cloud sync schemas must include every new table and relationship before feature exposure.
+1. All parent and child lookups/mutations use the active business ID.
+2. Supplier, inventory, PO, GRN and return references must belong to the same business.
+3. Ordered and accepted quantities are finite and non-negative; accepted quantity cannot exceed the outstanding ordered quantity. Rejected quantities are tracked but do not fulfil the order.
+4. Posting a GRN must be atomic: receipt header/items, stock quantity, weighted average cost and movement rows either all commit or all roll back.
+5. A posted GRN cannot be edited/deleted; corrections require a separately audited reversal workflow.
+6. Full accepted quantity moves the PO to RECEIVED; some accepted quantity moves it to PARTIALLY_RECEIVED; rejected-only receipts leave the PO status unchanged.
+7. Supplier returns cannot exceed available stock or accepted quantity remaining on the linked GRN.
+8. Inventory on-hand must reconcile to opening balances plus posted movements.
+9. Existing purchases, purchase items, Alawala business ID 1, database name and user data remain preserved.
+10. Backup/restore round-trips every new table and rejects cross-business or missing parent references before deleting current data.
 
-## UI workflow
+## Remaining sequence
 
-Draft PO → add supplier and item rows → approve → mark sent → receive all or part → inspect accepted/rejected quantities → post GRN → update stock/payables once → view PO and receipt history. Include cancel/reopen rules and clear status labels.
+1. Pass latest exact-head validation and APK build; fix every compile/test issue.
+2. Add Room migration fixtures, tenant-isolation, partial/full receipt, rejected quantity, supplier return, rollback and backup/restore tests.
+3. Expand PO and GRN forms to multi-line entry and add editable GRN drafts with safe post-once handling.
+4. Add supplier credit/payable accounting only after explicit ledger rules and tests are designed.
+5. Add warehouse/transfer, reorder alerts, valuation reports and invoice stock posting.
+6. Verify scanner on physical Android devices and add secure QR only after the verification service exists.
 
-## Tests required before marking complete
-
-- Room migration from the currently shipped schema with real fixture data.
-- Cross-business supplier/item/PO/receipt reference rejection.
-- Partial receipt, full receipt, rejected/damaged quantities and cancellation state transitions.
-- Double-tap/retry/idempotency test proving stock and payable entries are posted once.
-- Rollback test when any posting operation fails.
-- Ledger reconciliation tests for opening balance + receipts + issues + returns + adjustments.
-- Backup/restore and sync round-trip with multiple businesses.
-- UI tests for offline operation and small-screen forms.
-
-## Sequencing
-
-1. Complete DAO and parent-child tenant audit; keep current data safe.
-2. Implement additive Room entities, DAOs, migration and restore validation.
-3. Implement repository transactions and idempotent posting.
-4. Implement PO/GRN UI and status transitions.
-5. Add ledger reports and label/scanner integration.
-6. Verify CI, migrations and physical-device workflows.
-
-**Not included in this design:** QR verification tokens for invoice/quotation/PO. Those require a separate security design and authenticated verification endpoint; never encode customer financial details directly in a QR.
+**Not included in this implementation:** QR verification tokens for invoice/quotation/PO. Those require a separate security design and authenticated verification endpoint.
