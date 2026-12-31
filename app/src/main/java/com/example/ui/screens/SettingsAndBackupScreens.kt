@@ -432,23 +432,27 @@ fun SettingsScreen(
                 DocumentDesignType.QUOTATION -> preferences.quotationDesign
                 DocumentDesignType.REPORT -> preferences.reportDesign
             }
-            var headerHex by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+            var headerHex by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
                 mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.headerColor))
             }
-            var accentHex by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+            var accentHex by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
                 mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.accentColor))
             }
-            var template by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+            var surfaceHex by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.surfaceColor))
+            }
+            var template by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
                 mutableStateOf(current.template)
             }
-            var fontScale by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+            var fontScale by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
                 mutableStateOf(current.fontScale)
             }
-            var compact by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+            var compact by remember(selectedType, current.headerColor, current.accentColor, current.surfaceColor, current.template, current.fontScale, current.compact) {
                 mutableStateOf(current.compact)
             }
             val header = runCatching { android.graphics.Color.parseColor(headerHex) }.getOrDefault(current.headerColor)
             val accent = runCatching { android.graphics.Color.parseColor(accentHex) }.getOrDefault(current.accentColor)
+            val surface = runCatching { android.graphics.Color.parseColor(surfaceHex) }.getOrDefault(current.surfaceColor)
             val palette = listOf(
                 Triple("Navy / Teal", 0xFF0F2744.toInt(), 0xFF0D7C7B.toInt()),
                 Triple("Royal Blue", 0xFF173B70.toInt(), 0xFF2878C8.toInt()),
@@ -494,6 +498,13 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = surfaceHex,
+                        onValueChange = { surfaceHex = it.uppercase(Locale.US).take(7) },
+                        label = { Text(if (si) "පසුබිම් වර්ණය (#RRGGBB)" else if (ta) "பின்னணி நிறம் (#RRGGBB)" else "Background color (#RRGGBB)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Text(if (si) "Template" else if (ta) "வார்ப்புரு" else "Layout template", fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("classic", "modern", "minimal").forEach { value ->
@@ -507,7 +518,7 @@ fun SettingsScreen(
                         onClick = { compact = !compact },
                         label = { Text(if (si) "Compact Layout" else if (ta) "சுருக்கமான அமைப்பு" else "Compact layout") }
                     )
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(current.surfaceColor))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(surface))) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(profile.businessName, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(header)).padding(12.dp))
                             Text(
@@ -531,11 +542,12 @@ fun SettingsScreen(
                             onClick = {
                                 val parsedHeader = runCatching { android.graphics.Color.parseColor(headerHex) }.getOrNull()
                                 val parsedAccent = runCatching { android.graphics.Color.parseColor(accentHex) }.getOrNull()
-                                if (parsedHeader != null && parsedAccent != null && parsedHeader != parsedAccent) {
-                                    onSaveDocumentDesign(selectedType, DocumentDesign(template, parsedHeader, parsedAccent, current.surfaceColor, fontScale, compact))
+                                val parsedSurface = runCatching { android.graphics.Color.parseColor(surfaceHex) }.getOrNull()
+                                if (parsedHeader != null && parsedAccent != null && parsedSurface != null && parsedHeader != parsedAccent) {
+                                    onSaveDocumentDesign(selectedType, DocumentDesign(template, parsedHeader, parsedAccent, parsedSurface, fontScale, compact))
                                 }
                             },
-                            enabled = headerHex.matches(Regex("#[0-9A-Fa-f]{6}")) && accentHex.matches(Regex("#[0-9A-Fa-f]{6}")) && header != accent && DocumentDesign(template, header, accent, current.surfaceColor, fontScale, compact).hasReadableContrast(),
+                            enabled = headerHex.matches(Regex("#[0-9A-Fa-f]{6}")) && accentHex.matches(Regex("#[0-9A-Fa-f]{6}")) && surfaceHex.matches(Regex("#[0-9A-Fa-f]{6}")) && header != accent && DocumentDesign(template, header, accent, surface, fontScale, compact).hasReadableContrast(),
                             modifier = Modifier.weight(1f)
                         ) { Text(if (si) "සුරකින්න" else if (ta) "சேமி" else "Save Design") }
                         OutlinedButton(onClick = { onResetDocumentDesign(selectedType) }, modifier = Modifier.weight(1f)) {
