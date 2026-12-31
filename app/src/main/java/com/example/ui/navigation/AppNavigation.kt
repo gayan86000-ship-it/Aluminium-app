@@ -685,6 +685,7 @@ fun AppNavigation(
                                 onSaveAccount = { peopleFinanceViewModel.saveBankAccount(it) },
                                 onRecordTransaction = { peopleFinanceViewModel.recordBankTransaction(it) },
                                 onAddStatementLine = { id, line -> peopleFinanceViewModel.importBankStatementLines(id, listOf(line)) },
+                                onImportStatementLines = { id, lines -> peopleFinanceViewModel.importBankStatementLines(id, lines) },
                                 onMatchStatementLine = { lineId, transactionId -> peopleFinanceViewModel.matchBankStatementLine(lineId, transactionId) },
                                 onReconcile = { id, endMillis, balance -> peopleFinanceViewModel.reconcileBankAccount(id, endMillis, balance) },
                                 onBack = { navController.popBackStack() }
