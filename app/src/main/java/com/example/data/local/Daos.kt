@@ -1,7 +1,6 @@
 package com.example.data.local
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -44,8 +43,6 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE ASC")
     suspend fun getCustomersForBusiness(businessId: Int): List<CustomerEntity>
 
-    @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
-    fun observeAllCustomers(): Flow<List<CustomerEntity>>
 
     @Query("SELECT * FROM customers ORDER BY name COLLATE NOCASE ASC")
     suspend fun getAllCustomers(): List<CustomerEntity>
@@ -62,11 +59,7 @@ interface CustomerDao {
     @Update
     suspend fun updateCustomer(customer: CustomerEntity)
 
-    @Delete
-    suspend fun deleteCustomer(customer: CustomerEntity)
 
-    @Query("DELETE FROM customers WHERE id = :id")
-    suspend fun deleteCustomerById(id: Long)
 
     @Query("DELETE FROM customers WHERE id = :id AND businessId = :businessId")
     suspend fun deleteCustomerForBusiness(id: Long, businessId: Int)
@@ -87,9 +80,6 @@ interface InvoiceDao {
     @Query("SELECT COUNT(*) FROM invoices WHERE businessId = :businessId AND createdAt >= :startMillis AND createdAt < :endMillis")
     suspend fun countCreatedInvoicesForBusiness(businessId: Int, startMillis: Long, endMillis: Long): Int
 
-    @Transaction
-    @Query("SELECT * FROM invoices ORDER BY invoiceDateMillis DESC, id DESC")
-    fun observeAllInvoicesWithDetails(): Flow<List<InvoiceWithDetails>>
 
     @Transaction
     @Query("SELECT * FROM invoices WHERE id = :id AND businessId = :businessId")
@@ -118,16 +108,12 @@ interface InvoiceDao {
     @Update
     suspend fun updateInvoice(invoice: InvoiceEntity)
 
-    @Query("DELETE FROM invoices WHERE id = :id")
-    suspend fun deleteInvoiceById(id: Long)
     @Query("DELETE FROM invoices WHERE id = :id AND businessId = :businessId")
     suspend fun deleteInvoiceForBusiness(id: Long, businessId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<InvoiceItemEntity>)
 
-    @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
-    suspend fun deleteItemsByInvoiceId(invoiceId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayment(payment: InvoicePaymentEntity): Long
@@ -135,11 +121,7 @@ interface InvoiceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPayments(payments: List<InvoicePaymentEntity>)
 
-    @Query("SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId ORDER BY paymentDateMillis DESC")
-    suspend fun getPaymentsForInvoice(invoiceId: Long): List<InvoicePaymentEntity>
 
-    @Query("DELETE FROM invoice_payments WHERE id = :paymentId")
-    suspend fun deletePaymentById(paymentId: Long)
 
     @Query("SELECT * FROM invoice_payments WHERE invoiceId = :invoiceId AND businessId = :businessId ORDER BY paymentDateMillis DESC")
     suspend fun getPaymentsForInvoiceBusiness(invoiceId: Long, businessId: Int): List<InvoicePaymentEntity>
@@ -164,9 +146,6 @@ interface QuotationDao {
     @Query("SELECT COUNT(*) FROM quotations WHERE businessId = :businessId AND createdAt >= :startMillis AND createdAt < :endMillis")
     suspend fun countCreatedQuotationsForBusiness(businessId: Int, startMillis: Long, endMillis: Long): Int
 
-    @Transaction
-    @Query("SELECT * FROM quotations ORDER BY quotationDateMillis DESC, id DESC")
-    fun observeAllQuotationsWithDetails(): Flow<List<QuotationWithDetails>>
 
     @Transaction
     @Query("SELECT * FROM quotations WHERE id = :id AND businessId = :businessId")
@@ -192,16 +171,12 @@ interface QuotationDao {
     @Update
     suspend fun updateQuotation(quotation: QuotationEntity)
 
-    @Query("DELETE FROM quotations WHERE id = :id")
-    suspend fun deleteQuotationById(id: Long)
     @Query("DELETE FROM quotations WHERE id = :id AND businessId = :businessId")
     suspend fun deleteQuotationForBusiness(id: Long, businessId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<QuotationItemEntity>)
 
-    @Query("DELETE FROM quotation_items WHERE quotationId = :quotationId")
-    suspend fun deleteItemsByQuotationId(quotationId: Long)
 
     @Query("DELETE FROM quotation_items WHERE quotationId = :quotationId AND businessId = :businessId")
     suspend fun deleteItemsForQuotationBusiness(quotationId: Long, businessId: Int)
@@ -212,17 +187,11 @@ interface QuotationDao {
 
 @Dao
 interface EmployeeDao {
-    @Query("SELECT * FROM employees ORDER BY isActive DESC, name COLLATE NOCASE ASC")
-    fun observeAllEmployees(): Flow<List<EmployeeEntity>>
 
     @Query("SELECT * FROM employees ORDER BY id ASC")
     suspend fun getAllEmployees(): List<EmployeeEntity>
 
-    @Query("SELECT * FROM employees WHERE id = :id")
-    fun observeEmployeeById(id: Long): Flow<EmployeeEntity?>
 
-    @Query("SELECT * FROM employees WHERE id = :id")
-    suspend fun getEmployeeById(id: Long): EmployeeEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEmployee(employee: EmployeeEntity): Long
@@ -230,8 +199,6 @@ interface EmployeeDao {
     @Update
     suspend fun updateEmployee(employee: EmployeeEntity)
 
-    @Query("DELETE FROM employees WHERE id = :id")
-    suspend fun deleteEmployeeById(id: Long)
 
     @Query("DELETE FROM employees")
     suspend fun deleteAll()
@@ -248,26 +215,12 @@ interface EmployeeDao {
 
 @Dao
 interface AttendanceDao {
-    @Query("SELECT * FROM attendance ORDER BY workDateMillis DESC, employeeNameSnapshot ASC")
-    fun observeAllAttendance(): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE year = :year AND month = :month ORDER BY workDateMillis ASC, employeeNameSnapshot ASC")
-    fun observeAttendanceByMonth(year: Int, month: Int): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND year = :year AND month = :month ORDER BY workDateMillis ASC")
-    fun observeEmployeeMonthlyAttendance(employeeId: Long, year: Int, month: Int): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId ORDER BY workDateMillis DESC")
-    fun observeAttendanceForEmployee(employeeId: Long): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE workDateIso = :workDateIso ORDER BY employeeNameSnapshot ASC")
-    fun observeAttendanceByDate(workDateIso: String): Flow<List<AttendanceEntity>>
 
-    @Query("SELECT * FROM attendance WHERE employeeId = :employeeId AND workDateIso = :workDateIso LIMIT 1")
-    suspend fun getAttendanceByEmployeeAndDate(employeeId: Long, workDateIso: String): AttendanceEntity?
 
-    @Query("SELECT * FROM attendance WHERE id = :id")
-    suspend fun getAttendanceById(id: Long): AttendanceEntity?
 
     @Query("SELECT * FROM attendance ORDER BY id ASC")
     suspend fun getAllAttendance(): List<AttendanceEntity>
@@ -278,8 +231,6 @@ interface AttendanceDao {
     @Update
     suspend fun updateAttendance(attendance: AttendanceEntity)
 
-    @Query("DELETE FROM attendance WHERE id = :id")
-    suspend fun deleteAttendanceById(id: Long)
 
     @Query("DELETE FROM attendance")
     suspend fun deleteAll()
@@ -312,26 +263,16 @@ interface FinanceDao {
     @Query("SELECT * FROM finance_transactions WHERE businessId = :businessId ORDER BY id ASC")
     suspend fun getTransactionsForBusiness(businessId: Int): List<FinanceTransactionEntity>
 
-    @Query("SELECT * FROM finance_transactions ORDER BY transactionDateMillis DESC, id DESC")
-    fun observeAllTransactions(): Flow<List<FinanceTransactionEntity>>
 
     @Query("SELECT * FROM finance_transactions ORDER BY id ASC")
     suspend fun getAllTransactions(): List<FinanceTransactionEntity>
 
-    @Query("SELECT * FROM finance_transactions WHERE id = :id")
-    suspend fun getTransactionById(id: Long): FinanceTransactionEntity?
 
     @Query("SELECT * FROM finance_transactions WHERE id = :id AND businessId = :businessId")
     suspend fun getTransactionForBusiness(id: Long, businessId: Int): FinanceTransactionEntity?
 
-    @Query("SELECT * FROM finance_transactions WHERE linkedInvoiceId = :invoiceId AND linkedInvoicePaymentId IS NULL AND isAutoLinked = 1 LIMIT 1")
-    suspend fun getLinkedInvoiceAdvanceTx(invoiceId: Long): FinanceTransactionEntity?
 
-    @Query("SELECT * FROM finance_transactions WHERE linkedInvoicePaymentId = :paymentId LIMIT 1")
-    suspend fun getLinkedInvoicePaymentTx(paymentId: Long): FinanceTransactionEntity?
 
-    @Query("SELECT * FROM finance_transactions WHERE linkedAttendanceId = :attendanceId LIMIT 1")
-    suspend fun getLinkedAttendanceTx(attendanceId: Long): FinanceTransactionEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(tx: FinanceTransactionEntity): Long
@@ -339,17 +280,9 @@ interface FinanceDao {
     @Update
     suspend fun updateTransaction(tx: FinanceTransactionEntity)
 
-    @Query("DELETE FROM finance_transactions WHERE id = :id")
-    suspend fun deleteTransactionById(id: Long)
 
-    @Query("DELETE FROM finance_transactions WHERE linkedInvoiceId = :invoiceId AND isAutoLinked = 1")
-    suspend fun deleteAutoLinkedByInvoiceId(invoiceId: Long)
 
-    @Query("DELETE FROM finance_transactions WHERE linkedInvoicePaymentId = :paymentId")
-    suspend fun deleteAutoLinkedByPaymentId(paymentId: Long)
 
-    @Query("DELETE FROM finance_transactions WHERE linkedAttendanceId = :attendanceId")
-    suspend fun deleteAutoLinkedByAttendanceId(attendanceId: Long)
 
     @Query("DELETE FROM finance_transactions")
     suspend fun deleteAll()
@@ -381,16 +314,14 @@ interface FinancialPositionDao {
     @Query("SELECT * FROM financial_position_items WHERE id = :id AND businessId = :businessId")
     suspend fun getItemForBusiness(id: Long, businessId: Int): FinancialPositionItemEntity?
 
-    @Query("SELECT * FROM financial_position_items ORDER BY asOfDateMillis DESC, id DESC")
-    fun observeAll(): Flow<List<FinancialPositionItemEntity>>
     @Query("SELECT * FROM financial_position_items ORDER BY id ASC")
     suspend fun getAll(): List<FinancialPositionItemEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: FinancialPositionItemEntity): Long
     @Update
     suspend fun update(item: FinancialPositionItemEntity)
-    @Query("DELETE FROM financial_position_items WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    @Query("DELETE FROM financial_position_items WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteForBusiness(id: Long, businessId: Int)
     @Query("DELETE FROM financial_position_items")
     suspend fun deleteAll()
 }
@@ -398,18 +329,12 @@ interface FinancialPositionDao {
 
 @Dao
 interface BusinessOperationsDao {
-    @Query("SELECT * FROM inventory_items ORDER BY name COLLATE NOCASE")
-    fun observeInventory(): Flow<List<InventoryItemEntity>>
     @Query("SELECT * FROM inventory_items ORDER BY id")
     suspend fun getInventory(): List<InventoryItemEntity>
-    @Query("SELECT * FROM inventory_items WHERE id = :id")
-    suspend fun getInventoryItem(id: Long): InventoryItemEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertInventoryItem(item: InventoryItemEntity): Long
     @Update
     suspend fun updateInventoryItem(item: InventoryItemEntity)
-    @Query("DELETE FROM inventory_items WHERE id = :id")
-    suspend fun deleteInventoryItem(id: Long)
 
     @Query("SELECT * FROM suppliers WHERE businessId = :businessId ORDER BY name COLLATE NOCASE")
     fun observeSuppliersForBusiness(businessId: Int): Flow<List<SupplierEntity>>
@@ -427,74 +352,44 @@ interface BusinessOperationsDao {
     suspend fun insertSupplier(item: SupplierEntity): Long
     @Update
     suspend fun updateSupplier(item: SupplierEntity)
-    @Query("DELETE FROM suppliers WHERE id = :id")
-    suspend fun deleteSupplier(id: Long)
 
-    @Query("SELECT * FROM projects ORDER BY updatedAt DESC, id DESC")
-    fun observeProjects(): Flow<List<ProjectEntity>>
     @Query("SELECT * FROM projects ORDER BY id")
     suspend fun getProjects(): List<ProjectEntity>
-    @Query("SELECT * FROM projects WHERE id = :id")
-    suspend fun getProject(id: Long): ProjectEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProject(item: ProjectEntity): Long
     @Update
     suspend fun updateProject(item: ProjectEntity)
-    @Query("DELETE FROM projects WHERE id = :id")
-    suspend fun deleteProject(id: Long)
 
-    @Query("SELECT * FROM project_costs ORDER BY costDateMillis DESC, id DESC")
-    fun observeProjectCosts(): Flow<List<ProjectCostEntity>>
     @Query("SELECT * FROM project_costs ORDER BY id")
     suspend fun getProjectCosts(): List<ProjectCostEntity>
-    @Query("SELECT * FROM project_costs WHERE projectId = :projectId ORDER BY costDateMillis DESC")
-    fun observeCostsForProject(projectId: Long): Flow<List<ProjectCostEntity>>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProjectCost(item: ProjectCostEntity): Long
     @Update
     suspend fun updateProjectCost(item: ProjectCostEntity)
-    @Query("DELETE FROM project_costs WHERE id = :id")
-    suspend fun deleteProjectCost(id: Long)
 
-    @Query("SELECT * FROM purchases ORDER BY purchaseDateMillis DESC, id DESC")
-    fun observePurchases(): Flow<List<PurchaseEntity>>
     @Query("SELECT * FROM purchases ORDER BY id")
     suspend fun getPurchases(): List<PurchaseEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchase(item: PurchaseEntity): Long
     @Update
     suspend fun updatePurchase(item: PurchaseEntity)
-    @Query("DELETE FROM purchases WHERE id = :id")
-    suspend fun deletePurchase(id: Long)
 
     @Query("SELECT * FROM purchase_items ORDER BY purchaseId, id")
     suspend fun getPurchaseItems(): List<PurchaseItemEntity>
-    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId ORDER BY id")
-    suspend fun getItemsForPurchase(purchaseId: Long): List<PurchaseItemEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPurchaseItems(items: List<PurchaseItemEntity>)
-    @Query("DELETE FROM purchase_items WHERE purchaseId = :purchaseId")
-    suspend fun deletePurchaseItems(purchaseId: Long)
 
-    @Query("SELECT * FROM inventory_movements ORDER BY movementDateMillis DESC, id DESC")
-    fun observeInventoryMovements(): Flow<List<InventoryMovementEntity>>
     @Query("SELECT * FROM inventory_movements ORDER BY id")
     suspend fun getInventoryMovements(): List<InventoryMovementEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertInventoryMovement(item: InventoryMovementEntity): Long
-    @Query("DELETE FROM inventory_movements WHERE id = :id")
-    suspend fun deleteInventoryMovement(id: Long)
 
-    @Query("SELECT * FROM business_reminders ORDER BY isCompleted ASC, dueAtMillis ASC")
-    fun observeReminders(): Flow<List<BusinessReminderEntity>>
     @Query("SELECT * FROM business_reminders ORDER BY id")
     suspend fun getReminders(): List<BusinessReminderEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReminder(item: BusinessReminderEntity): Long
     @Update
     suspend fun updateReminder(item: BusinessReminderEntity)
-    @Query("DELETE FROM business_reminders WHERE id = :id")
-    suspend fun deleteReminder(id: Long)
 
     @Query("SELECT * FROM business_assets WHERE businessId = :businessId ORDER BY name COLLATE NOCASE, id")
     fun observeAssetsForBusiness(businessId: Int): Flow<List<AssetEntity>>
