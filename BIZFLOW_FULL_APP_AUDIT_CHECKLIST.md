@@ -292,3 +292,9 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Corrected newly added purchasing tests to use the test fixture's active business ID rather than hard-coded tenant ID `1`.
 - [ ] Re-run exact-head validation and APK build after this correction.
 - Source commit: `52d2d60d168a0c45cab703318d6c71c352c8d954`.
+
+
+### 2026-12-31 — Purchasing tenant-isolation regression coverage
+- [x] Added a test proving a Purchase Order cannot reference another business's inventory item.
+- [x] Added a test proving a Goods Receipt cannot be posted against another business's Purchase Order and cannot mutate either business's stock.
+- [ ] Await exact-head CI validation and APK build for commit `df9ce0ce7cf072831a7734548e540c33400c97e0`.
