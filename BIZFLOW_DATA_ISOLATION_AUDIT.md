@@ -2,14 +2,14 @@
 
 **Branch:** `feature/multi-business-system`  
 **Audit refreshed:** 2026-12-31  
-**Source revision before scoped-delete hardening:** `824c0d07df27847feca35049c2007b9c8384a76c`  
+**Source revision reviewed:** `bddee6ccc160dd8165d17e0b36f65d25597cc798`  
 **Status:** Source-level review only. This is not a substitute for database isolation tests or real-device verification.
 
 ## Executive finding
 
 The previous version of this document was stale and incorrectly described several operational tables as having no tenant key. The current Room entities show a `businessId` column on all persisted business-owned entities listed below, including stock, projects, purchases, attendance, payroll-related employee data, assets and child rows.
 
-The principal remaining risk is not the absence of tenant columns; it is the coexistence of tenant-scoped DAO methods with legacy unscoped methods, plus the need to prove that every caller, relation, backup/restore and sync path uses the correct boundary. The Room foreign keys generally reference parent IDs, not composite (businessId, parentId) keys, so repository-level ownership checks and transactional tests remain essential.
+The principal remaining risk is not the absence of tenant columns; it is the coexistence of scoped customer-facing repository methods with unscoped all-record DAO reads retained for whole-dataset backup export, plus broad delete-all methods used by full restore. Per-record unscoped delete and detail APIs identified in the reviewed DAO set have been removed or replaced with business-scoped methods. Parent-child references still rely on numeric IDs, so restore validation and repository ownership checks remain essential. The Room foreign keys generally reference parent IDs, not composite (businessId, parentId) keys, so repository-level ownership checks and transactional tests remain essential.
 
 ## Current persisted entity inventory
 
@@ -45,12 +45,13 @@ The two `*WithDetails` data classes are Room relation projections, not independe
 - Quotation list/detail/save use the active business ID. Quotation deletion first verifies ownership; the DAO deletion was additionally hardened to require both quotation ID and business ID.
 - Employee and attendance repository paths use business-scoped DAO methods and stamp active business IDs on writes.
 - Inventory, suppliers, projects, project costs, purchases, movements, reminders and assets have business-scoped repository list/detail/mutation paths. Parent references are checked in several save paths; the full matrix still requires systematic tests.
-- Finance exposes scoped transaction reads and linked-record operations, but old unscoped DAO variants remain present and require caller-by-caller review.
+- Finance exposes scoped transaction reads and linked-record operations. The reviewed per-record delete APIs were changed to require both record ID and active business ID.
 
 ## DAO/API risks remaining
 
-- DAO interfaces still expose unscoped list/detail/delete APIs for customers, invoices, quotations, employees, attendance, finance, financial positions and business operations.
-- Some unscoped all-record methods are used by the full backup exporter, which currently exports all businesses. This is an intentional all-business backup shape, not proof that customer-facing screens are scoped.
+- Unscoped all-record reads remain on DAO interfaces for the whole-dataset backup exporter. These return all businesses by design and must not be called from customer-facing screens, reports or active-business exports.
+- Per-record unscoped deletes/detail APIs removed in the audited DAO cleanup; all remaining per-record deletes in the reviewed DAO set require both record ID and business ID.
+- Source-level method-reference scan was performed for BusinessRepository and BackupManager after DAO cleanup; this is not a complete proof of every screen/worker call site.
 - Broad `deleteAll*` operations remain for backup restore/reset workflows. Their call sites must be restricted to a validated full-restore transaction and must never be reachable from ordinary active-business actions.
 - Room relations and foreign keys use numeric parent IDs; tests must reject cross-business child-parent links even when IDs exist.
 - Document numbers, asset codes, SKUs/barcodes and other unique values need business-scoped uniqueness guarantees and race-safe insertion behavior.
@@ -62,7 +63,8 @@ The two `*WithDetails` data classes are Room relation projections, not independe
 - Export records `activeBusinessId`, all business profiles, and records from all businesses. The legacy singular `businessProfile` compatibility object is currently based on business ID 1.
 - Export includes business IDs on business-owned records and includes stock barcode data.
 - This all-business export scope must be clearly disclosed in the UI and verified by round-trip tests.
-- Restore validation must check duplicate IDs, valid business profiles, every parent-child relationship, and all cross-business references before committing.
+- Restore parses all rows and calls validateRestoreTenantIntegrity before entering the Room transaction. The validator checks duplicate IDs, known business IDs, the required original profile ID 1, parent-child ownership, and cross-business references across invoice/quotation/customer/employee/finance/project/stock/purchase/reminder relationships.
+- Regression tests now cover foreign-business invoice, quotation and financial-position delete attempts, plus restore rejection of a cross-business invoice item and a backup missing original profile ID 1. These tests are on the latest commit awaiting CI.
 - A failed or interrupted restore must not leave partially replaced data.
 - Legacy backups without business IDs must continue to map records to Alawala business ID 1.
 - Verify logo files, active business selection and counts for each business after restore.
@@ -70,7 +72,7 @@ The two `*WithDetails` data classes are Room relation projections, not independe
 ## Required verification sequence
 
 1. Add Room migration tests for every supported schema version, with realistic Alawala records and exact row-count assertions.
-2. Add repository/DAO tests proving Business A cannot read, update, delete, link, export or restore Business B records.
+2. Continue repository/DAO tests proving Business A cannot read, update, delete, link, export or restore Business B records; currently added tests cover invoice, quotation and financial-position deletion plus two restore invariants.
 3. Test all parent-child pairs: invoice/items/payments; quotation/items; employee/attendance; project/costs; stock/movements; purchase/items; and all optional foreign references.
 4. Audit every unscoped DAO method and classify it as (a) removed, (b) replaced with scoped method, or (c) explicitly restricted to all-business backup/restore.
 5. Test backup/restore for multi-business round trips, malformed JSON, duplicates, missing parents, foreign tenant links, legacy formats and interrupted operations.
