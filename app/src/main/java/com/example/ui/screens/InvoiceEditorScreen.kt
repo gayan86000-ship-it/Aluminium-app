@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.CustomerEntity
+import com.example.data.local.InventoryItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.InvoiceWithDetails
@@ -81,6 +82,7 @@ fun InvoiceEditorScreen(
     fromQuoteId: Long? = null,
     preselectedCustomerId: Long? = null,
     customers: List<CustomerEntity>,
+    inventoryItems: List<InventoryItemEntity> = emptyList(),
     currencyCode: String,
     businessName: String,
     loadInvoice: suspend (Long) -> InvoiceWithDetails?,
@@ -109,6 +111,8 @@ fun InvoiceEditorScreen(
     var sourceQuotationId by remember { mutableStateOf<Long?>(fromQuoteId) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showCustomerPicker by remember { mutableStateOf(false) }
+    var showInventoryScanner by remember { mutableStateOf(false) }
+    var scanTargetIndex by remember { mutableStateOf(0) }
 
     val lineItems = remember { mutableStateListOf(EditableLineItem()) }
 
@@ -401,13 +405,22 @@ fun InvoiceEditorScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("04  Items & Services (${lineItems.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    OutlinedButton(
-                        onClick = { lineItems.add(EditableLineItem()) },
-                        modifier = Modifier.testTag("add_invoice_item_btn")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Item")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (lineItems.none { it.description.isBlank() }) lineItems.add(EditableLineItem())
+                                scanTargetIndex = lineItems.indexOfFirst { it.description.isBlank() }.coerceAtLeast(0)
+                                showInventoryScanner = true
+                            }
+                        ) { Text("Scan Stock") }
+                        OutlinedButton(
+                            onClick = { lineItems.add(EditableLineItem()) },
+                            modifier = Modifier.testTag("add_invoice_item_btn")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Item")
+                        }
                     }
                 }
             }
@@ -642,6 +655,28 @@ fun InvoiceEditorScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+    if (showInventoryScanner) {
+        BarcodeScannerDialog(
+            onBarcodeDetected = { code ->
+                val stockItem = inventoryItems.firstOrNull {
+                    it.barcode.equals(code, ignoreCase = true) || it.sku.equals(code, ignoreCase = true)
+                }
+                if (stockItem == null) {
+                    validationError = "No stock item matches barcode/SKU: $code"
+                } else {
+                    val index = scanTargetIndex.coerceIn(0, lineItems.lastIndex)
+                    lineItems[index] = lineItems[index].copy(
+                        description = stockItem.name,
+                        unit = stockItem.unit,
+                        unitPriceText = stockItem.salePrice.toString()
+                    )
+                    validationError = null
+                }
+                showInventoryScanner = false
+            },
+            onDismiss = { showInventoryScanner = false }
+        )
     }
 }
 
