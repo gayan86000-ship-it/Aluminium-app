@@ -72,6 +72,9 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     val allBankAccounts: StateFlow<List<BankAccountEntity>> =
         repository.allBankAccounts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allBankTransactions: StateFlow<List<BankLedgerTransactionEntity>> =
+        repository.allBankTransactions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allFinanceTransactions: StateFlow<List<FinanceTransactionEntity>> =
         repository.allFinanceTransactions
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
