@@ -84,3 +84,18 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Integration architecture documented in `docs/DUAL_TRACKER_INTEGRATION.md`.
 - [ ] Shared task API, D1 migration, Android Tracker UI, ChatGPT bridge, and GitHub verification sync remain pending until implemented and tested.
 - [ ] Do not describe App/ChatGPT synchronization as active until the bridge is deployed, connected, and a full round-trip test succeeds.
+
+
+## 2026-12-31 — Full application audit checklist
+
+- [x] Repository and app-wide source audit started on `feature/multi-business-system` at `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`: reviewed product specifications, Android manifest/build config, Room schema/entities/DAOs, repositories, backup/restore, cloud sync, entitlements, navigation, localization, legal text, key screens and current tests.
+- [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#8](https://github.com/gayan86000-ship-it/Aluminium-app/issues/8).
+- [ ] Refresh stale `BIZFLOW_DATA_ISOLATION_AUDIT.md` against current schema and inspect every unscoped DAO method/caller.
+- [ ] Complete runtime end-to-end tests on real devices; repository review alone is not runtime verification.
+- [ ] Resolve all P0 data-safety, tenant-isolation, migration, backup/restore, cloud authorization and Google Play blockers.
+- [ ] Complete P1 workflows: sales documents, customer/supplier ledgers, finance/banking, inventory/purchasing/barcodes/QR, operations/payroll/assets, reports, settings/localization and subscriptions.
+- [ ] Reconcile stale product docs and pricing; current approved rules remain exactly Sinhala/English/Tamil, USD/LKR/INR, 7-day trial, Free 20 invoices and 20 quotations separately per calendar year, Free PDF-only/no WhatsApp share, Premium LKR 999/month, first 100 at LKR 499/month, LKR 10,000/year.
+
+Audit evidence: current Room schema version 8; existing package/database identifiers remain intact. Most current business-owned entities have `businessId`, but unscoped DAO methods and broad deletes still exist and require caller-by-caller review. Manifest currently lacks CAMERA permission; CameraX dependencies are listed but commented out in app dependencies. Stock barcode data entry is only an initial milestone; camera scanning/labels are pending. Purchases are not a separate PO lifecycle. Bank account UI is not a true multi-account ledger/reconciliation. In-app legal content exists, but public privacy policy/account deletion/Play compliance remain open. CI was still in progress at audit time; no success claimed.
+
+Safety: all work remains on `feature/multi-business-system`; no main-branch change, merge, Production deployment or release was performed.
