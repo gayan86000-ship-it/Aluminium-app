@@ -1198,6 +1198,9 @@ fun SettingsScreen(
             }
         }
 
+        // Legal documents required for app-store transparency
+        item { LegalDocumentsSection(preferences.appLanguage) }
+
         // About Application
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
