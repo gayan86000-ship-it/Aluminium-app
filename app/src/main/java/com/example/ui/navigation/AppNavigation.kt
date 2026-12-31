@@ -75,6 +75,7 @@ import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.AssetRegisterScreen
 import com.example.ui.screens.BusinessOperationsScreen
 import com.example.ui.screens.AccountsMenuScreen
+import com.example.ui.screens.BankLedgerScreen
 import com.example.ui.screens.FinancialPositionCategoryScreen
 import com.example.ui.screens.CustomerDetailScreen
 import com.example.ui.screens.CustomersScreen
@@ -108,6 +109,7 @@ object Routes {
     const val BUSINESS_OPERATIONS = "business_operations"
     const val ASSET_REGISTER = "asset_register"
     const val ACCOUNTS_MENU = "accounts_menu"
+    const val BANK_LEDGER = "bank_ledger"
     const val ACCOUNT_CATEGORY = "account_category/{category}"
     fun accountCategory(category: String) = "account_category/$category"
     const val SETTINGS = "settings"
@@ -244,6 +246,8 @@ fun AppNavigation(
     val allAttendance by peopleFinanceViewModel.allAttendance.collectAsStateWithLifecycle()
     val allFinance by peopleFinanceViewModel.allFinanceTransactions.collectAsStateWithLifecycle()
     val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
+    val allBankAccounts by peopleFinanceViewModel.allBankAccounts.collectAsStateWithLifecycle()
+    val allBankTransactions by peopleFinanceViewModel.allBankTransactions.collectAsStateWithLifecycle()
 
     val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
     val allInventoryMovements by peopleFinanceViewModel.allInventoryMovements.collectAsStateWithLifecycle()
@@ -665,6 +669,18 @@ fun AppNavigation(
                         composable(Routes.ACCOUNTS_MENU) {
                             AccountsMenuScreen(
                                 onOpenCategory = { category -> navController.navigate(Routes.accountCategory(category)) },
+                                onOpenBankLedger = { navController.navigate(Routes.BANK_LEDGER) },
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.BANK_LEDGER) {
+                            BankLedgerScreen(
+                                accounts = allBankAccounts,
+                                transactions = allBankTransactions,
+                                onSaveAccount = peopleFinanceViewModel::saveBankAccount,
+                                onRecordTransaction = peopleFinanceViewModel::recordBankTransaction,
+                                onReconcile = peopleFinanceViewModel::reconcileBankAccount,
                                 onBack = { navController.popBackStack() }
                             )
                         }
