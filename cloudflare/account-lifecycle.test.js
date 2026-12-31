@@ -99,11 +99,11 @@ test("verified email recovery issues a one-time code and rotates sessions after 
   const user = { id:"user-1", username:"recoveruser", email:"recover@example.com", email_verified_at_ms:Date.now(), password_hash:Array.from(salt).map(x=>x.toString(16).padStart(2,"0")).join("")+":"+await hashPassword("old-password-123",salt) };
   const db = new LifecycleD1(user,"old-session");
   let sent;
-  const env = { BIZFLOW_EMAIL_FROM:"BizFlow ERP <no-reply@example.com>", EMAIL:{ send:async message => { sent=message; return { messageId:"test-mail" }; } } };
+  const env = { BIZFLOW_EMAIL_FROM:"BizFlow ERP <no-reply@example.com>", BIZFLOW_RECOVERY_PEPPER:"test-recovery-pepper", EMAIL:{ send:async message => { sent=message; return { messageId:"test-mail" }; } } };
   const issued = await request(db,"/account/recovery/request",{username:"recoveruser"},null,env);
   assert.equal(issued.status,200);
   const code = sent.text.match(/code is (\d{6})/)[1];
-  const reset = await request(db,"/account/recovery/confirm",{username:"recoveruser",code,newPassword:"new-password-456"},null);
+  const reset = await request(db,"/account/recovery/confirm",{username:"recoveruser",code,newPassword:"new-password-456"},null,env);
   assert.equal(reset.status,200);
   assert.ok(reset.body.token);
   assert.equal(db.sessions.has("old-session"),false);
