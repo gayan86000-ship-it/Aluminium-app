@@ -350,6 +350,10 @@ private val sinhalaExtended = mapOf(
     "Link stock item (optional)" to "තොග අයිතමය සම්බන්ධ කරන්න (විකල්ප)",
     "Choose stock item" to "තොග අයිතමය තෝරන්න",
     "No stock link" to "තොගයට සම්බන්ධ නොකරන්න",
+    "New Purchase Order" to "නව මිලදී ගැනීමේ ඇණවුම",
+    "Supplier Return" to "සැපයුම්කරු වෙත ආපසු යැවීම",
+    "Choose goods receipt" to "භාණ්ඩ ලැබීම් සටහන තෝරන්න",
+    "Goods receipt" to "භාණ්ඩ ලැබීම",
 )
 
 private val tamilExtended = mapOf(
@@ -606,6 +610,10 @@ private val tamilExtended = mapOf(
     "Link stock item (optional)" to "சரக்கு உருப்படியை இணை (விருப்பம்)",
     "Choose stock item" to "சரக்கு உருப்படியைத் தேர்ந்தெடு",
     "No stock link" to "சரக்குடன் இணைக்க வேண்டாம்",
+    "New Purchase Order" to "புதிய கொள்முதல் ஆணை",
+    "Supplier Return" to "வழங்குநர் திருப்பல்",
+    "Choose goods receipt" to "சரக்கு பெறுதல் குறிப்பைத் தேர்ந்தெடு",
+    "Goods receipt" to "சரக்கு பெறுதல்",
 )
 
 @Composable
