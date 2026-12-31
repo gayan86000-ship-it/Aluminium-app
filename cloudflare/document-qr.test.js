@@ -7,10 +7,41 @@ import {
   verifyDocumentVerification
 } from "./staging-worker.js";
 
+const validDocument = {
+  businessId: "12",
+  documentType: "INVOICE",
+  documentId: "inv-1001",
+  documentNumber: "INV-1001",
+  issueDate: "2026-12-31",
+  totalAmount: 125000,
+  currencyCode: "LKR",
+  documentStatus: "ISSUED"
+};
+const backupFor = (document = {}) => ({
+  appIdentifier: "AlawalaAluminiumBackup",
+  businessProfiles: [{ id: 12, businessName: "Test Business", currencyCode: "LKR" }],
+  invoices: [{
+    id: 1001, businessId: 12, invoiceNumber: "INV-1001",
+    invoiceDateMillis: Date.parse("2026-12-31T00:00:00.000Z"),
+    subtotal: 125000, discount: 0, paymentStatus: "UNPAID", ...document
+  }],
+  quotations: [{
+    id: 2001, businessId: 12, quotationNumber: "QUO-2001",
+    quotationDateMillis: Date.parse("2026-12-31T00:00:00.000Z"),
+    grandTotal: 99000
+  }],
+  purchaseOrders: [{
+    id: 3001, businessId: 12, orderNumber: "PO-3001",
+    orderDateMillis: Date.parse("2026-12-31T00:00:00.000Z"),
+    totalAmount: 75000, currencyCode: "LKR", status: "APPROVED"
+  }]
+});
+
 class QrFakeD1 {
   constructor() {
     this.records = new Map();
     this.rateLimits = new Map();
+    this.accounts = new Map([["owner-1", JSON.stringify({ androidAppBackup: backupFor() })]]);
   }
   async batch(statements) {
     const results = [];
@@ -56,6 +87,10 @@ class QrFakeD1 {
             throw new Error("Unexpected QR SQL run: " + sql);
           },
           async first() {
+            if (sql.startsWith("SELECT data_json FROM app_data")) {
+              const data_json = db.accounts.get(args[0]);
+              return data_json ? { data_json } : null;
+            }
             if (sql.startsWith("SELECT request_count FROM document_qr_rate_limits")) {
               const [ip_hash, window_start_ms] = args;
               return { request_count: db.rateLimits.get(ip_hash + ":" + window_start_ms) || 0 };
@@ -71,23 +106,40 @@ class QrFakeD1 {
   }
 }
 
-const validDocument = {
-  businessId: "12",
-  documentType: "INVOICE",
-  documentId: "inv-1001",
-  documentNumber: "INV-1001",
-  issueDate: "2026-12-31",
-  totalAmount: 125000,
-  currencyCode: "LKR",
-  documentStatus: "ISSUED"
-};
-
-test("document QR input rejects drafts, invalid currencies, and malformed dates", () => {
+test("document QR input rejects drafts, invalid currencies, malformed dates and negative totals", () => {
   assert.ok(validateDocumentQrPayload(validDocument));
   assert.equal(validateDocumentQrPayload({ ...validDocument, documentStatus: "DRAFT" }), null);
   assert.equal(validateDocumentQrPayload({ ...validDocument, currencyCode: "EUR" }), null);
   assert.equal(validateDocumentQrPayload({ ...validDocument, issueDate: "2026-02-31" }), null);
   assert.equal(validateDocumentQrPayload({ ...validDocument, totalAmount: -1 }), null);
+});
+
+test("issue accepts only exact documents stored in the authenticated user's BizFlow cloud backup", async () => {
+  const DB = new QrFakeD1();
+  const issued = await issueDocumentVerification({ DB }, "owner-1", validDocument, "https://staging.example", 1000);
+  assert.equal(issued.status, 201);
+  const forged = await issueDocumentVerification({ DB }, "owner-2", validDocument, "https://staging.example", 1000);
+  assert.equal(forged.status, 409);
+  const tampered = await issueDocumentVerification({ DB }, "owner-1", { ...validDocument, totalAmount: 1 }, "https://staging.example", 1000);
+  assert.equal(tampered.status, 409);
+  const wrongBusiness = await issueDocumentVerification({ DB }, "owner-1", { ...validDocument, businessId: "99" }, "https://staging.example", 1000);
+  assert.equal(wrongBusiness.status, 404);
+});
+
+test("quotation and purchase order verification values are derived from the saved records", async () => {
+  const DB = new QrFakeD1();
+  const quotation = await issueDocumentVerification({ DB }, "owner-1", {
+    businessId: "12", documentType: "QUOTATION", documentId: "2001",
+    documentNumber: "QUO-2001", issueDate: "2026-12-31",
+    totalAmount: 99000, currencyCode: "LKR", documentStatus: "ISSUED"
+  }, "https://staging.example", 1000);
+  assert.equal(quotation.status, 201);
+  const purchaseOrder = await issueDocumentVerification({ DB }, "owner-1", {
+    businessId: "12", documentType: "PURCHASE_ORDER", documentId: "3001",
+    documentNumber: "PO-3001", issueDate: "2026-12-31",
+    totalAmount: 75000, currencyCode: "LKR", documentStatus: "APPROVED"
+  }, "https://staging.example", 1000);
+  assert.equal(purchaseOrder.status, 201);
 });
 
 test("issue returns a high-entropy opaque URL and public verification exposes only minimal fields", async () => {
@@ -115,6 +167,7 @@ test("issue returns a high-entropy opaque URL and public verification exposes on
   });
   assert.equal(JSON.stringify(verified.body).includes("owner_user_id"), false);
   assert.equal(JSON.stringify(verified.body).includes("token_hash"), false);
+  assert.equal(JSON.stringify(verified.body).includes("customerName"), false);
 });
 
 test("reissuing a document revokes its previous token", async () => {
