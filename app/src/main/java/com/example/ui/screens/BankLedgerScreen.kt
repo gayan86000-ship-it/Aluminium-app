@@ -59,6 +59,7 @@ fun BankLedgerScreen(
     onAddStatementLine: (Long, BankStatementLineEntity) -> Unit,
     onImportStatementLines: (Long, List<BankStatementLineEntity>) -> Unit,
     onMatchStatementLine: (Long, Long) -> Unit,
+    onUnmatchStatementLine: (Long) -> Unit,
     onReconcile: (Long, Long, Double) -> Unit,
     onBack: () -> Unit
 ) {
@@ -142,7 +143,8 @@ fun BankLedgerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text(localizedUiText("Separate account balances and transaction histories for each bank account. Only masked account numbers should be stored here."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(localizedUiText("Bank and Finance records stay separate. No bank transaction is automatically posted to Finance. Import or enter records, then manually match statement rows and confirm reconciliation yourself."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(localizedUiText("Separate account balances and transaction histories for each bank account. Only masked account numbers should be stored here."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (accounts.isEmpty()) {
                 item { Text(localizedUiText("No bank accounts yet. Add an account to start its ledger."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -197,7 +199,12 @@ fun BankLedgerScreen(
                                         }
                                     }
                                 } else {
-                                    Text(localizedUiText("Matched"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(localizedUiText("Matched"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        TextButton(onClick = { onUnmatchStatementLine(line.id) }) {
+                                            Text(localizedUiText("Undo match"))
+                                        }
+                                    }
                                 }
                             }
                         }
