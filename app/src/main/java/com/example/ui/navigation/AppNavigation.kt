@@ -247,6 +247,12 @@ fun AppNavigation(
 
     val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
     val allInventoryMovements by peopleFinanceViewModel.allInventoryMovements.collectAsStateWithLifecycle()
+    val allPurchaseOrders by peopleFinanceViewModel.allPurchaseOrders.collectAsStateWithLifecycle()
+    val allPurchaseOrderItems by peopleFinanceViewModel.allPurchaseOrderItems.collectAsStateWithLifecycle()
+    val allGoodsReceipts by peopleFinanceViewModel.allGoodsReceipts.collectAsStateWithLifecycle()
+    val allGoodsReceiptItems by peopleFinanceViewModel.allGoodsReceiptItems.collectAsStateWithLifecycle()
+    val allSupplierReturns by peopleFinanceViewModel.allSupplierReturns.collectAsStateWithLifecycle()
+    val allSupplierReturnItems by peopleFinanceViewModel.allSupplierReturnItems.collectAsStateWithLifecycle()
     val allSuppliers by peopleFinanceViewModel.allSuppliers.collectAsStateWithLifecycle()
     val allProjects by peopleFinanceViewModel.allProjects.collectAsStateWithLifecycle()
     val allProjectCosts by peopleFinanceViewModel.allProjectCosts.collectAsStateWithLifecycle()
@@ -603,6 +609,12 @@ fun AppNavigation(
                                 suppliers = allSuppliers,
                                 purchases = allPurchases,
                                 inventoryMovements = allInventoryMovements,
+                                purchaseOrders = allPurchaseOrders,
+                                purchaseOrderItems = allPurchaseOrderItems,
+                                goodsReceipts = allGoodsReceipts,
+                                goodsReceiptItems = allGoodsReceiptItems,
+                                supplierReturns = allSupplierReturns,
+                                supplierReturnItems = allSupplierReturnItems,
                                 costs = allProjectCosts,
                                 reminders = allBusinessReminders,
                                 currencyCode = profile.currencyCode,
@@ -614,6 +626,10 @@ fun AppNavigation(
                                 onSaveSupplier = peopleFinanceViewModel::saveSupplier,
                                 onDeleteSupplier = peopleFinanceViewModel::deleteSupplier,
                                 onSavePurchase = peopleFinanceViewModel::savePurchase,
+                                onSavePurchaseOrder = peopleFinanceViewModel::savePurchaseOrder,
+                                onTransitionPurchaseOrder = peopleFinanceViewModel::transitionPurchaseOrder,
+                                onPostGoodsReceipt = peopleFinanceViewModel::postGoodsReceipt,
+                                onPostSupplierReturn = peopleFinanceViewModel::postSupplierReturn,
                                 onRecordSupplierPayment = peopleFinanceViewModel::recordSupplierPayment,
                                 onSaveCost = peopleFinanceViewModel::saveProjectCost,
                                 onDeleteCost = peopleFinanceViewModel::deleteProjectCost,
