@@ -20,6 +20,12 @@ import com.example.data.local.PurchaseEntity
 import com.example.data.local.PurchaseItemEntity
 import com.example.data.local.InventoryMovementEntity
 import com.example.data.local.BusinessReminderEntity
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
+import com.example.data.local.GoodsReceiptEntity
+import com.example.data.local.GoodsReceiptItemEntity
+import com.example.data.local.SupplierReturnEntity
+import com.example.data.local.SupplierReturnItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceItemEntity
 import com.example.data.local.InvoicePaymentEntity
@@ -58,7 +64,7 @@ class BackupManager(
     private val preferences: PreferencesManager
 ) {
     companion object {
-        private const val FORMAT_VERSION = 4
+        private const val FORMAT_VERSION = 5
         private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
@@ -81,6 +87,12 @@ class BackupManager(
         val projectCosts = ops.getProjectCosts()
         val purchases = ops.getPurchases()
         val purchaseItems = ops.getPurchaseItems()
+        val purchaseOrders = ops.getPurchaseOrdersForBusinessAll()
+        val purchaseOrderItems = ops.getPurchaseOrderItemsAll()
+        val goodsReceipts = ops.getGoodsReceiptsAll()
+        val goodsReceiptItems = ops.getGoodsReceiptItemsAll()
+        val supplierReturns = ops.getSupplierReturnsAll()
+        val supplierReturnItems = ops.getSupplierReturnItemsAll()
         val inventoryMovements = ops.getInventoryMovements()
         val reminders = ops.getReminders()
         val assets = ops.getAssets()
@@ -371,6 +383,57 @@ class BackupManager(
                 purchaseItems.forEach { x -> put(JSONObject().apply {
                     put("id", x.id); put("businessId", x.businessId); put("purchaseId", x.purchaseId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
                     put("description", x.description); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
+                }) }
+            })
+            put("purchaseOrders", JSONArray().apply {
+                purchaseOrders.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("orderNumber", x.orderNumber)
+                    put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName); put("supplierPhone", x.supplierPhone)
+                    put("orderDateMillis", x.orderDateMillis); put("expectedDateMillis", x.expectedDateMillis ?: JSONObject.NULL)
+                    put("status", x.status); put("currencyCode", x.currencyCode); put("subtotal", x.subtotal)
+                    put("discount", x.discount); put("tax", x.tax); put("totalAmount", x.totalAmount); put("notes", x.notes)
+                    put("approvedAtMillis", x.approvedAtMillis ?: JSONObject.NULL); put("sentAtMillis", x.sentAtMillis ?: JSONObject.NULL)
+                    put("createdAtMillis", x.createdAtMillis); put("updatedAtMillis", x.updatedAtMillis)
+                }) }
+            })
+            put("purchaseOrderItems", JSONArray().apply {
+                purchaseOrderItems.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("purchaseOrderId", x.purchaseOrderId)
+                    put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL); put("description", x.description)
+                    put("unit", x.unit); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
+                }) }
+            })
+            put("goodsReceipts", JSONArray().apply {
+                goodsReceipts.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("receiptNumber", x.receiptNumber)
+                    put("purchaseOrderId", x.purchaseOrderId); put("supplierId", x.supplierId ?: JSONObject.NULL)
+                    put("receivedAtMillis", x.receivedAtMillis); put("status", x.status); put("notes", x.notes)
+                    put("createdAtMillis", x.createdAtMillis); put("postedAtMillis", x.postedAtMillis ?: JSONObject.NULL)
+                }) }
+            })
+            put("goodsReceiptItems", JSONArray().apply {
+                goodsReceiptItems.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("goodsReceiptId", x.goodsReceiptId)
+                    put("purchaseOrderItemId", x.purchaseOrderItemId); put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL)
+                    put("acceptedQuantity", x.acceptedQuantity); put("rejectedQuantity", x.rejectedQuantity)
+                    put("unitCost", x.unitCost); put("rejectionReason", x.rejectionReason)
+                }) }
+            })
+            put("supplierReturns", JSONArray().apply {
+                supplierReturns.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("returnNumber", x.returnNumber)
+                    put("supplierId", x.supplierId ?: JSONObject.NULL); put("supplierName", x.supplierName)
+                    put("purchaseOrderId", x.purchaseOrderId ?: JSONObject.NULL); put("goodsReceiptId", x.goodsReceiptId ?: JSONObject.NULL)
+                    put("returnDateMillis", x.returnDateMillis); put("status", x.status); put("totalAmount", x.totalAmount)
+                    put("reason", x.reason); put("notes", x.notes); put("createdAtMillis", x.createdAtMillis)
+                    put("postedAtMillis", x.postedAtMillis ?: JSONObject.NULL)
+                }) }
+            })
+            put("supplierReturnItems", JSONArray().apply {
+                supplierReturnItems.forEach { x -> put(JSONObject().apply {
+                    put("id", x.id); put("businessId", x.businessId); put("supplierReturnId", x.supplierReturnId)
+                    put("inventoryItemId", x.inventoryItemId ?: JSONObject.NULL); put("description", x.description)
+                    put("unit", x.unit); put("quantity", x.quantity); put("unitCost", x.unitCost); put("lineTotal", x.lineTotal)
                 }) }
             })
             put("inventoryMovements", JSONArray().apply {
@@ -711,7 +774,7 @@ class BackupManager(
                 }
 
 
-                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders") || root.has("businessAssets")
+                val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders") || root.has("businessAssets") || root.has("purchaseOrders") || root.has("goodsReceipts") || root.has("supplierReturns")
                 val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
                     SupplierEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
@@ -729,6 +792,63 @@ class BackupManager(
                 }
                 val purchaseItems = parseArray(root.optJSONArray("purchaseItems") ?: JSONArray()) { o ->
                     PurchaseItemEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), purchaseId=o.optLong("purchaseId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"), description=o.optString("description"), quantity=o.optDouble("quantity", 1.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0))
+                }
+                val purchaseOrders = parseArray(root.optJSONArray("purchaseOrders") ?: JSONArray()) { o ->
+                    PurchaseOrderEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), orderNumber=o.optString("orderNumber"),
+                        supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"),
+                        supplierPhone=o.optString("supplierPhone"), orderDateMillis=o.optLong("orderDateMillis"),
+                        expectedDateMillis=if(o.isNull("expectedDateMillis")) null else o.optLong("expectedDateMillis"),
+                        status=o.optString("status", "DRAFT"), currencyCode=o.optString("currencyCode", "LKR"),
+                        subtotal=o.optDouble("subtotal", 0.0), discount=o.optDouble("discount", 0.0), tax=o.optDouble("tax", 0.0),
+                        totalAmount=o.optDouble("totalAmount", 0.0), notes=o.optString("notes"),
+                        approvedAtMillis=if(o.isNull("approvedAtMillis")) null else o.optLong("approvedAtMillis"),
+                        sentAtMillis=if(o.isNull("sentAtMillis")) null else o.optLong("sentAtMillis"),
+                        createdAtMillis=o.optLong("createdAtMillis"), updatedAtMillis=o.optLong("updatedAtMillis")
+                    )
+                }
+                val purchaseOrderItems = parseArray(root.optJSONArray("purchaseOrderItems") ?: JSONArray()) { o ->
+                    PurchaseOrderItemEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), purchaseOrderId=o.optLong("purchaseOrderId"),
+                        inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"),
+                        description=o.optString("description"), unit=o.optString("unit"),
+                        quantity=o.optDouble("quantity", 0.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0)
+                    )
+                }
+                val goodsReceipts = parseArray(root.optJSONArray("goodsReceipts") ?: JSONArray()) { o ->
+                    GoodsReceiptEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), receiptNumber=o.optString("receiptNumber"),
+                        purchaseOrderId=o.optLong("purchaseOrderId"), supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"),
+                        receivedAtMillis=o.optLong("receivedAtMillis"), status=o.optString("status", "DRAFT"), notes=o.optString("notes"),
+                        createdAtMillis=o.optLong("createdAtMillis"), postedAtMillis=if(o.isNull("postedAtMillis")) null else o.optLong("postedAtMillis")
+                    )
+                }
+                val goodsReceiptItems = parseArray(root.optJSONArray("goodsReceiptItems") ?: JSONArray()) { o ->
+                    GoodsReceiptItemEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), goodsReceiptId=o.optLong("goodsReceiptId"),
+                        purchaseOrderItemId=o.optLong("purchaseOrderItemId"), inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"),
+                        acceptedQuantity=o.optDouble("acceptedQuantity", 0.0), rejectedQuantity=o.optDouble("rejectedQuantity", 0.0),
+                        unitCost=o.optDouble("unitCost", 0.0), rejectionReason=o.optString("rejectionReason")
+                    )
+                }
+                val supplierReturns = parseArray(root.optJSONArray("supplierReturns") ?: JSONArray()) { o ->
+                    SupplierReturnEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), returnNumber=o.optString("returnNumber"),
+                        supplierId=if(o.isNull("supplierId")) null else o.optLong("supplierId"), supplierName=o.optString("supplierName"),
+                        purchaseOrderId=if(o.isNull("purchaseOrderId")) null else o.optLong("purchaseOrderId"),
+                        goodsReceiptId=if(o.isNull("goodsReceiptId")) null else o.optLong("goodsReceiptId"),
+                        returnDateMillis=o.optLong("returnDateMillis"), status=o.optString("status", "DRAFT"),
+                        totalAmount=o.optDouble("totalAmount", 0.0), reason=o.optString("reason"), notes=o.optString("notes"),
+                        createdAtMillis=o.optLong("createdAtMillis"), postedAtMillis=if(o.isNull("postedAtMillis")) null else o.optLong("postedAtMillis")
+                    )
+                }
+                val supplierReturnItems = parseArray(root.optJSONArray("supplierReturnItems") ?: JSONArray()) { o ->
+                    SupplierReturnItemEntity(
+                        id=o.optLong("id"), businessId=o.optInt("businessId", 1), supplierReturnId=o.optLong("supplierReturnId"),
+                        inventoryItemId=if(o.isNull("inventoryItemId")) null else o.optLong("inventoryItemId"),
+                        description=o.optString("description"), unit=o.optString("unit"),
+                        quantity=o.optDouble("quantity", 0.0), unitCost=o.optDouble("unitCost", 0.0), lineTotal=o.optDouble("lineTotal", 0.0)
+                    )
                 }
                 val movements = parseArray(root.optJSONArray("inventoryMovements") ?: JSONArray()) { o ->
                     InventoryMovementEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), inventoryItemId=o.optLong("inventoryItemId"), movementType=o.optString("movementType"), quantityChange=o.optDouble("quantityChange", 0.0), unitCost=o.optDouble("unitCost", 0.0), movementDateMillis=o.optLong("movementDateMillis"), projectId=if(o.isNull("projectId")) null else o.optLong("projectId"), purchaseId=if(o.isNull("purchaseId")) null else o.optLong("purchaseId"), notes=o.optString("notes"))
@@ -773,6 +893,12 @@ class BackupManager(
                     projectCosts = projectCosts,
                     purchases = purchases,
                     purchaseItems = purchaseItems,
+                    purchaseOrders = purchaseOrders,
+                    purchaseOrderItems = purchaseOrderItems,
+                    goodsReceipts = goodsReceipts,
+                    goodsReceiptItems = goodsReceiptItems,
+                    supplierReturns = supplierReturns,
+                    supplierReturnItems = supplierReturnItems,
                     movements = movements,
                     reminders = reminders,
                     assets = assets
@@ -811,6 +937,12 @@ class BackupManager(
                         projectCosts.forEach { db.businessOperationsDao().insertProjectCost(it) }
                         purchases.forEach { db.businessOperationsDao().insertPurchase(it) }
                         if (purchaseItems.isNotEmpty()) db.businessOperationsDao().insertPurchaseItems(purchaseItems)
+                        purchaseOrders.forEach { db.businessOperationsDao().insertPurchaseOrder(it) }
+                        if (purchaseOrderItems.isNotEmpty()) db.businessOperationsDao().insertPurchaseOrderItems(purchaseOrderItems)
+                        goodsReceipts.forEach { db.businessOperationsDao().insertGoodsReceipt(it) }
+                        if (goodsReceiptItems.isNotEmpty()) db.businessOperationsDao().insertGoodsReceiptItems(goodsReceiptItems)
+                        supplierReturns.forEach { db.businessOperationsDao().insertSupplierReturn(it) }
+                        if (supplierReturnItems.isNotEmpty()) db.businessOperationsDao().insertSupplierReturnItems(supplierReturnItems)
                         movements.forEach { db.businessOperationsDao().insertInventoryMovement(it) }
                         reminders.forEach { db.businessOperationsDao().insertReminder(it) }
                         assets.forEach { db.businessOperationsDao().insertAsset(it) }
@@ -848,6 +980,12 @@ class BackupManager(
         projectCosts: List<ProjectCostEntity>,
         purchases: List<PurchaseEntity>,
         purchaseItems: List<PurchaseItemEntity>,
+        purchaseOrders: List<PurchaseOrderEntity>,
+        purchaseOrderItems: List<PurchaseOrderItemEntity>,
+        goodsReceipts: List<GoodsReceiptEntity>,
+        goodsReceiptItems: List<GoodsReceiptItemEntity>,
+        supplierReturns: List<SupplierReturnEntity>,
+        supplierReturnItems: List<SupplierReturnItemEntity>,
         movements: List<InventoryMovementEntity>,
         reminders: List<BusinessReminderEntity>,
         assets: List<AssetEntity>
@@ -902,6 +1040,12 @@ class BackupManager(
         requireUniqueIds("project cost", projectCosts) { it.id }
         requireUniqueIds("purchase", purchases) { it.id }
         requireUniqueIds("purchase item", purchaseItems) { it.id }
+        requireUniqueIds("purchase order", purchaseOrders) { it.id }
+        requireUniqueIds("purchase order item", purchaseOrderItems) { it.id }
+        requireUniqueIds("goods receipt", goodsReceipts) { it.id }
+        requireUniqueIds("goods receipt item", goodsReceiptItems) { it.id }
+        requireUniqueIds("supplier return", supplierReturns) { it.id }
+        requireUniqueIds("supplier return item", supplierReturnItems) { it.id }
         requireUniqueIds("inventory movement", movements) { it.id }
         requireUniqueIds("business reminder", reminders) { it.id }
         requireUniqueIds("business asset", assets) { it.id }
@@ -922,6 +1066,12 @@ class BackupManager(
         requireKnownBusinesses("project cost", projectCosts) { it.businessId }
         requireKnownBusinesses("purchase", purchases) { it.businessId }
         requireKnownBusinesses("purchase item", purchaseItems) { it.businessId }
+        requireKnownBusinesses("purchase order", purchaseOrders) { it.businessId }
+        requireKnownBusinesses("purchase order item", purchaseOrderItems) { it.businessId }
+        requireKnownBusinesses("goods receipt", goodsReceipts) { it.businessId }
+        requireKnownBusinesses("goods receipt item", goodsReceiptItems) { it.businessId }
+        requireKnownBusinesses("supplier return", supplierReturns) { it.businessId }
+        requireKnownBusinesses("supplier return item", supplierReturnItems) { it.businessId }
         requireKnownBusinesses("inventory movement", movements) { it.businessId }
         requireKnownBusinesses("business reminder", reminders) { it.businessId }
         requireKnownBusinesses("business asset", assets) { it.businessId }
@@ -939,6 +1089,10 @@ class BackupManager(
         val inventoryBusinesses = inventory.associate { it.id to it.businessId }
         val projectBusinesses = projects.associate { it.id to it.businessId }
         val purchaseBusinesses = purchases.associate { it.id to it.businessId }
+        val purchaseOrderBusinesses = purchaseOrders.associate { it.id to it.businessId }
+        val purchaseOrderItemBusinesses = purchaseOrderItems.associate { it.id to it.businessId }
+        val goodsReceiptBusinesses = goodsReceipts.associate { it.id to it.businessId }
+        val supplierReturnBusinesses = supplierReturns.associate { it.id to it.businessId }
 
         require(invoices.all { invoice ->
             invoice.customerId?.let { customerBusinesses[it] == invoice.businessId } ?: true
@@ -983,6 +1137,47 @@ class BackupManager(
         require(purchaseItems.all { row ->
             row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true
         }) { "Backup contains a purchase item linked to inventory from another business or missing inventory." }
+        require(purchaseOrders.all { row ->
+            row.supplierId?.let { supplierBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a purchase order linked to a supplier from another business or a missing supplier." }
+        requireParentBusiness("purchase order item", purchaseOrderItems, { it.businessId }) { purchaseOrderBusinesses[it.purchaseOrderId] }
+        require(purchaseOrderItems.all { row ->
+            row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a purchase order item linked to inventory from another business or missing inventory." }
+        require(goodsReceipts.all { row ->
+            purchaseOrderBusinesses[row.purchaseOrderId] == row.businessId &&
+                (row.supplierId?.let { supplierBusinesses[it] == row.businessId } ?: true)
+        }) { "Backup contains a goods receipt linked to a purchase order or supplier from another business or missing data." }
+        requireParentBusiness("goods receipt item", goodsReceiptItems, { it.businessId }) { goodsReceiptBusinesses[it.goodsReceiptId] }
+        require(goodsReceiptItems.all { row ->
+            purchaseOrderItemBusinesses[row.purchaseOrderItemId] == row.businessId &&
+                (row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true)
+        }) { "Backup contains a goods receipt item linked to a purchase-order item or inventory from another business or missing data." }
+        require(goodsReceiptItems.all { item ->
+            val receipt = goodsReceipts.firstOrNull { it.id == item.goodsReceiptId && it.businessId == item.businessId }
+            val orderItem = purchaseOrderItems.firstOrNull { it.id == item.purchaseOrderItemId && it.businessId == item.businessId }
+            receipt != null && orderItem != null && receipt.purchaseOrderId == orderItem.purchaseOrderId
+        }) { "Backup contains a goods receipt item that does not belong to its receipt's purchase order." }
+        require(supplierReturns.all { row ->
+            (row.supplierId?.let { supplierBusinesses[it] == row.businessId } ?: true) &&
+                (row.purchaseOrderId?.let { purchaseOrderBusinesses[it] == row.businessId } ?: true) &&
+                (row.goodsReceiptId?.let { goodsReceiptBusinesses[it] == row.businessId } ?: true)
+        }) { "Backup contains a supplier return linked to another business or missing supplier/order/receipt." }
+        requireParentBusiness("supplier return item", supplierReturnItems, { it.businessId }) { supplierReturnBusinesses[it.supplierReturnId] }
+        require(supplierReturnItems.all { row ->
+            row.inventoryItemId?.let { inventoryBusinesses[it] == row.businessId } ?: true
+        }) { "Backup contains a supplier return item linked to inventory from another business or missing inventory." }
+        require(supplierReturnItems.all { it.quantity.isFinite() && it.quantity > 0.0 && it.unitCost.isFinite() && it.unitCost >= 0.0 && it.lineTotal.isFinite() && it.lineTotal >= 0.0 }) {
+            "Backup contains an invalid supplier return item."
+        }
+        require(purchaseOrders.all { it.orderNumber.isNotBlank() && it.totalAmount.isFinite() && it.totalAmount >= 0.0 }) {
+            "Backup contains an invalid purchase order."
+        }
+        require(goodsReceipts.all { it.receiptNumber.isNotBlank() }) { "Backup contains an invalid goods receipt." }
+        require(supplierReturns.all { it.returnNumber.isNotBlank() && it.totalAmount.isFinite() && it.totalAmount >= 0.0 }) {
+            "Backup contains an invalid supplier return."
+        }
+
         require(movements.all { row ->
             inventoryBusinesses[row.inventoryItemId] == row.businessId
         }) { "Backup contains an inventory movement linked to inventory from another business or missing inventory." }
