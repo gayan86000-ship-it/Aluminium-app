@@ -98,11 +98,16 @@ All account and child references must be tenant-scoped. Account currency must ma
 ### Remaining work before customer-facing QR release
 
 - [x] Add Android `CloudflareSyncGateway` operations for authenticated Invoice, Quotation and Purchase Order QR issuance/revocation, plus public token verification without sending an account bearer token. The client validates HTTPS verification links and restricts public verification to the configured API host.
-- [ ] Integrate the Android app's Invoice, Quotation and Purchase Order templates with fresh-backup-before-issuance, QR rendering and a public verification screen. Keep QR hidden/disabled until a real cloud backup exists and the server confirms issuance.
-- The live staging issuance/revocation flow has been exercised using a temporary synthetic test account for all three document types. Repeat with a real user-owned staging document after Android integration is complete.
-- Add a clear offline/unavailable state and ensure existing PDF/JPG exports remain usable if the verification service is unreachable.
-- Production Worker deployment and production D1 migration have not been performed. Production rollout requires a separate authorization and review.
-- Physical Android-device testing and Play compliance review remain open.
+- [x] Integrate Invoice and Quotation PDF/JPG exports with QR rendering on a dedicated verification page/section.
+- [x] Add Purchase Order PDF/JPG export and expose share actions in the Purchase Orders list; QR issuance uses the PO's business and document revision.
+- [x] Add an in-app QR scanner and verification screen using the existing CameraX/ML Kit scanner, plus manual verification-link entry and explicit verified/unverified result states.
+- [x] Upload a fresh full backup before first QR issuance; cache the returned URL encrypted with Android Keystore. Cache identity includes the document revision so edited documents receive a new QR and the server revokes the prior token.
+- [x] Preserve ordinary PDF/JPG export when the account is not connected or the verification API is unavailable; in that case no fake QR is printed and a clear message is shown.
+- [x] Exclude the Android Keystore-encrypted cloud session/QR preference file from Android Auto Backup and device transfer.
+- [ ] Exact-head Android build/unit-test validation and staging end-to-end tests for all three document types after Android integration.
+- [ ] Repeat with a real user-owned staging account and real synced documents; scan printed/exported QR codes on physical Android devices.
+- [ ] Production Worker and Production D1 QR endpoints/migrations have not been deployed. Production rollout requires separate authorization and review.
+- [ ] Physical Android-device testing and Play compliance review remain open.
 
 ## Non-goals
 
