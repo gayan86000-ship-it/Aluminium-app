@@ -1027,6 +1027,7 @@ class BusinessRepository(
                 }
             }
             val orderItems = operationsDao.getItemsForPurchaseOrderBusiness(order.id, activeId).associateBy { it.id }
+            require(orderItems.isNotEmpty()) { "Purchase order has no item lines." }
             require(items.map { it.purchaseOrderItemId }.distinct().size == items.size) { "A purchase order item can appear only once in a goods receipt." }
             val existingReceipts = operationsDao.getGoodsReceiptsForBusiness(activeId)
                 .filter { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }
@@ -1092,10 +1093,13 @@ class BusinessRepository(
             val allReceived = orderItems.values.all { line ->
                 (acceptedByLine[line.id] ?: 0.0) + 0.0000001 >= line.quantity
             }
-            operationsDao.updatePurchaseOrder(order.copy(
-                status = if (allReceived) PurchaseOrderStatus.RECEIVED else PurchaseOrderStatus.PARTIALLY_RECEIVED,
-                updatedAtMillis = now
-            ))
+            val hasAcceptedGoods = acceptedByLine.values.any { it > 0.0 }
+            val nextOrderStatus = when {
+                allReceived -> PurchaseOrderStatus.RECEIVED
+                hasAcceptedGoods -> PurchaseOrderStatus.PARTIALLY_RECEIVED
+                else -> order.status
+            }
+            operationsDao.updatePurchaseOrder(order.copy(status = nextOrderStatus, updatedAtMillis = now))
             receiptId
         }
     }
@@ -1104,6 +1108,9 @@ class BusinessRepository(
         db.withTransaction {
             val activeId = preferences.preferencesFlow.first().activeBusinessId
             require(items.isNotEmpty()) { "A supplier return must contain at least one item." }
+            require(items.mapNotNull { it.inventoryItemId }.distinct().size == items.size) {
+                "A stock item can appear only once in a supplier return."
+            }
             require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitCost.isFinite() && it.unitCost >= 0.0 && it.lineTotal.isFinite() && it.lineTotal >= 0.0 }) {
                 "Supplier return items need descriptions, positive quantities and valid costs."
             }
@@ -1118,7 +1125,11 @@ class BusinessRepository(
                 require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) { "Supplier not found for the active business." }
             }
             returnRecord.purchaseOrderId?.let { orderId ->
-                require(operationsDao.getPurchaseOrderForBusiness(orderId, activeId) != null) { "Purchase order not found for the active business." }
+                val linkedOrder = operationsDao.getPurchaseOrderForBusiness(orderId, activeId)
+                    ?: error("Purchase order not found for the active business.")
+                require(returnRecord.supplierId == null || linkedOrder.supplierId == null || returnRecord.supplierId == linkedOrder.supplierId) {
+                    "Supplier return supplier does not match its purchase order."
+                }
             }
             returnRecord.goodsReceiptId?.let { receiptId ->
                 val receipt = operationsDao.getGoodsReceiptForBusiness(receiptId, activeId)
@@ -1126,6 +1137,27 @@ class BusinessRepository(
                 require(receipt.status == GoodsReceiptStatus.POSTED) { "Only posted goods receipts can be returned." }
                 require(returnRecord.purchaseOrderId == null || returnRecord.purchaseOrderId == receipt.purchaseOrderId) {
                     "Supplier return purchase order does not match its goods receipt."
+                }
+                require(returnRecord.supplierId == null || returnRecord.supplierId == receipt.supplierId) {
+                    "Supplier return supplier does not match its goods receipt."
+                }
+                val receivedByInventory = operationsDao.getItemsForGoodsReceiptBusiness(receiptId, activeId)
+                    .filter { it.inventoryItemId != null }
+                    .groupBy { it.inventoryItemId!! }
+                    .mapValues { (_, rows) -> rows.sumOf { it.acceptedQuantity } }
+                val priorReturnIds = operationsDao.getSupplierReturnsForBusiness(activeId)
+                    .filter { it.goodsReceiptId == receiptId && it.status == SupplierReturnStatus.POSTED }
+                    .map { it.id }.toSet()
+                val previouslyReturned = operationsDao.getSupplierReturnItemsForBusiness(activeId)
+                    .filter { it.supplierReturnId in priorReturnIds && it.inventoryItemId != null }
+                    .groupBy { it.inventoryItemId!! }
+                    .mapValues { (_, rows) -> rows.sumOf { it.quantity } }
+                items.forEach { line ->
+                    val inventoryId = line.inventoryItemId ?: error("Supplier return requires an inventory item for each line.")
+                    val availableToReturn = (receivedByInventory[inventoryId] ?: 0.0) - (previouslyReturned[inventoryId] ?: 0.0)
+                    require(line.quantity <= availableToReturn + 0.0000001) {
+                        "Supplier return quantity exceeds the accepted quantity on the selected goods receipt."
+                    }
                 }
             }
             val stockRows = items.map { line ->
