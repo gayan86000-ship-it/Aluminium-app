@@ -343,11 +343,31 @@ object FinancialPositionType {
 
 
 // --- Business operations: inventory, projects, purchasing and reminders ---
+object PurchaseOrderStatus {
+    const val DRAFT = "DRAFT"
+    const val APPROVED = "APPROVED"
+    const val SENT = "SENT"
+    const val PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED"
+    const val RECEIVED = "RECEIVED"
+    const val CANCELLED = "CANCELLED"
+}
+
+object GoodsReceiptStatus {
+    const val DRAFT = "DRAFT"
+    const val POSTED = "POSTED"
+}
+
+object SupplierReturnStatus {
+    const val DRAFT = "DRAFT"
+    const val POSTED = "POSTED"
+}
+
 object InventoryMovementType {
     const val OPENING = "OPENING"
     const val PURCHASE = "PURCHASE"
     const val USED = "USED"
     const val ADJUSTMENT = "ADJUSTMENT"
+    const val SUPPLIER_RETURN = "SUPPLIER_RETURN"
 }
 
 @Entity(tableName = "suppliers", indices = [Index("businessId")])
