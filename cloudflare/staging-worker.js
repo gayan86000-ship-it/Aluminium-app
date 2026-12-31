@@ -550,6 +550,38 @@ export default {
       if (!session) return json({ ok: false, error: "Login required." }, 401);
 
 
+      if (path === "/account/delete" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const password = String(body.password || "");
+        if (!password) return json({ ok: false, error: "Enter your current password to confirm account deletion." }, 400);
+        const account = await env.DB.prepare(
+          "SELECT id,password_hash FROM app_users WHERE id=?"
+        ).bind(session.user_id).first();
+        if (!account) return json({ ok: false, error: "Account not found." }, 404);
+        const [saltHex, storedHash] = String(account.password_hash || "").split(":");
+        let valid = false;
+        try { valid = constantTimeHexEqual(await passwordHash(password, fromHex(saltHex)), storedHash); } catch {}
+        if (!valid) return json({ ok: false, error: "The current password is incorrect." }, 401);
+
+        const userId = session.user_id;
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM document_qr_verifications WHERE owner_user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM payment_requests WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM app_subscriptions WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM app_data WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM backup_log WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM account_recovery_codes WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(userId),
+          env.DB.prepare("DELETE FROM app_users WHERE id=?").bind(userId)
+        ]);
+        return json({
+          ok: true,
+          accountDeleted: true,
+          cloudDataDeleted: true,
+          message: "The BizFlow cloud account, sessions, cloud backup, payment records and document verification records were deleted. Local offline data on this device was not changed."
+        });
+      }
+
       if (path === "/documents/verification" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const result = await issueDocumentVerification(env, session.user_id, body, request.url);
