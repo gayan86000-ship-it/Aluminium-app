@@ -132,7 +132,7 @@ fun CustomersScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "Customers",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Text(
