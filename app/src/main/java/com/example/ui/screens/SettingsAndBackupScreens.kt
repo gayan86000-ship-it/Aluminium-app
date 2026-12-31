@@ -340,7 +340,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.backendBaseUrl, subscriptionSnapshot) -> Text(
-                            "This existing Alawala API has not been migrated to subscriptions yet. Your current features remain available. Use the isolated BizFlow test server to test the 7-day Premium trial.",
+                            "This existing Alawala cloud service does not support BizFlow subscriptions yet. Your current cloud data and features remain available; subscription and trial controls are unavailable for this server.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
