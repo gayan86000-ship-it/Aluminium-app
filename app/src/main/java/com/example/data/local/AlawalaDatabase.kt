@@ -174,11 +174,40 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         businessId, inventoryItemId, movementType, quantityChange,
                         unitCost, movementDateMillis, projectId, purchaseId, notes
                     )
-                    SELECT businessId, id, 'OPENING', quantityOnHand,
-                           averageCost, strftime('%s','now') * 1000, NULL, NULL,
-                           'Opening balance carried forward during database upgrade to v9'
+                    SELECT
+                        businessId,
+                        id,
+                        CASE WHEN quantityOnHand - COALESCE(
+                            (SELECT SUM(m.quantityChange)
+                             FROM inventory_movements AS m
+                             WHERE m.inventoryItemId = inventory_items.id
+                               AND m.businessId = inventory_items.businessId), 0.0
+                        ) >= 0 THEN 'OPENING' ELSE 'ADJUSTMENT' END,
+                        quantityOnHand - COALESCE(
+                            (SELECT SUM(m.quantityChange)
+                             FROM inventory_movements AS m
+                             WHERE m.inventoryItemId = inventory_items.id
+                               AND m.businessId = inventory_items.businessId), 0.0
+                        ),
+                        averageCost,
+                        strftime('%s','now') * 1000,
+                        NULL,
+                        NULL,
+                        CASE WHEN quantityOnHand - COALESCE(
+                            (SELECT SUM(m.quantityChange)
+                             FROM inventory_movements AS m
+                             WHERE m.inventoryItemId = inventory_items.id
+                               AND m.businessId = inventory_items.businessId), 0.0
+                        ) >= 0
+                        THEN 'Opening balance carried forward during database upgrade to v9'
+                        ELSE 'Reconciliation adjustment during database upgrade to v9' END
                     FROM inventory_items
-                    WHERE quantityOnHand > 0
+                    WHERE ABS(quantityOnHand - COALESCE(
+                        (SELECT SUM(m.quantityChange)
+                         FROM inventory_movements AS m
+                         WHERE m.inventoryItemId = inventory_items.id
+                           AND m.businessId = inventory_items.businessId), 0.0
+                    )) > 0.0000001
                     """.trimIndent()
                 )
             }
