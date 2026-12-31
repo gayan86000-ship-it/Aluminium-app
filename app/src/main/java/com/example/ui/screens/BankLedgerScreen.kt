@@ -35,6 +35,7 @@ import com.example.data.local.BankAccountEntity
 import com.example.data.local.BankLedgerDirection
 import com.example.data.local.BankLedgerTransactionEntity
 import com.example.data.local.BankStatementLineEntity
+import com.example.data.local.BankReconciliationEntity
 import com.example.util.Formatters
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,6 +46,7 @@ fun BankLedgerScreen(
     accounts: List<BankAccountEntity>,
     transactions: List<BankLedgerTransactionEntity>,
     statementLines: List<BankStatementLineEntity>,
+    reconciliations: List<BankReconciliationEntity>,
     onSaveAccount: (BankAccountEntity) -> Unit,
     onRecordTransaction: (BankLedgerTransactionEntity) -> Unit,
     onAddStatementLine: (Long, BankStatementLineEntity) -> Unit,
@@ -110,6 +112,15 @@ fun BankLedgerScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { statementAmount = ""; statementDescription = ""; statementReference = ""; statementDirection = BankLedgerDirection.CREDIT; showStatementDialog = account }) { Text("Add Statement Row") }
+                        }
+                        val accountReconciliations = reconciliations.filter { it.bankAccountId == account.id }
+                        accountReconciliations.take(3).forEach { reconciliation ->
+                            Text(
+                                "Reconciliation " + reconciliation.status + " • Difference: " +
+                                    Formatters.formatCurrency(reconciliation.difference, account.currencyCode),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (reconciliation.status == "CLOSED") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
                         }
                         val accountStatementRows = statementLines.filter { it.bankAccountId == account.id }
                         accountStatementRows.forEach { line ->
