@@ -80,6 +80,7 @@ fun BusinessOperationsScreen(
     var dialog by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var sku by remember { mutableStateOf("") }
+    var barcode by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("pcs") }
     var quantity by remember { mutableStateOf("") }
@@ -105,7 +106,7 @@ fun BusinessOperationsScreen(
 
     fun resetForm(type: String) {
         dialog = type
-        name = ""; sku = ""; category = ""; unit = "pcs"; quantity = ""
+        name = ""; sku = ""; barcode = ""; category = ""; unit = "pcs"; quantity = ""
         reorder = "0"; costPrice = ""; salePrice = ""; phone = ""; address = ""
         customerName = ""; location = ""; quotedAmount = ""; projectStatus = "PENDING"
         dueDate = LocalDate.now().plusDays(7).toString()
@@ -314,6 +315,7 @@ fun BusinessOperationsScreen(
                         "stock" -> {
                             OpsField(name, { name = it }, "Item name")
                             OpsField(sku, { sku = it }, "SKU / code")
+                            OpsField(barcode, { barcode = it }, "Barcode (scan integration coming next)")
                             OpsField(category, { category = it }, "Category (Aluminium, Glass, Hardware...)")
                             OpsField(unit, { unit = it }, "Unit (pcs, ft, m², kg)")
                             OpsField(quantity, { quantity = it }, "Opening quantity", true)
@@ -406,7 +408,7 @@ fun BusinessOperationsScreen(
                         when (dialog) {
                             "stock" -> {
                                 require(name.isNotBlank()) { "Enter item name." }
-                                onSaveInventory(InventoryItemEntity(sku = sku, name = name, category = category.ifBlank { "General" }, unit = unit.ifBlank { "pcs" }, quantityOnHand = quantity.toDoubleOrNull() ?: 0.0, reorderLevel = reorder.toDoubleOrNull() ?: 0.0, averageCost = costPrice.toDoubleOrNull() ?: 0.0, salePrice = salePrice.toDoubleOrNull() ?: 0.0))
+                                onSaveInventory(InventoryItemEntity(sku = sku, barcode = barcode.trim(), name = name, category = category.ifBlank { "General" }, unit = unit.ifBlank { "pcs" }, quantityOnHand = quantity.toDoubleOrNull() ?: 0.0, reorderLevel = reorder.toDoubleOrNull() ?: 0.0, averageCost = costPrice.toDoubleOrNull() ?: 0.0, salePrice = salePrice.toDoubleOrNull() ?: 0.0))
                             }
                             "stockout" -> {
                                 val qty = quantity.toDoubleOrNull() ?: error("Enter a valid quantity.")
