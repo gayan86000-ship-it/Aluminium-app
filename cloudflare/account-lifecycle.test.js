@@ -41,7 +41,11 @@ class LifecycleD1 {
       async run() {
         if (sql.startsWith("DELETE FROM account_recovery_attempts")) return { success:true };
         if (sql.startsWith("INSERT INTO account_recovery_attempts")) {
-          db.attempts.push({ ip_hash:args[0], attempted_at_ms:args[1] }); return { success:true };
+          const [ip_hash,attempted_at_ms,queryIp,cutoff] = args;
+          const count = db.attempts.filter(x => x.ip_hash === queryIp && x.attempted_at_ms >= cutoff).length;
+          if (count >= 5) return { success:true, meta:{ changes:0 } };
+          db.attempts.push({ ip_hash, attempted_at_ms });
+          return { success:true, meta:{ changes:1 } };
         }
         if (sql.startsWith("INSERT INTO account_recovery_codes")) {
           const [user_id,code_hash,expires_at_ms,created_at_ms]=args;
