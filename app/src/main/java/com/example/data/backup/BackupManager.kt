@@ -1167,18 +1167,23 @@ class BackupManager(
 
         val bankAccountBusinesses = bankAccounts.associate { it.id to it.businessId }
         val bankTransactionBusinesses = bankTransactions.associate { it.id to it.businessId }
+        val bankAccountOpeningDates = bankAccounts.associate { it.id to it.openingBalanceDateMillis }
+        val bankTransactionAccounts = bankTransactions.associate { it.id to it.bankAccountId }
+        val statementKeys = bankStatementLines.map { it.businessId.toString() + ":" + it.bankAccountId + ":" + it.externalLineKey }
+        require(statementKeys.distinct().size == statementKeys.size) { "Backup contains duplicate bank statement row keys." }
         require(bankAccounts.all { it.bankName.isNotBlank() && it.accountName.isNotBlank() && it.currencyCode in setOf("LKR", "USD", "INR") && it.openingBalance.isFinite() }) {
             "Backup contains an invalid bank account."
         }
         require(bankTransactions.all { row ->
             bankAccountBusinesses[row.bankAccountId] == row.businessId &&
+                row.transactionDateMillis >= (bankAccountOpeningDates[row.bankAccountId] ?: Long.MAX_VALUE) &&
                 row.direction in setOf("CREDIT", "DEBIT") && row.amount.isFinite() && row.amount > 0.0 && row.description.isNotBlank()
         }) { "Backup contains an invalid or cross-business bank transaction." }
         require(bankStatementLines.all { row ->
-            bankAccountBusinesses[row.bankAccountId] == row.businessId &&
+            bankAccountBusinesses[row.bankAccountId] == row.businessId && row.externalLineKey.isNotBlank() && row.description.isNotBlank() &&
                 row.debit.isFinite() && row.credit.isFinite() && row.debit >= 0.0 && row.credit >= 0.0 &&
                 ((row.debit > 0.0) xor (row.credit > 0.0)) &&
-                (row.matchedBankTransactionId?.let { bankTransactionBusinesses[it] == row.businessId } ?: true)
+                (row.matchedBankTransactionId?.let { bankTransactionBusinesses[it] == row.businessId && bankTransactionAccounts[it] == row.bankAccountId } ?: true)
         }) { "Backup contains an invalid or cross-business bank statement line." }
         require(bankReconciliations.all { row ->
             bankAccountBusinesses[row.bankAccountId] == row.businessId &&
