@@ -249,6 +249,7 @@ fun AppNavigation(
     val allBankAccounts by peopleFinanceViewModel.allBankAccounts.collectAsStateWithLifecycle()
     val allBankTransactions by peopleFinanceViewModel.allBankTransactions.collectAsStateWithLifecycle()
     val allBankStatementLines by peopleFinanceViewModel.allBankStatementLines.collectAsStateWithLifecycle()
+    val allBankReconciliations by peopleFinanceViewModel.allBankReconciliations.collectAsStateWithLifecycle()
 
     val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
     val allInventoryMovements by peopleFinanceViewModel.allInventoryMovements.collectAsStateWithLifecycle()
@@ -680,6 +681,7 @@ fun AppNavigation(
                                 accounts = allBankAccounts,
                                 transactions = allBankTransactions,
                                 statementLines = allBankStatementLines,
+                                reconciliations = allBankReconciliations,
                                 onSaveAccount = { peopleFinanceViewModel.saveBankAccount(it) },
                                 onRecordTransaction = { peopleFinanceViewModel.recordBankTransaction(it) },
                                 onAddStatementLine = { id, line -> peopleFinanceViewModel.importBankStatementLines(id, listOf(line)) },
