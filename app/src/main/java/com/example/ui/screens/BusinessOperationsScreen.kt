@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -103,6 +106,7 @@ fun BusinessOperationsScreen(
     var selectedPurchaseForPayment by remember { mutableStateOf<PurchaseEntity?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
 
     fun resetForm(type: String) {
         dialog = type
@@ -300,6 +304,13 @@ fun BusinessOperationsScreen(
         }
     }
 
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            onBarcodeDetected = { value -> barcode = value; showBarcodeScanner = false },
+            onDismiss = { showBarcodeScanner = false }
+        )
+    }
+
     if (dialog.isNotBlank() && !readOnly) {
         AlertDialog(
             onDismissRequest = { dialog = "" },
@@ -315,7 +326,8 @@ fun BusinessOperationsScreen(
                         "stock" -> {
                             OpsField(name, { name = it }, "Item name")
                             OpsField(sku, { sku = it }, "SKU / code")
-                            OpsField(barcode, { barcode = it }, "Barcode (scan integration coming next)")
+                            OpsField(barcode, { barcode = it }, "Barcode")
+                            OutlinedButton(onClick = { showBarcodeScanner = true }) { Text("Scan barcode with camera") }
                             OpsField(category, { category = it }, "Category (Aluminium, Glass, Hardware...)")
                             OpsField(unit, { unit = it }, "Unit (pcs, ft, m², kg)")
                             OpsField(quantity, { quantity = it }, "Opening quantity", true)
