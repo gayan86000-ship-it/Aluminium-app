@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
                         onLanguageChange = mainViewModel::setAppLanguage,
                         onLogin = mainViewModel::loginCloudAccount,
                         onRegister = mainViewModel::registerStagingCloudAccount,
+                        onRequestPasswordRecovery = mainViewModel::requestCloudPasswordRecovery,
+                        onConfirmPasswordRecovery = mainViewModel::confirmCloudPasswordRecovery,
                         onContinueOffline = { continueOffline = true }
                     )
                 } else if (preferences.pinEnabled && !isUnlocked) {
