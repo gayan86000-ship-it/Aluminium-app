@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BankAccountEntity
@@ -36,6 +39,8 @@ import com.example.data.local.BankLedgerDirection
 import com.example.data.local.BankLedgerTransactionEntity
 import com.example.data.local.BankStatementLineEntity
 import com.example.data.local.BankReconciliationEntity
+import com.example.data.imports.BankStatementCsvColumnMapping
+import com.example.data.imports.BankStatementCsvParser
 import com.example.ui.localization.localizedUiText
 import com.example.util.Formatters
 import java.time.LocalDate
@@ -52,6 +57,7 @@ fun BankLedgerScreen(
     onSaveAccount: (BankAccountEntity) -> Unit,
     onRecordTransaction: (BankLedgerTransactionEntity) -> Unit,
     onAddStatementLine: (Long, BankStatementLineEntity) -> Unit,
+    onImportStatementLines: (Long, List<BankStatementLineEntity>) -> Unit,
     onMatchStatementLine: (Long, Long) -> Unit,
     onReconcile: (Long, Long, Double) -> Unit,
     onBack: () -> Unit
@@ -75,6 +81,50 @@ fun BankLedgerScreen(
     var statementDescription by remember { mutableStateOf("") }
     var statementReference by remember { mutableStateOf("") }
     var statementDirection by remember { mutableStateOf(BankLedgerDirection.CREDIT) }
+    var csvAccount by remember { mutableStateOf<BankAccountEntity?>(null) }
+    var csvContent by remember { mutableStateOf("") }
+    var csvHeaders by remember { mutableStateOf(emptyList<String>()) }
+    var csvDateColumn by remember { mutableStateOf("0") }
+    var csvDescriptionColumn by remember { mutableStateOf("1") }
+    var csvReferenceColumn by remember { mutableStateOf("2") }
+    var csvDebitColumn by remember { mutableStateOf("3") }
+    var csvCreditColumn by remember { mutableStateOf("4") }
+    var csvError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= 10 * 1024 * 1024) { "CSV file must be 10 MB or smaller." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: error("Could not open the selected CSV file.")
+                val content = bytes.toString(Charsets.UTF_8)
+                val header = BankStatementCsvParser.parseRecords(content.removePrefix("\uFEFF")).firstOrNull().orEmpty()
+                require(header.isNotEmpty()) { "The selected CSV file has no header row." }
+                csvContent = content
+                csvHeaders = header
+                fun guess(fallback: Int, vararg words: String): String {
+                    val index = header.indexOfFirst { value -> words.any { value.lowercase().contains(it) } }
+                    return (if (index >= 0) index else fallback).toString()
+                }
+                csvDateColumn = guess(0, "date")
+                csvDescriptionColumn = guess(1, "description", "narration", "details", "particular")
+                csvReferenceColumn = guess(2, "reference", "ref", "cheque", "transaction id")
+                csvDebitColumn = guess(3, "debit", "withdrawal", "paid out", "money out")
+                csvCreditColumn = guess(4, "credit", "deposit", "paid in", "money in")
+                csvError = null
+            }.onFailure { csvError = it.message ?: "Could not read CSV file." }
+        }
+    }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(localizedUiText("Bank Account Ledger")) }, navigationIcon = {
@@ -114,6 +164,11 @@ fun BankLedgerScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { statementAmount = ""; statementDescription = ""; statementReference = ""; statementDirection = BankLedgerDirection.CREDIT; showStatementDialog = account }) { Text(localizedUiText("Add Statement Row")) }
+                            TextButton(onClick = {
+                                csvAccount = account
+                                csvError = null
+                                csvPicker.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "text/plain"))
+                            }) { Text(localizedUiText("Import CSV")) }
                         }
                         val accountReconciliations = reconciliations.filter { it.bankAccountId == account.id }
                         accountReconciliations.take(3).forEach { reconciliation ->
@@ -194,6 +249,46 @@ fun BankLedgerScreen(
         },
         dismissButton = { TextButton(onClick = { showAccountDialog = false }) { Text(localizedUiText("Cancel")) } }
     )
+
+    csvAccount?.let { account ->
+        AlertDialog(
+            onDismissRequest = { csvAccount = null; csvContent = ""; csvError = null },
+            title = { Text(localizedUiText("Map Bank Statement CSV Columns")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(localizedUiText("Column indexes start at 0. Check the header row below and map the date, description, debit and credit columns. Import is validated before any rows are saved."), style = MaterialTheme.typography.bodySmall)
+                    Text(csvHeaders.mapIndexed { index, value -> "$index: $value" }.joinToString("  •  "), style = MaterialTheme.typography.labelSmall)
+                    OutlinedTextField(csvDateColumn, { csvDateColumn = it }, label = { Text(localizedUiText("Date column index")) }, singleLine = true)
+                    OutlinedTextField(csvDescriptionColumn, { csvDescriptionColumn = it }, label = { Text(localizedUiText("Description column index")) }, singleLine = true)
+                    OutlinedTextField(csvReferenceColumn, { csvReferenceColumn = it }, label = { Text(localizedUiText("Reference column index (optional)")) }, singleLine = true)
+                    OutlinedTextField(csvDebitColumn, { csvDebitColumn = it }, label = { Text(localizedUiText("Debit column index")) }, singleLine = true)
+                    OutlinedTextField(csvCreditColumn, { csvCreditColumn = it }, label = { Text(localizedUiText("Credit column index")) }, singleLine = true)
+                    csvError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = listOf(csvDateColumn, csvDescriptionColumn, csvDebitColumn, csvCreditColumn).all { it.toIntOrNull() != null },
+                    onClick = {
+                        runCatching {
+                            val mapping = BankStatementCsvColumnMapping(
+                                date = csvDateColumn.toInt(),
+                                description = csvDescriptionColumn.toInt(),
+                                reference = csvReferenceColumn.toIntOrNull()?.takeIf { it >= 0 },
+                                debit = csvDebitColumn.toInt(),
+                                credit = csvCreditColumn.toInt(),
+                                hasHeader = true
+                            )
+                            val parsed = BankStatementCsvParser.parse(csvContent, account.businessId, account.id, mapping)
+                            onImportStatementLines(account.id, parsed.lines)
+                            csvAccount = null
+                            csvContent = ""
+                            csvError = null
+                        }.onFailure { csvError = it.message ?: "CSV validation failed." }
+                    }) { Text(localizedUiText("Validate and Import")) }
+            },
+            dismissButton = { TextButton(onClick = { csvAccount = null; csvContent = ""; csvError = null }) { Text(localizedUiText("Cancel")) } }
+        )
+    }
 
     showTransactionDialog?.let { account ->
         AlertDialog(
