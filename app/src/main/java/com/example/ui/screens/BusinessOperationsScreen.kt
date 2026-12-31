@@ -59,6 +59,15 @@ import com.example.util.Formatters
 import com.example.ui.localization.localizedUiText
 import java.time.LocalDate
 
+private data class SupplierReturnDraftLine(
+    val inventoryItemId: Long,
+    val description: String,
+    val unit: String,
+    val availableQuantity: Double,
+    val quantity: String = "0",
+    val unitCost: String = "0"
+)
+
 private data class GoodsReceiptDraftLine(
     val purchaseOrderItemId: Long,
     val description: String,
@@ -163,6 +172,7 @@ fun BusinessOperationsScreen(
     var receiptRejectedQuantity by remember { mutableStateOf("0") }
     var receiptUnitCost by remember { mutableStateOf("") }
     var selectedGoodsReceiptId by remember { mutableStateOf<Long?>(null) }
+    val returnLines = remember { mutableStateListOf<SupplierReturnDraftLine>() }
     var returnInventoryId by remember { mutableStateOf<Long?>(null) }
     var returnQuantity by remember { mutableStateOf("") }
     var returnUnitCost by remember { mutableStateOf("") }
@@ -179,7 +189,7 @@ fun BusinessOperationsScreen(
         poLines.clear(); poLines.add(PurchaseOrderDraftLine())
         poDescription = ""; poUnit = "pcs"; poQuantity = "1"; poUnitCost = "0"; poDiscount = "0"; poTax = "0"; poInventoryId = null
         selectedPurchaseOrderForReceiving = null; receiptLines.clear(); receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
-        selectedGoodsReceiptId = null; returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
+        selectedGoodsReceiptId = null; returnLines.clear(); returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -681,29 +691,37 @@ fun BusinessOperationsScreen(
                                 goodsReceipts.filter { it.status == GoodsReceiptStatus.POSTED }.forEach { grn ->
                                     DropdownMenuItem(text = { Text(grn.receiptNumber) }, onClick = {
                                         selectedGoodsReceiptId = grn.id
-                                        val first = goodsReceiptItems.firstOrNull { it.goodsReceiptId == grn.id && it.inventoryItemId != null }
-                                        returnInventoryId = first?.inventoryItemId
-                                        returnUnitCost = first?.unitCost?.toString() ?: "0"
+                                        val receiptRows = goodsReceiptItems.filter { it.goodsReceiptId == grn.id && it.inventoryItemId != null }
+                                        val priorReturnIds = supplierReturns.filter { it.goodsReceiptId == grn.id && it.status == SupplierReturnStatus.POSTED }.map { it.id }.toSet()
+                                        val alreadyReturned = supplierReturnItems.filter { it.supplierReturnId in priorReturnIds && it.inventoryItemId != null }
+                                            .groupBy { it.inventoryItemId!! }.mapValues { (_, rows) -> rows.sumOf { it.quantity } }
+                                        val availableByStock = receiptRows.groupBy { it.inventoryItemId!! }
+                                            .mapValues { (stockId, rows) -> rows.sumOf { it.acceptedQuantity } - (alreadyReturned[stockId] ?: 0.0) }
+                                        returnLines.clear()
+                                        availableByStock.forEach { (stockId, available) ->
+                                            if (available > 0.0000001) {
+                                                val stock = inventory.firstOrNull { it.id == stockId }
+                                                val sourceLine = receiptRows.firstOrNull { it.inventoryItemId == stockId }
+                                                if (stock != null && sourceLine != null) returnLines.add(
+                                                    SupplierReturnDraftLine(stockId, stock.name, stock.unit, available, "0", sourceLine.unitCost.toString())
+                                                )
+                                            }
+                                        }
                                         returnReceiptMenu = false
                                     })
                                 }
                             }
-                            Text("Stock item")
-                            var returnStockMenu by remember { mutableStateOf(false) }
-                            OutlinedButton(onClick = { returnStockMenu = true }) {
-                                Text(inventory.firstOrNull { it.id == returnInventoryId }?.name ?: "Choose stock item")
-                            }
-                            DropdownMenu(expanded = returnStockMenu, onDismissRequest = { returnStockMenu = false }) {
-                                val grnItems = goodsReceiptItems.filter { it.goodsReceiptId == selectedGoodsReceiptId && it.inventoryItemId != null }
-                                grnItems.forEach { row ->
-                                    val stock = inventory.firstOrNull { it.id == row.inventoryItemId }
-                                    DropdownMenuItem(text = { Text(stock?.name ?: row.inventoryItemId.toString()) }, onClick = {
-                                        returnInventoryId = row.inventoryItemId; returnUnitCost = row.unitCost.toString(); returnStockMenu = false
-                                    })
+                            if (returnLines.isEmpty()) Text(localizedUiText("No eligible accepted stock remains on this receipt."))
+                            returnLines.forEachIndexed { index, line ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(line.description, fontWeight = FontWeight.SemiBold)
+                                        Text(localizedUiText("Available to return") + ": " + line.availableQuantity + " " + line.unit, style = MaterialTheme.typography.bodySmall)
+                                        OpsField(line.quantity, { returnLines[index] = returnLines[index].copy(quantity = it) }, localizedUiText("Return quantity"), true)
+                                        OpsField(line.unitCost, { returnLines[index] = returnLines[index].copy(unitCost = it) }, localizedUiText("Unit cost"), true)
+                                    }
                                 }
                             }
-                            OpsField(returnQuantity, { returnQuantity = it }, "Return quantity", true)
-                            OpsField(returnUnitCost, { returnUnitCost = it }, "Unit cost", true)
                             OpsField(returnReason, { returnReason = it }, "Return reason")
                         }
                         "supplierpayment" -> {
@@ -832,23 +850,26 @@ fun BusinessOperationsScreen(
                             "supplierreturn" -> {
                                 val grnId = selectedGoodsReceiptId ?: error("Choose the goods receipt.")
                                 val grn = goodsReceipts.firstOrNull { it.id == grnId } ?: error("Goods receipt not found.")
-                                val stockId = returnInventoryId ?: error("Choose a stock item.")
-                                val stock = inventory.firstOrNull { it.id == stockId } ?: error("Stock item not found.")
-                                val qty = returnQuantity.toDoubleOrNull() ?: error("Enter return quantity.")
-                                val unitCost = returnUnitCost.toDoubleOrNull() ?: error("Enter unit cost.")
-                                require(qty > 0.0 && unitCost >= 0.0 && returnReason.isNotBlank()) { "Enter a positive quantity, valid cost and return reason." }
-                                val total = qty * unitCost
+                                require(returnReason.isNotBlank()) { "Enter a return reason." }
+                                val returnItems = returnLines.mapNotNull { line ->
+                                    val qty = line.quantity.toDoubleOrNull() ?: error("Enter a valid return quantity for ${line.description}.")
+                                    val unitCost = line.unitCost.toDoubleOrNull() ?: error("Enter a valid unit cost for ${line.description}.")
+                                    require(qty.isFinite() && unitCost.isFinite() && qty >= 0.0 && unitCost >= 0.0) { "Enter valid return quantities and costs." }
+                                    require(qty <= line.availableQuantity + 0.0000001) { "Return quantity exceeds the remaining accepted quantity for ${line.description}." }
+                                    if (qty <= 0.0) null else SupplierReturnItemEntity(
+                                        supplierReturnId = 0, inventoryItemId = line.inventoryItemId, description = line.description,
+                                        unit = line.unit, quantity = qty, unitCost = unitCost, lineTotal = qty * unitCost
+                                    )
+                                }
+                                require(returnItems.isNotEmpty()) { "Enter a positive return quantity for at least one item." }
+                                val total = returnItems.sumOf { it.lineTotal }
                                 onPostSupplierReturn(
                                     SupplierReturnEntity(
                                         returnNumber = "", supplierId = grn.supplierId,
                                         supplierName = suppliers.firstOrNull { it.id == grn.supplierId }?.name.orEmpty(),
                                         purchaseOrderId = grn.purchaseOrderId, goodsReceiptId = grn.id,
                                         totalAmount = total, reason = returnReason.trim()
-                                    ),
-                                    listOf(SupplierReturnItemEntity(
-                                        supplierReturnId = 0, inventoryItemId = stock.id, description = stock.name,
-                                        unit = stock.unit, quantity = qty, unitCost = unitCost, lineTotal = total
-                                    ))
+                                    ), returnItems
                                 )
                             }
                             "supplierpayment" -> {
