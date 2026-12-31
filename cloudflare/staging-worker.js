@@ -269,10 +269,131 @@ export default {
       }
 
 
+
+const DOCUMENT_QR_TTL_MS = 2 * 365 * 24 * 60 * 60 * 1000;
+const DOCUMENT_QR_RATE_LIMIT = 30;
+
+export function validateDocumentQrPayload(body) {
+  const value = body && typeof body === "object" ? body : {};
+  const businessId = String(value.businessId ?? "").trim();
+  const documentType = String(value.documentType ?? "").trim().toUpperCase();
+  const documentId = String(value.documentId ?? "").trim();
+  const documentNumber = String(value.documentNumber ?? "").trim();
+  const issueDate = String(value.issueDate ?? "").trim();
+  const currencyCode = String(value.currencyCode ?? "").trim().toUpperCase();
+  const documentStatus = String(value.documentStatus ?? "").trim().toUpperCase();
+  const totalAmount = Number(value.totalAmount);
+  const date = /^\\d{4}-\\d{2}-\\d{2}$/.test(issueDate) ? new Date(issueDate + "T00:00:00Z") : null;
+  if (!businessId || businessId.length > 80 ||
+      !["INVOICE", "QUOTATION", "PURCHASE_ORDER"].includes(documentType) ||
+      !documentId || documentId.length > 128 ||
+      !documentNumber || documentNumber.length > 80 ||
+      !date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== issueDate ||
+      !Number.isFinite(totalAmount) || totalAmount < 0 || totalAmount > 999999999999 ||
+      !["LKR", "USD", "INR"].includes(currencyCode) ||
+      !["ISSUED", "PAID", "PARTIALLY_PAID", "APPROVED", "COMPLETED"].includes(documentStatus)) {
+    return null;
+  }
+  return { businessId, documentType, documentId, documentNumber, issueDate, totalAmount, currencyCode, documentStatus };
+}
+
+export async function issueDocumentVerification(env, userId, body, requestUrl, now = Date.now()) {
+  const document = validateDocumentQrPayload(body);
+  if (!document) return { status: 400, body: { ok: false, error: "Document verification details are invalid or the document is not in a verifiable state." } };
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  const expiresAtMillis = now + DOCUMENT_QR_TTL_MS;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE document_qr_verifications SET revoked_at_ms=? WHERE owner_user_id=? AND business_id=? AND document_type=? AND document_id=? AND revoked_at_ms IS NULL")
+      .bind(now, userId, document.businessId, document.documentType, document.documentId),
+    env.DB.prepare("INSERT INTO document_qr_verifications(token_hash,owner_user_id,business_id,document_type,document_id,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?)")
+      .bind(tokenHash, userId, document.businessId, document.documentType, document.documentId, document.documentNumber, document.issueDate, document.totalAmount, document.currencyCode, document.documentStatus, expiresAtMillis, now)
+  ]);
+  return {
+    status: 201,
+    body: { ok: true, verificationUrl: new URL("/verify/" + token, requestUrl).toString(), expiresAtMillis }
+  };
+}
+
+export async function revokeDocumentVerification(env, userId, body, now = Date.now()) {
+  const businessId = String(body?.businessId ?? "").trim();
+  const documentType = String(body?.documentType ?? "").trim().toUpperCase();
+  const documentId = String(body?.documentId ?? "").trim();
+  if (!businessId || businessId.length > 80 ||
+      !["INVOICE", "QUOTATION", "PURCHASE_ORDER"].includes(documentType) ||
+      !documentId || documentId.length > 128) {
+    return { status: 400, body: { ok: false, error: "Document reference is invalid." } };
+  }
+  const result = await env.DB.prepare(
+    "UPDATE document_qr_verifications SET revoked_at_ms=? WHERE owner_user_id=? AND business_id=? AND document_type=? AND document_id=? AND revoked_at_ms IS NULL"
+  ).bind(now, userId, businessId, documentType, documentId).run();
+  return { status: 200, body: { ok: true, revoked: Number(result?.meta?.changes || 0) > 0 } };
+}
+
+export async function verifyDocumentVerification(env, token, clientIp, now = Date.now()) {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return { status: 404, body: { ok: false, verified: false, error: "Verification record not found." } };
+  const minute = Math.floor(now / 60000) * 60000;
+  const ipHash = await sha256Hex(String(clientIp || "unknown").slice(0, 128));
+  await env.DB.prepare(
+    "INSERT INTO document_qr_rate_limits(ip_hash,window_start_ms,request_count) VALUES(?,?,1) ON CONFLICT(ip_hash,window_start_ms) DO UPDATE SET request_count=request_count+1"
+  ).bind(ipHash, minute).run();
+  const rate = await env.DB.prepare(
+    "SELECT request_count FROM document_qr_rate_limits WHERE ip_hash=? AND window_start_ms=?"
+  ).bind(ipHash, minute).first();
+  if (Number(rate?.request_count || 0) > DOCUMENT_QR_RATE_LIMIT) {
+    return { status: 429, body: { ok: false, verified: false, error: "Too many verification requests. Try again shortly." } };
+  }
+  const tokenHash = await sha256Hex(token.toLowerCase());
+  const row = await env.DB.prepare(
+    "SELECT business_id,document_type,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms FROM document_qr_verifications WHERE token_hash=?"
+  ).bind(tokenHash).first();
+  if (!row || row.revoked_at_ms != null || Number(row.expires_at_ms) <= now) {
+    return { status: 404, body: { ok: false, verified: false, error: "Verification record not found or no longer valid." } };
+  }
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      verified: true,
+      document: {
+        businessId: row.business_id,
+        documentType: row.document_type,
+        documentNumber: row.document_number,
+        issueDate: row.issue_date,
+        totalAmount: Number(row.total_amount),
+        currencyCode: row.currency_code,
+        documentStatus: row.document_status
+      },
+      verifiedAtMillis: now,
+      expiresAtMillis: Number(row.expires_at_ms)
+    }
+  };
+}
+
+      const publicVerifyMatch = path.match(/^\\/verify\\/([a-f0-9]{64})$/i);
+      if (publicVerifyMatch && request.method === "GET") {
+        const result = await verifyDocumentVerification(
+          env, publicVerifyMatch[1], request.headers.get("CF-Connecting-IP") || "unknown"
+        );
+        return json(result.body, result.status);
+      }
+
       const session = await authenticate(request, env);
 
       if (!session) return json({ ok: false, error: "Login required." }, 401);
 
+
+      if (path === "/documents/verification" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const result = await issueDocumentVerification(env, session.user_id, body, request.url);
+        return json(result.body, result.status);
+      }
+
+      if (path === "/documents/verification/revoke" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const result = await revokeDocumentVerification(env, session.user_id, body);
+        return json(result.body, result.status);
+      }
 
       if (path === "/account/email/request" && request.method === "POST") {
         const body = await request.json();
