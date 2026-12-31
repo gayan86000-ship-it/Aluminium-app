@@ -678,9 +678,9 @@ fun AppNavigation(
                             BankLedgerScreen(
                                 accounts = allBankAccounts,
                                 transactions = allBankTransactions,
-                                onSaveAccount = peopleFinanceViewModel::saveBankAccount,
-                                onRecordTransaction = peopleFinanceViewModel::recordBankTransaction,
-                                onReconcile = peopleFinanceViewModel::reconcileBankAccount,
+                                onSaveAccount = { peopleFinanceViewModel.saveBankAccount(it) },
+                                onRecordTransaction = { peopleFinanceViewModel.recordBankTransaction(it) },
+                                onReconcile = { id, endMillis, balance -> peopleFinanceViewModel.reconcileBankAccount(id, endMillis, balance) },
                                 onBack = { navController.popBackStack() }
                             )
                         }
