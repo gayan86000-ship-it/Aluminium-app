@@ -110,6 +110,12 @@ interface BankLedgerDao {
     @Query("SELECT * FROM bank_ledger_transactions WHERE businessId = :businessId ORDER BY transactionDateMillis DESC, id DESC")
     suspend fun getTransactions(businessId: Int): List<BankLedgerTransactionEntity>
 
+    @Query("SELECT * FROM bank_ledger_transactions WHERE businessId = :businessId AND bankAccountId = :accountId AND transactionDateMillis <= :endMillis ORDER BY transactionDateMillis, id")
+    suspend fun getTransactionsUntil(businessId: Int, accountId: Long, endMillis: Long): List<BankLedgerTransactionEntity>
+
+    @Query("SELECT * FROM bank_ledger_transactions WHERE id = :id AND businessId = :businessId AND bankAccountId = :accountId")
+    suspend fun getTransaction(id: Long, businessId: Int, accountId: Long): BankLedgerTransactionEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransaction(transaction: BankLedgerTransactionEntity): Long
 
