@@ -448,6 +448,25 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun registerCloudAccount(username: String, password: String) {
+        clearOwnerAdminState()
+        viewModelScope.launch {
+            _isCloudBusy.value = true
+            runCatching {
+                val result = container.syncGateway.register(preferences.value.backendBaseUrl, username, password)
+                cloudSessionStore.saveToken(result.token)
+                prefs.setCloudUsername(result.username)
+                _cloudConnected.value = true
+            }.onSuccess {
+                _statusMessage.value = "BizFlow account created and connected successfully."
+                refreshSubscription()
+            }.onFailure {
+                _statusMessage.value = "Account registration failed: " + (it.message ?: "Please check the details and try again.")
+            }
+            _isCloudBusy.value = false
+        }
+    }
+
     fun registerStagingCloudAccount(username: String, password: String) {
         clearOwnerAdminState()
         viewModelScope.launch {
