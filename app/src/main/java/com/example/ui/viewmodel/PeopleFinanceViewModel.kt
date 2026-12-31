@@ -75,6 +75,9 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
     val allBankTransactions: StateFlow<List<BankLedgerTransactionEntity>> =
         repository.allBankTransactions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allBankStatementLines: StateFlow<List<BankStatementLineEntity>> =
+        repository.allBankStatementLines.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val allFinanceTransactions: StateFlow<List<FinanceTransactionEntity>> =
         repository.allFinanceTransactions
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -440,6 +443,15 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
                 _message.value = "$it statement rows imported."
                 onDone()
             }.onFailure { _message.value = it.message ?: "Statement import failed." }
+        }
+    }
+
+    fun matchBankStatementLine(lineId: Long, transactionId: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.matchBankStatementLine(lineId, transactionId).onSuccess {
+                _message.value = "Statement row matched."
+                onDone()
+            }.onFailure { _message.value = it.message ?: "Statement matching failed." }
         }
     }
 
