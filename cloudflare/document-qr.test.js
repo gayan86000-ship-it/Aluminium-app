@@ -72,11 +72,11 @@ class QrFakeD1 {
               return { meta: { changes } };
             }
             if (sql.startsWith("INSERT INTO document_qr_verifications")) {
-              const [token_hash, owner_user_id, business_id, document_type, document_id,
+              const [token_hash, owner_user_id, business_id, business_name, document_type, document_id,
                 document_number, issue_date, total_amount, currency_code, document_status,
                 expires_at_ms, created_at_ms] = args;
               db.records.set(token_hash, {
-                token_hash, owner_user_id, business_id, document_type, document_id,
+                token_hash, owner_user_id, business_id, business_name, document_type, document_id,
                 document_number, issue_date, total_amount, currency_code, document_status,
                 expires_at_ms, revoked_at_ms: null, created_at_ms
               });
@@ -103,7 +103,7 @@ class QrFakeD1 {
               const [ip_hash, window_start_ms] = args;
               return { request_count: db.rateLimits.get(ip_hash + ":" + window_start_ms) || 0 };
             }
-            if (sql.startsWith("SELECT business_id,document_type")) {
+            if (sql.startsWith("SELECT business_id,business_name,document_type")) {
               return [...db.records.values()].find(row => row.token_hash === args[0]) || null;
             }
             throw new Error("Unexpected QR SQL first: " + sql);
@@ -166,6 +166,7 @@ test("issue returns a high-entropy opaque URL and public verification exposes on
   assert.equal(verified.body.verified, true);
   assert.deepEqual(verified.body.document, {
     businessId: "12",
+    businessName: "Test Business",
     documentType: "INVOICE",
     documentNumber: "INV-1001",
     issueDate: "2026-12-31",
@@ -176,6 +177,8 @@ test("issue returns a high-entropy opaque URL and public verification exposes on
   assert.equal(JSON.stringify(verified.body).includes("owner_user_id"), false);
   assert.equal(JSON.stringify(verified.body).includes("token_hash"), false);
   assert.equal(JSON.stringify(verified.body).includes("customerName"), false);
+  assert.equal(verified.body.verificationScope, "REGISTERED_CLOUD_RECORD");
+  assert.match(verified.body.verificationNote, /does not independently certify payment settlement/);
 });
 
 test("reissuing a document revokes its previous token", async () => {
