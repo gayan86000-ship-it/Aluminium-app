@@ -1,6 +1,6 @@
 # BizFlow ERP — Bank Reconciliation and Document QR Security Design
 
-**Status:** design baseline only; implementation remains open  
+**Status:** partial Android implementation on `feature/multi-business-system`; CSV import, Finance integration and full reconciliation controls remain open  
 **Branch:** `feature/multi-business-system`  
 **Date:** 2026-12-31
 
@@ -9,6 +9,18 @@
 ### Current limitation
 
 The current app has business-profile bank display fields and generic `FinancialPositionItemEntity(type=BANK)` opening-balance entries. Finance transactions currently use a free-form payment method. These are not a multi-account bank ledger and cannot reliably reconcile two accounts at the same bank. Do not describe the current UI as bank reconciliation.
+
+### Implemented on the feature branch (not yet production-released)
+
+- Additive Room v10→v11 migration creates business-scoped bank accounts, bank ledger transactions, statement rows and reconciliation snapshots; existing Alawala data and database identity are retained.
+- Bank account creation stores bank/account name, branch, currency, opening balance/date and a masked account number. Full numeric account numbers are masked to their last four digits before storage.
+- Manual credit/debit entries are tied to a specific active-business bank account; tenant, active-account, positive amount and opening-date checks are applied.
+- Manual statement rows can be entered and matched one-to-one to ledger entries by same account, direction and exact amount tolerance. Duplicate statement row keys and double-matching are rejected.
+- Reconciliation computes book balance from opening balance and ledger entries, compares the entered statement closing balance, requires all manually entered statement rows to be matched, and closes only at a zero difference. Non-zero differences remain open for review; open snapshots can be updated, closed snapshots cannot be overwritten.
+- Bank accounts, ledger entries, statement rows and reconciliation snapshots are included in backup/restore with tenant and parent-reference validation.
+- A new Accounts → Bank Account Ledger & Reconciliation screen exposes these workflows.
+
+**Known gaps:** CSV file import and column mapping are not yet available; manual statement-row entry is currently supported. Grouped matching, audited adjustments, reversal/correction flows, reconciliation period locking, transaction edit/delete and linkage from existing invoice/supplier finance payments to bank accounts remain open. Do not claim the whole finance ledger is account-linked yet. Unit/CI and real-device validation are still required for the newest changes.
 
 ### Proposed additive entities
 
