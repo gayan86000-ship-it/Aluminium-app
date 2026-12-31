@@ -128,7 +128,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Building debug APK (attempt $attempt of 3)"
-            if gradle --no-daemon --no-configuration-cache :app:assembleDebug; then
+            if gradle --no-daemon --no-configuration-cache :app:assembleBizflowDebug :app:assembleAlawalaDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -143,7 +143,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Running unit tests (attempt $attempt of 3)"
-            if gradle --no-daemon --no-configuration-cache :app:testDebugUnitTest --stacktrace; then
+            if gradle --no-daemon --no-configuration-cache :app:testBizflowDebugUnitTest :app:testAlawalaDebugUnitTest --stacktrace; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -165,5 +165,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: multi-business-validation-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/bizflow/debug/*.apk
           retention-days: 7
