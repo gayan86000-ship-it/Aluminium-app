@@ -122,6 +122,9 @@ interface BankLedgerDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTransaction(transaction: BankLedgerTransactionEntity): Long
 
+    @Query("SELECT * FROM bank_statement_lines WHERE businessId = :businessId ORDER BY transactionDateMillis DESC, id DESC")
+    fun observeAllStatementLines(businessId: Int): Flow<List<BankStatementLineEntity>>
+
     @Query("SELECT * FROM bank_statement_lines WHERE businessId = :businessId AND bankAccountId = :accountId ORDER BY transactionDateMillis, id")
     suspend fun getStatementLines(businessId: Int, accountId: Long): List<BankStatementLineEntity>
 
