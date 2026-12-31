@@ -127,7 +127,13 @@ class TenantScopedDocumentDeleteTest {
                 purchaseItems = emptyList(),
                 movements = emptyList(),
                 reminders = emptyList(),
-                assets = emptyList()
+                assets = emptyList(),
+                purchaseOrders = emptyList(),
+                purchaseOrderItems = emptyList(),
+                goodsReceipts = emptyList(),
+                goodsReceiptItems = emptyList(),
+                supplierReturns = emptyList(),
+                supplierReturnItems = emptyList()
             )
         }
     }
@@ -155,7 +161,13 @@ class TenantScopedDocumentDeleteTest {
                 purchaseItems = emptyList(),
                 movements = emptyList(),
                 reminders = emptyList(),
-                assets = emptyList()
+                assets = emptyList(),
+                purchaseOrders = emptyList(),
+                purchaseOrderItems = emptyList(),
+                goodsReceipts = emptyList(),
+                goodsReceiptItems = emptyList(),
+                supplierReturns = emptyList(),
+                supplierReturnItems = emptyList()
             )
         }
     }
