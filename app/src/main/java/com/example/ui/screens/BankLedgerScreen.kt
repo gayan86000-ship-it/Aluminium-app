@@ -1,0 +1,201 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.data.local.BankAccountEntity
+import com.example.data.local.BankLedgerDirection
+import com.example.data.local.BankLedgerTransactionEntity
+import com.example.util.Formatters
+import java.time.LocalDate
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BankLedgerScreen(
+    accounts: List<BankAccountEntity>,
+    transactions: List<BankLedgerTransactionEntity>,
+    onSaveAccount: (BankAccountEntity) -> Unit,
+    onRecordTransaction: (BankLedgerTransactionEntity) -> Unit,
+    onReconcile: (Long, Long, Double) -> Unit,
+    onBack: () -> Unit
+) {
+    var showAccountDialog by remember { mutableStateOf(false) }
+    var showTransactionDialog by remember { mutableStateOf<BankAccountEntity?>(null) }
+    var showReconcileDialog by remember { mutableStateOf<BankAccountEntity?>(null) }
+    var bankName by remember { mutableStateOf("") }
+    var accountName by remember { mutableStateOf("") }
+    var maskedNumber by remember { mutableStateOf("") }
+    var branch by remember { mutableStateOf("") }
+    var currency by remember { mutableStateOf("LKR") }
+    var openingBalance by remember { mutableStateOf("0") }
+    var transactionAmount by remember { mutableStateOf("") }
+    var transactionDescription by remember { mutableStateOf("") }
+    var transactionReference by remember { mutableStateOf("") }
+    var direction by remember { mutableStateOf(BankLedgerDirection.CREDIT) }
+    var closingBalance by remember { mutableStateOf("") }
+
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Bank Account Ledger") }, navigationIcon = {
+            TextButton(onClick = onBack) { Text("Back") }
+        }, actions = {
+            TextButton(onClick = {
+                bankName = ""; accountName = ""; maskedNumber = ""; branch = ""; currency = "LKR"; openingBalance = "0"
+                showAccountDialog = true
+            }) { Text("Add Account") }
+        })
+    }) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text("Separate account balances and transaction histories for each bank account. Only masked account numbers should be stored here.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (accounts.isEmpty()) {
+                item { Text("No bank accounts yet. Add an account to start its ledger.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            items(accounts, key = { it.id }) { account ->
+                val rows = transactions.filter { it.bankAccountId == account.id }
+                val balance = account.openingBalance + rows.sumOf {
+                    if (it.direction == BankLedgerDirection.CREDIT) it.amount else -it.amount
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(account.bankName + " — " + account.accountName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(listOf(account.maskedAccountNumber, account.branch, account.currencyCode).filter { it.isNotBlank() }.joinToString(" • "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Opening: " + Formatters.formatCurrency(account.openingBalance, account.currencyCode), style = MaterialTheme.typography.bodySmall)
+                        Text("Current ledger balance: " + Formatters.formatCurrency(balance, account.currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { transactionAmount = ""; transactionDescription = ""; transactionReference = ""; direction = BankLedgerDirection.CREDIT; showTransactionDialog = account }, modifier = Modifier.weight(1f)) { Text("Add Entry") }
+                            TextButton(onClick = { closingBalance = balance.toString(); showReconcileDialog = account }, modifier = Modifier.weight(1f)) { Text("Reconcile") }
+                        }
+                        if (rows.isNotEmpty()) {
+                            Text("Recent transactions", fontWeight = FontWeight.SemiBold)
+                            rows.take(5).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(row.description, style = MaterialTheme.typography.bodyMedium)
+                                        if (row.reference.isNotBlank()) Text(row.reference, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(
+                                        (if (row.direction == BankLedgerDirection.CREDIT) "+" else "−") + Formatters.formatCurrency(row.amount, account.currencyCode),
+                                        color = if (row.direction == BankLedgerDirection.CREDIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAccountDialog) AlertDialog(
+        onDismissRequest = { showAccountDialog = false },
+        title = { Text("Add Bank Account") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(bankName, { bankName = it }, label = { Text("Bank name") }, singleLine = true)
+                OutlinedTextField(accountName, { accountName = it }, label = { Text("Account name") }, singleLine = true)
+                OutlinedTextField(maskedNumber, { maskedNumber = it }, label = { Text("Masked account number (optional)") }, singleLine = true)
+                OutlinedTextField(branch, { branch = it }, label = { Text("Branch (optional)") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("LKR", "USD", "INR").forEach { code ->
+                        FilterChip(selected = currency == code, onClick = { currency = code }, label = { Text(code) })
+                    }
+                }
+                OutlinedTextField(openingBalance, { openingBalance = it }, label = { Text("Opening balance") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = bankName.isNotBlank() && accountName.isNotBlank() && (openingBalance.toDoubleOrNull()?.isFinite() == true),
+                onClick = {
+                    onSaveAccount(BankAccountEntity(bankName = bankName, accountName = accountName, maskedAccountNumber = maskedNumber, branch = branch, currencyCode = currency, openingBalance = openingBalance.toDouble()))
+                    showAccountDialog = false
+                }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { showAccountDialog = false }) { Text("Cancel") } }
+    )
+
+    showTransactionDialog?.let { account ->
+        AlertDialog(
+            onDismissRequest = { showTransactionDialog = null },
+            title = { Text("Bank Transaction — " + account.accountName) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = direction == BankLedgerDirection.CREDIT, onClick = { direction = BankLedgerDirection.CREDIT }, label = { Text("Money In") })
+                        FilterChip(selected = direction == BankLedgerDirection.DEBIT, onClick = { direction = BankLedgerDirection.DEBIT }, label = { Text("Money Out") })
+                    }
+                    OutlinedTextField(transactionAmount, { transactionAmount = it }, label = { Text("Amount") }, singleLine = true)
+                    OutlinedTextField(transactionDescription, { transactionDescription = it }, label = { Text("Description") }, singleLine = true)
+                    OutlinedTextField(transactionReference, { transactionReference = it }, label = { Text("Reference (optional)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = (transactionAmount.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true) && transactionDescription.isNotBlank(),
+                    onClick = {
+                        onRecordTransaction(BankLedgerTransactionEntity(
+                            bankAccountId = account.id, transactionDateMillis = System.currentTimeMillis(),
+                            direction = direction, amount = transactionAmount.toDouble(), reference = transactionReference,
+                            description = transactionDescription
+                        ))
+                        showTransactionDialog = null
+                    }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showTransactionDialog = null }) { Text("Cancel") } }
+        )
+    }
+
+    showReconcileDialog?.let { account ->
+        AlertDialog(
+            onDismissRequest = { showReconcileDialog = null },
+            title = { Text("Reconcile — " + account.accountName) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the closing balance shown on the bank statement. The app compares it with the account's recorded opening balance and ledger transactions.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(closingBalance, { closingBalance = it }, label = { Text("Statement closing balance") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = closingBalance.toDoubleOrNull()?.isFinite() == true, onClick = {
+                    val end = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+                    onReconcile(account.id, end, closingBalance.toDouble())
+                    showReconcileDialog = null
+                }) { Text("Calculate") }
+            },
+            dismissButton = { TextButton(onClick = { showReconcileDialog = null }) { Text("Cancel") } }
+        )
+    }
+}
