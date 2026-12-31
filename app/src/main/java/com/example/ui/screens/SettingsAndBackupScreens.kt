@@ -182,6 +182,7 @@ fun SettingsScreen(
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     val trackerNotes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var showAdminAuditEvents by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
@@ -812,12 +813,8 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    TextButton(
-                        onClick = { backendUrl = "https://bizflow-erp-staging-api.gayan86000.workers.dev" },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Use Isolated BizFlow Test Server") }
                     Text(
-                        "Changing and saving the API URL disconnects the previous cloud session. The staging server uses a separate empty test database; it does not access production Alawala records.",
+                        "Cloud connection details. Changing the API address disconnects the current cloud session.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -850,18 +847,6 @@ fun SettingsScreen(
                             enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Connect Cloud Account") }
-                        if (preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev")) {
-                            OutlinedButton(
-                                onClick = { onCloudRegister(cloudUsername, cloudPassword); cloudPassword = "" },
-                                enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.length >= 12,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Create Staging Test Account") }
-                            Text(
-                                "Staging only: use a new test username and a password of at least 12 characters. This account is separate from your production Alawala account.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     } else {
                         Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
                         HorizontalDivider()
@@ -926,10 +911,19 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Recent Owner Admin Actions", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            if (adminAuditEvents.isEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Admin Audit History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { showAdminAuditEvents = !showAdminAuditEvents }) {
+                                    Text(if (showAdminAuditEvents) "Hide history" else "Show history")
+                                }
+                            }
+                            if (showAdminAuditEvents && adminAuditEvents.isEmpty()) {
                                 Text("No admin actions recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
+                            } else if (showAdminAuditEvents) {
                                 adminAuditEvents.take(20).forEach { event ->
                                     Card(
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
