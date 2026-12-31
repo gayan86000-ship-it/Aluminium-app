@@ -40,6 +40,7 @@ import com.example.data.local.BankReconciliationEntity
 import com.example.util.Formatters
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -250,7 +251,7 @@ fun BankLedgerScreen(
                         reference = statementReference,
                         debit = if (statementDirection == BankLedgerDirection.DEBIT) value else 0.0,
                         credit = if (statementDirection == BankLedgerDirection.CREDIT) value else 0.0,
-                        externalLineKey = System.currentTimeMillis().toString() + "-" + statementReference
+                        externalLineKey = UUID.randomUUID().toString()
                     ))
                     showStatementDialog = null
                 }) { Text("Add Row") }
