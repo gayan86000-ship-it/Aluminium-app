@@ -95,6 +95,12 @@ class PeopleFinanceViewModel(private val container: AppContainer) : ViewModel() 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allSupplierReturns: StateFlow<List<SupplierReturnEntity>> = repository.allSupplierReturns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allPurchaseOrderItems: StateFlow<List<PurchaseOrderItemEntity>> = repository.allPurchaseOrderItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allGoodsReceiptItems: StateFlow<List<GoodsReceiptItemEntity>> = repository.allGoodsReceiptItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allSupplierReturnItems: StateFlow<List<SupplierReturnItemEntity>> = repository.allSupplierReturnItems
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val allBusinessReminders: StateFlow<List<BusinessReminderEntity>> = repository.allBusinessReminders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
