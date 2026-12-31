@@ -12,6 +12,10 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.BankAccountEntity
+import com.example.data.local.BankLedgerDirection
+import com.example.data.local.BankLedgerTransactionEntity
+import com.example.data.local.BankStatementLineEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.InvoiceWithDetails
 import com.example.data.local.InvoiceItemEntity
@@ -61,6 +65,90 @@ class AlawalaBusinessLogicTest {
     @After
     fun teardown() {
         db.close()
+    }
+
+    @Test
+    fun `bank ledger isolates businesses and reconciles matched statement rows`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        db.businessProfileDao().upsertProfile(BusinessProfileEntity(id = 2, businessName = "Second Business"))
+        preferences.setActiveBusinessId(1)
+
+        val accountId = repository.saveBankAccount(
+            BankAccountEntity(
+                bankName = "Example Bank",
+                accountName = "Business Current",
+                maskedAccountNumber = "****1234",
+                branch = "Colombo",
+                currencyCode = "LKR",
+                openingBalance = 10000.0
+            )
+        ).getOrThrow()
+
+        val creditId = repository.recordBankTransaction(
+            BankLedgerTransactionEntity(
+                bankAccountId = accountId,
+                transactionDateMillis = 1000L,
+                direction = BankLedgerDirection.CREDIT,
+                amount = 2000.0,
+                reference = "DEP-001",
+                description = "Customer deposit"
+            )
+        ).getOrThrow()
+        val debitId = repository.recordBankTransaction(
+            BankLedgerTransactionEntity(
+                bankAccountId = accountId,
+                transactionDateMillis = 2000L,
+                direction = BankLedgerDirection.DEBIT,
+                amount = 500.0,
+                reference = "FEE-001",
+                description = "Bank charge"
+            )
+        ).getOrThrow()
+
+        repository.importBankStatementLines(
+            accountId,
+            listOf(
+                BankStatementLineEntity(
+                    bankAccountId = accountId, transactionDateMillis = 1000L,
+                    description = "Customer deposit", credit = 2000.0, externalLineKey = "ROW-1"
+                ),
+                BankStatementLineEntity(
+                    bankAccountId = accountId, transactionDateMillis = 2000L,
+                    description = "Bank charge", debit = 500.0, externalLineKey = "ROW-2"
+                )
+            )
+        ).getOrThrow()
+        val statementRows = db.bankLedgerDao().getStatementLines(1, accountId)
+        repository.matchBankStatementLine(statementRows[0].id, creditId).getOrThrow()
+        repository.matchBankStatementLine(statementRows[1].id, debitId).getOrThrow()
+
+        val reconciliationId = repository.createBankReconciliation(accountId, 3000L, 11500.0).getOrThrow()
+        val reconciliation = db.bankLedgerDao().getReconciliations(1).single { it.id == reconciliationId }
+        assertEquals("CLOSED", reconciliation.status)
+        assertEquals(11500.0, reconciliation.bookBalance, 0.001)
+        assertEquals(0.0, reconciliation.difference, 0.001)
+
+        preferences.setActiveBusinessId(2)
+        assertTrue(repository.allBankAccounts.first().isEmpty())
+        val crossBusinessTransaction = repository.recordBankTransaction(
+            BankLedgerTransactionEntity(
+                bankAccountId = accountId, transactionDateMillis = 4000L,
+                direction = BankLedgerDirection.CREDIT, amount = 100.0, description = "Foreign account attempt"
+            )
+        )
+        assertTrue("A different business cannot post to another tenant's bank account", crossBusinessTransaction.isFailure)
+
+        preferences.setActiveBusinessId(1)
+        assertEquals(listOf("Business Current"), repository.allBankAccounts.first().map { it.accountName })
+        assertEquals(2, repository.allBankTransactions.first().size)
+
+        val backup = BackupManager(context, db, preferences).createBackupJsonString()
+        assertTrue(backup.contains("\"bankAccounts\""))
+        assertTrue(backup.contains("\"bankLedgerTransactions\""))
+        assertTrue(backup.contains("\"bankStatementLines\""))
+        assertTrue(backup.contains("\"bankReconciliations\""))
+        assertTrue(BackupManager(context, db, preferences).verifyBackupJson(backup).isValid)
     }
 
     @Test
