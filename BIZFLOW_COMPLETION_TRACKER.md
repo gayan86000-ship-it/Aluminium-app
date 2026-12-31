@@ -147,3 +147,14 @@ No main-branch changes, merge, Production deployment or release was performed.
 - [x] Added secure document QR design for Invoice/Quotation/PO using opaque tokens, server-side signing/revocation/rate limits and minimal public verification fields.
 - [ ] Bank account/reconciliation implementation and live QR verification endpoint remain incomplete; design documentation is not implementation evidence.
 - [ ] Validation passed on the preceding documentation commit; APK build compiled but unit tests hit Maven Central HTTP 429 fetching Robolectric artifact. Failed-job retry requested; exact latest-head CI still pending.
+
+
+## 2026-12-31 — CI confirmation and banking audit follow-up
+
+- [x] Latest exact-head validation run `52897205564` and APK build run `52897205547` both passed on commit `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2`.
+- [x] Earlier transient Maven Central HTTP 429 test dependency failure was cleared by the successful retry; do not retain it as a current blocker.
+- [~] Bank Accounts UI is currently a generic financial-position record, not a multi-account ledger. Proper bank accounts, account-linked transactions, statement import, reconciliation matching and auditable close remain unimplemented.
+- [ ] Audit manifest permission use (`REQUEST_INSTALL_PACKAGES`, CAMERA, notifications) and align actual app behaviour with Google Play declarations before submission.
+- [ ] Continue additive, business-scoped Room schema and backup/restore/sync design before bank ledger implementation; preserve schema history and all existing Alawala data.
+
+No merge, main-branch changes, Production deployment or release.
