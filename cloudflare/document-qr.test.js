@@ -51,6 +51,10 @@ class QrFakeD1 {
   prepare(sql) {
     const db = this;
     return {
+      async first() {
+        if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
+        throw new Error("Unexpected unbound QR SQL first: " + sql);
+      },
       bind(...args) {
         return {
           async run() {
