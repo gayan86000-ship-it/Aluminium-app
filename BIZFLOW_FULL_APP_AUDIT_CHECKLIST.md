@@ -304,3 +304,7 @@ Important: backup export remains all-business by design. The app must communicat
 
 - [x] Removed obsolete single-line Purchase Order/GRN/Supplier Return draft state and the duplicate PO-level stock selector; each PO row now owns its optional stock link.
 - [ ] Validate the simplified purchasing forms with exact-head CI and Android UI tests.
+
+- [x] Purchase Order editor now previews subtotal, discount, tax and aggregate total across all item rows; amount inputs and calculated line totals reject non-finite values.
+- [x] Purchase Order total summary uses localized labels for Sinhala, English and Tamil.
+- [ ] Verify multi-line purchasing UI on narrow phone/tablet layouts and run exact-head CI.
