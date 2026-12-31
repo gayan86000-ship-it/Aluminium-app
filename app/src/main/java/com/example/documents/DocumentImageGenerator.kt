@@ -247,7 +247,8 @@ class DocumentImageGenerator(private val context: Context) {
     suspend fun generateQuotationJpg(
         quotationWithDetails: QuotationWithDetails,
         profile: BusinessProfileEntity,
-        design: DocumentDesign = DocumentDesign.Default
+        design: DocumentDesign = DocumentDesign.Default,
+        verificationUrl: String? = null
     ): File = withContext(Dispatchers.IO) {
         val previousDesign = activeDesign.get()
         activeDesign.set(design)
@@ -392,7 +393,7 @@ class DocumentImageGenerator(private val context: Context) {
             canvas.restore()
         }
 
-        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 250f) }
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 320f) }
         drawBottomFooter(canvas, profile, totalHeight.toFloat())
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
