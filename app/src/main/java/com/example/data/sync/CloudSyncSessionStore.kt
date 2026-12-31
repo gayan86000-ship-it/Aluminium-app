@@ -58,6 +58,36 @@ class CloudSyncSessionStore(context: Context) {
         String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }.getOrNull()
 
+    fun saveDocumentQrUrl(key: String, url: String, expiresAtMillis: Long) {
+        require(key.isNotBlank() && url.startsWith("https://") && expiresAtMillis > System.currentTimeMillis())
+        val value = "$expiresAtMillis|$url"
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val combined = cipher.iv + encrypted
+        preferences.edit().putString("document_qr_" + key, Base64.encodeToString(combined, Base64.NO_WRAP)).apply()
+    }
+
+    fun readDocumentQrUrl(key: String): String? = runCatching {
+        val stored = preferences.getString("document_qr_" + key, null) ?: return null
+        val combined = Base64.decode(stored, Base64.NO_WRAP)
+        require(combined.size > IV_LENGTH)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, combined.copyOfRange(0, IV_LENGTH)))
+        val value = String(cipher.doFinal(combined.copyOfRange(IV_LENGTH, combined.size)), Charsets.UTF_8)
+        val separator = value.indexOf('|')
+        require(separator > 0)
+        val expiry = value.substring(0, separator).toLong()
+        if (expiry <= System.currentTimeMillis()) {
+            clearDocumentQrUrl(key)
+            null
+        } else value.substring(separator + 1).takeIf { it.startsWith("https://") }
+    }.getOrNull()
+
+    fun clearDocumentQrUrl(key: String) {
+        preferences.edit().remove("document_qr_" + key).apply()
+    }
+
     fun clearToken() {
         preferences.edit().remove(TOKEN_KEY).apply()
     }
