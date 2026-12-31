@@ -68,7 +68,7 @@ class BackupManager(
     private val preferences: PreferencesManager
 ) {
     companion object {
-        private const val FORMAT_VERSION = 5
+        private const val FORMAT_VERSION = 6
         private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
