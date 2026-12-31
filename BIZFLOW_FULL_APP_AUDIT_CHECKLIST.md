@@ -286,3 +286,9 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Add repository regression coverage confirming multi-line Purchase Orders persist all item rows and aggregate totals.
 - [ ] Add UI/integration coverage for per-line partial receiving, rejected quantities and multi-line supplier returns.
 - Source commit: `09eba563a559bef8faca4372471e1b554747c9ea` (CI pending at time of entry).
+
+
+### 2026-12-31 — Purchasing regression test tenant setup correction
+- [x] Corrected newly added purchasing tests to use the test fixture's active business ID rather than hard-coded tenant ID `1`.
+- [ ] Re-run exact-head validation and APK build after this correction.
+- Source commit: `52d2d60d168a0c45cab703318d6c71c352c8d954`.
