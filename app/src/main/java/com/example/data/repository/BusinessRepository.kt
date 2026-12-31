@@ -949,6 +949,7 @@ class BusinessRepository(
         val account = dao.getAccount(transaction.bankAccountId, activeId)
             ?: error("Bank account does not belong to the active business.")
         require(account.isActive) { "This bank account is inactive." }
+        require(transaction.transactionDateMillis >= account.openingBalanceDateMillis) { "Transaction date cannot be earlier than the account opening balance date." }
         dao.insertTransaction(transaction.copy(
             businessId = activeId,
             amount = Formatters.roundCurrency(transaction.amount),
@@ -978,8 +979,12 @@ class BusinessRepository(
         val dao = db.bankLedgerDao()
         val line = dao.getStatementLine(lineId, activeId)
             ?: error("Statement row not found for the active business.")
+        require(line.matchedBankTransactionId == null) { "This statement row is already matched." }
         val tx = dao.getTransaction(transactionId, activeId, line.bankAccountId)
             ?: error("Bank transaction does not belong to the same business and account.")
+        require(dao.getStatementLines(activeId, line.bankAccountId).none {
+            it.id != line.id && it.matchedBankTransactionId == transactionId
+        }) { "This ledger transaction is already matched to another statement row." }
         val statementAmount = if (line.credit > 0.0) line.credit else line.debit
         val expectedDirection = if (line.credit > 0.0) BankLedgerDirection.CREDIT else BankLedgerDirection.DEBIT
         require(tx.direction == expectedDirection && kotlin.math.abs(tx.amount - statementAmount) < 0.005) {
@@ -993,6 +998,7 @@ class BusinessRepository(
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         val dao = db.bankLedgerDao()
         val account = dao.getAccount(accountId, activeId) ?: error("Bank account not found for the active business.")
+        require(statementEndMillis >= account.openingBalanceDateMillis) { "Statement end date cannot be earlier than the account opening balance date." }
         val transactions = dao.getTransactionsUntil(activeId, accountId, statementEndMillis)
         val bookBalance = Formatters.roundCurrency(account.openingBalance + transactions.sumOf {
             if (it.direction == BankLedgerDirection.CREDIT) it.amount else -it.amount
@@ -1004,16 +1010,29 @@ class BusinessRepository(
         }
         require(unmatched.isEmpty()) { "Match or review every imported statement row before closing reconciliation." }
         val closed = kotlin.math.abs(difference) < 0.005
-        dao.insertReconciliation(BankReconciliationEntity(
-            businessId = activeId,
-            bankAccountId = account.id,
-            statementEndMillis = statementEndMillis,
-            statementClosingBalance = statementBalance,
-            bookBalance = bookBalance,
-            difference = difference,
-            status = if (closed) "CLOSED" else "OPEN",
-            completedAtMillis = if (closed) System.currentTimeMillis() else null
-        ))
+        val existing = dao.getReconciliation(activeId, account.id, statementEndMillis)
+        if (existing != null) {
+            require(existing.status != "CLOSED") { "This statement period has already been reconciled and closed." }
+            dao.updateReconciliation(existing.copy(
+                statementClosingBalance = statementBalance,
+                bookBalance = bookBalance,
+                difference = difference,
+                status = if (closed) "CLOSED" else "OPEN",
+                completedAtMillis = if (closed) System.currentTimeMillis() else null
+            ))
+            existing.id
+        } else {
+            dao.insertReconciliation(BankReconciliationEntity(
+                businessId = activeId,
+                bankAccountId = account.id,
+                statementEndMillis = statementEndMillis,
+                statementClosingBalance = statementBalance,
+                bookBalance = bookBalance,
+                difference = difference,
+                status = if (closed) "CLOSED" else "OPEN",
+                completedAtMillis = if (closed) System.currentTimeMillis() else null
+            ))
+        }
     }
 
     // --- Inventory, projects, suppliers, purchases and reminders ---
