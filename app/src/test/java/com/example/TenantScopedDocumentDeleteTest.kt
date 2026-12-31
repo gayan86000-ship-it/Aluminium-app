@@ -11,8 +11,11 @@ import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.QuotationEntity
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -41,6 +44,47 @@ class TenantScopedDocumentDeleteTest {
         db.close()
     }
 
+
+
+    @Test
+    fun invalidCrossBusinessBackupDoesNotDeleteExistingDatabaseRows() = runBlocking {
+        db.businessProfileDao().upsertProfile(BusinessProfileEntity(id = 1, businessName = "Original Alawala"))
+        val customerId = db.customerDao().insertCustomer(
+            com.example.data.local.CustomerEntity(businessId = 1, name = "Existing customer")
+        )
+        val invoiceId = db.invoiceDao().insertInvoice(
+            InvoiceEntity(
+                businessId = 1,
+                invoiceNumber = "INV-ORIGINAL-1",
+                invoiceDateMillis = 1L,
+                customerId = customerId,
+                customerName = "Existing customer"
+            )
+        )
+
+        val backup = JSONObject(backupManager.createBackupJsonString())
+        backup.getJSONArray("businessProfiles").put(
+            JSONObject().put("id", 2).put("businessName", "Other business")
+        )
+        backup.getJSONArray("invoiceItems").put(
+            JSONObject()
+                .put("id", 9001L)
+                .put("businessId", 2)
+                .put("invoiceId", invoiceId)
+                .put("description", "Foreign business item")
+                .put("quantity", 1.0)
+                .put("unit", "pcs")
+                .put("unitPrice", 10.0)
+                .put("lineTotal", 10.0)
+        )
+
+        val restoreResult = backupManager.restoreFromBackupJson(backup.toString())
+
+        assertTrue("Cross-business backup must be rejected", restoreResult.isFailure)
+        assertEquals("Original Alawala", db.businessProfileDao().getProfileById(1)?.businessName)
+        assertEquals(1, db.invoiceDao().getInvoicesForBusiness(1).size)
+        assertTrue(db.invoiceDao().getInvoicesForBusiness(2).isEmpty())
+    }
 
     @Test
     fun restoreValidationRejectsInvoiceItemAttachedAcrossBusinesses() {
