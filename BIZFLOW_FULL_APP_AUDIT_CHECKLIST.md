@@ -239,3 +239,5 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Added Sinhala/Tamil labels for the ledger and movement types; backup/restore already serializes inventory movements and remains schema-compatible.
 - [ ] Exact-head APK/validation CI and upgrade testing on a copy of a real v8 database are pending.
 - [ ] Purchase Orders, Goods Receipts/partial receiving, warehouse transfers, batch/serial/expiry and invoice stock posting remain open.
+
+- [x] Added manual signed stock adjustment action with a mandatory reason; positive/negative changes are posted through the existing transactional movement service, which rejects resulting negative stock. Sinhala/Tamil labels added.
