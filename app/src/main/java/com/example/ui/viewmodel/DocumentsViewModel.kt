@@ -218,12 +218,16 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         }
         val key = "${businessId}_${type.apiValue}_${documentId}"
         container.cloudSessionStore.readDocumentQrUrl(key)?.let { return it }
-        val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
-        val backupJson = container.backupManager.createBackupJsonString()
-        container.syncGateway.uploadData(baseUrl, session, backupJson)
-        val registration = container.syncGateway.issueDocumentVerification(baseUrl, session, businessId, type, documentId)
-        container.cloudSessionStore.saveDocumentQrUrl(key, registration.verificationUrl, registration.expiresAtMillis)
-        return registration.verificationUrl
+        return runCatching {
+            val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
+            val backupJson = container.backupManager.createBackupJsonString()
+            container.syncGateway.uploadData(baseUrl, session, backupJson)
+            val registration = container.syncGateway.issueDocumentVerification(baseUrl, session, businessId, type, documentId)
+            container.cloudSessionStore.saveDocumentQrUrl(key, registration.verificationUrl, registration.expiresAtMillis)
+            registration.verificationUrl
+        }.onFailure {
+            _message.value = "Document exported without QR because cloud verification is unavailable: ${it.message ?: "Please sync and try again."}"
+        }.getOrNull()
     }
 
     fun generateInvoicePdf(details: InvoiceWithDetails, onReady: (File) -> Unit) {
