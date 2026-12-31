@@ -293,7 +293,9 @@ export async function resolveCanonicalDocument(env, userId, body) {
       supplied.currencyCode !== canonical.currencyCode || supplied.documentStatus !== canonical.documentStatus) {
     return { status: 409, error: "The supplied QR details do not match the saved BizFlow document. Refresh the document and try again." };
   }
-  return { status: 200, document: canonical };
+  const businessName = String(profile.businessName || profile.name || "").trim();
+  if (!businessName || businessName.length > 120) return { status: 409, error: "The saved business profile is missing a valid business name." };
+  return { status: 200, document: { ...canonical, businessName } };
 }
 
 export async function issueDocumentVerification(env, userId, body, requestUrl, now = Date.now()) {
@@ -306,8 +308,8 @@ export async function issueDocumentVerification(env, userId, body, requestUrl, n
   await env.DB.batch([
     env.DB.prepare("UPDATE document_qr_verifications SET revoked_at_ms=? WHERE owner_user_id=? AND business_id=? AND document_type=? AND document_id=? AND revoked_at_ms IS NULL")
       .bind(now, userId, document.businessId, document.documentType, document.documentId),
-    env.DB.prepare("INSERT INTO document_qr_verifications(token_hash,owner_user_id,business_id,document_type,document_id,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?)")
-      .bind(tokenHash, userId, document.businessId, document.documentType, document.documentId, document.documentNumber, document.issueDate, document.totalAmount, document.currencyCode, document.documentStatus, expiresAtMillis, now)
+    env.DB.prepare("INSERT INTO document_qr_verifications(token_hash,owner_user_id,business_id,business_name,document_type,document_id,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,?)")
+      .bind(tokenHash, userId, document.businessId, document.businessName, document.documentType, document.documentId, document.documentNumber, document.issueDate, document.totalAmount, document.currencyCode, document.documentStatus, expiresAtMillis, now)
   ]);
   return {
     status: 201,
@@ -345,7 +347,7 @@ export async function verifyDocumentVerification(env, token, clientIp, now = Dat
   }
   const tokenHash = await sha256Hex(token.toLowerCase());
   const row = await env.DB.prepare(
-    "SELECT business_id,document_type,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms FROM document_qr_verifications WHERE token_hash=?"
+    "SELECT business_id,business_name,document_type,document_number,issue_date,total_amount,currency_code,document_status,expires_at_ms,revoked_at_ms FROM document_qr_verifications WHERE token_hash=?"
   ).bind(tokenHash).first();
   if (!row || row.revoked_at_ms != null || Number(row.expires_at_ms) <= now) {
     return { status: 404, body: { ok: false, verified: false, error: "Verification record not found or no longer valid." } };
@@ -357,6 +359,7 @@ export async function verifyDocumentVerification(env, token, clientIp, now = Dat
       verified: true,
       document: {
         businessId: row.business_id,
+        businessName: row.business_name,
         documentType: row.document_type,
         documentNumber: row.document_number,
         issueDate: row.issue_date,
@@ -365,7 +368,9 @@ export async function verifyDocumentVerification(env, token, clientIp, now = Dat
         documentStatus: row.document_status
       },
       verifiedAtMillis: now,
-      expiresAtMillis: Number(row.expires_at_ms)
+      expiresAtMillis: Number(row.expires_at_ms),
+      verificationScope: "REGISTERED_CLOUD_RECORD",
+      verificationNote: "These details match the BizFlow cloud record at QR registration time. This check does not independently certify payment settlement, delivery, or legal validity."
     }
   };
 }
