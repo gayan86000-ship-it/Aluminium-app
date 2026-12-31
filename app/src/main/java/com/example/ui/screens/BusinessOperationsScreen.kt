@@ -638,10 +638,10 @@ fun BusinessOperationsScreen(
                             OutlinedButton(onClick = { poLines.add(PurchaseOrderDraftLine()) }) { Text("+ " + localizedUiText("Add item")) }
                             OpsField(poDiscount, { poDiscount = it }, "Discount", true)
                             OpsField(poTax, { poTax = it }, localizedUiText("Tax"), true)
-                            Text("Subtotal: " + Formatters.formatCurrency(subtotalPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
-                            Text("Discount: " + Formatters.formatCurrency(discountPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
-                            Text("Tax: " + Formatters.formatCurrency(taxPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
-                            Text("Order total: " + Formatters.formatCurrency(subtotalPreview - discountPreview + taxPreview, currencyCode), fontWeight = FontWeight.SemiBold)
+                            Text(localizedUiText("Subtotal") + ": " + Formatters.formatCurrency(subtotalPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text(localizedUiText("Discount") + ": " + Formatters.formatCurrency(discountPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text(localizedUiText("Tax") + ": " + Formatters.formatCurrency(taxPreview, currencyCode), style = MaterialTheme.typography.bodySmall)
+                            Text(localizedUiText("Total") + ": " + Formatters.formatCurrency(subtotalPreview - discountPreview + taxPreview, currencyCode), fontWeight = FontWeight.SemiBold)
                             Text("Supplier")
                             var poSupplierMenu by remember { mutableStateOf(false) }
                             OutlinedButton(onClick = { poSupplierMenu = true }) { Text(suppliers.firstOrNull { it.id == supplierId }?.name ?: "Choose supplier") }
