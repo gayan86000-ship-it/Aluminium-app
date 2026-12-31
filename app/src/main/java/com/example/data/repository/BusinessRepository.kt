@@ -12,6 +12,11 @@ import com.example.data.local.AssetEntity
 import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
+import com.example.data.local.BankAccountEntity
+import com.example.data.local.BankLedgerTransactionEntity
+import com.example.data.local.BankLedgerDirection
+import com.example.data.local.BankStatementLineEntity
+import com.example.data.local.BankReconciliationEntity
 import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InventoryItemEntity
 import com.example.data.local.SupplierEntity
@@ -901,6 +906,109 @@ class BusinessRepository(
         }
     }
 
+
+    // --- Bank account ledger and statement reconciliation ---
+    val allBankAccounts: Flow<List<BankAccountEntity>> =
+        preferences.preferencesFlow.flatMapLatest { db.bankLedgerDao().observeAccounts(it.activeBusinessId) }
+
+    suspend fun saveBankAccount(account: BankAccountEntity): Result<Long> = runCatching {
+        require(account.bankName.isNotBlank() && account.accountName.isNotBlank()) { "Bank and account names are required." }
+        require(account.currencyCode in setOf("LKR", "USD", "INR")) { "Unsupported bank account currency." }
+        require(account.openingBalance.isFinite()) { "Opening balance must be a valid amount." }
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val now = System.currentTimeMillis()
+        val dao = db.bankLedgerDao()
+        val prepared = account.copy(
+            businessId = activeId,
+            bankName = account.bankName.trim(),
+            accountName = account.accountName.trim(),
+            maskedAccountNumber = account.maskedAccountNumber.trim(),
+            branch = account.branch.trim(),
+            openingBalance = Formatters.roundCurrency(account.openingBalance),
+            updatedAt = now
+        )
+        if (prepared.id == 0L) dao.insertAccount(prepared) else {
+            dao.getAccount(prepared.id, activeId) ?: error("Bank account not found for the active business.")
+            dao.updateAccount(prepared)
+            prepared.id
+        }
+    }
+
+    suspend fun recordBankTransaction(transaction: BankLedgerTransactionEntity): Result<Long> = runCatching {
+        require(transaction.direction in setOf(BankLedgerDirection.CREDIT, BankLedgerDirection.DEBIT)) { "Invalid bank transaction direction." }
+        require(transaction.amount.isFinite() && transaction.amount > 0.0) { "Bank transaction amount must be positive and valid." }
+        require(transaction.description.isNotBlank()) { "Bank transaction description is required." }
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val dao = db.bankLedgerDao()
+        val account = dao.getAccount(transaction.bankAccountId, activeId)
+            ?: error("Bank account does not belong to the active business.")
+        require(account.isActive) { "This bank account is inactive." }
+        dao.insertTransaction(transaction.copy(
+            businessId = activeId,
+            amount = Formatters.roundCurrency(transaction.amount),
+            reference = transaction.reference.trim(),
+            description = transaction.description.trim()
+        ))
+    }
+
+    suspend fun importBankStatementLines(accountId: Long, lines: List<BankStatementLineEntity>): Result<Int> = runCatching {
+        require(lines.isNotEmpty()) { "The statement has no transaction rows." }
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val dao = db.bankLedgerDao()
+        dao.getAccount(accountId, activeId) ?: error("Bank account not found for the active business.")
+        val normalized = lines.map { line ->
+            require(line.externalLineKey.isNotBlank() && line.description.isNotBlank()) { "Every statement row needs a description and unique row key." }
+            require(line.debit.isFinite() && line.credit.isFinite() && line.debit >= 0.0 && line.credit >= 0.0) { "Statement amounts must be valid non-negative values." }
+            require((line.debit > 0.0) xor (line.credit > 0.0)) { "Each statement row must contain either a debit or a credit, not both." }
+            line.copy(id = 0, businessId = activeId, bankAccountId = accountId, externalLineKey = line.externalLineKey.trim())
+        }
+        require(normalized.map { it.externalLineKey }.distinct().size == normalized.size) { "Duplicate row keys found in this statement." }
+        dao.insertStatementLines(normalized)
+        normalized.size
+    }
+
+    suspend fun matchBankStatementLine(lineId: Long, transactionId: Long): Result<Unit> = runCatching {
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val dao = db.bankLedgerDao()
+        val lines = dao.getStatementLines(activeId, dao.getAccounts(activeId).firstOrNull()?.id ?: -1L)
+        val line = lines.firstOrNull { it.id == lineId } ?: error("Statement row not found for the active business.")
+        val tx = dao.getTransaction(transactionId, activeId, line.bankAccountId)
+            ?: error("Bank transaction does not belong to the same business and account.")
+        val statementAmount = if (line.credit > 0.0) line.credit else line.debit
+        val expectedDirection = if (line.credit > 0.0) BankLedgerDirection.CREDIT else BankLedgerDirection.DEBIT
+        require(tx.direction == expectedDirection && kotlin.math.abs(tx.amount - statementAmount) < 0.005) {
+            "Statement row and ledger transaction amounts or directions do not match."
+        }
+        dao.updateStatementLine(line.copy(matchedBankTransactionId = transactionId))
+    }
+
+    suspend fun createBankReconciliation(accountId: Long, statementEndMillis: Long, statementClosingBalance: Double): Result<Long> = runCatching {
+        require(statementClosingBalance.isFinite()) { "Statement closing balance must be valid." }
+        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        val dao = db.bankLedgerDao()
+        val account = dao.getAccount(accountId, activeId) ?: error("Bank account not found for the active business.")
+        val transactions = dao.getTransactionsUntil(activeId, accountId, statementEndMillis)
+        val bookBalance = Formatters.roundCurrency(account.openingBalance + transactions.sumOf {
+            if (it.direction == BankLedgerDirection.CREDIT) it.amount else -it.amount
+        })
+        val statementBalance = Formatters.roundCurrency(statementClosingBalance)
+        val difference = Formatters.roundCurrency(statementBalance - bookBalance)
+        val unmatched = dao.getStatementLines(activeId, accountId).filter {
+            it.transactionDateMillis <= statementEndMillis && it.matchedBankTransactionId == null
+        }
+        require(unmatched.isEmpty()) { "Match or review every imported statement row before closing reconciliation." }
+        val closed = kotlin.math.abs(difference) < 0.005
+        dao.insertReconciliation(BankReconciliationEntity(
+            businessId = activeId,
+            bankAccountId = account.id,
+            statementEndMillis = statementEndMillis,
+            statementClosingBalance = statementBalance,
+            bookBalance = bookBalance,
+            difference = difference,
+            status = if (closed) "CLOSED" else "OPEN",
+            completedAtMillis = if (closed) System.currentTimeMillis() else null
+        ))
+    }
 
     // --- Inventory, projects, suppliers, purchases and reminders ---
     val allInventoryItems: Flow<List<InventoryItemEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryForBusiness(it.activeBusinessId) }
