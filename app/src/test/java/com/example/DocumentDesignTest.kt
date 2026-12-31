@@ -42,6 +42,13 @@ class DocumentDesignTest {
     }
 
     @Test
+    fun darkDocumentSurfaceIsRejectedForDarkBodyText() {
+        val unreadableSurface = DocumentDesign(surfaceColor = 0xFF202020.toInt())
+        assertFalse(unreadableSurface.hasReadableContrast())
+        assertEquals(DocumentDesign.Default, DocumentDesign.decode(unreadableSurface.encode()))
+    }
+
+    @Test
     fun paleColorsAreRejectedForWhiteDocumentText() {
         val lowContrast = DocumentDesign(
             headerColor = 0xFFEFEFEF.toInt(),
