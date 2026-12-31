@@ -80,12 +80,23 @@ All account and child references must be tenant-scoped. Account currency must ma
 5. Test forged, expired, revoked, cross-business and copied-token cases.
 6. Only then enable QR in production document exports.
 
-### Current verification evidence
+### Server-side implementation status (staging source only)
 
-- Source branch head: `2037b2ffc61d93d83952230d524a7d97b27eb2a1`.
-- Validation workflow run `52920629935`: success.
-- Android APK workflow run `52920630362`: success; artifact `BizFlow-APK` (artifact ID `18311910992`).
-- These CI results do not replace physical-device testing, Play compliance review or production endpoint verification.
+- Added authenticated `POST /documents/verification` to register an Invoice, Quotation or Purchase Order in the BizFlow account's verification registry. Only finalized statuses are accepted.
+- The API generates a 256-bit random opaque token; only its SHA-256 hash is stored in D1. The raw token is returned once as a `/verify/{token}` URL.
+- Added public `GET /verify/{token}` returning only business ID, document type/number, issue date, total, currency and registered document status. It never returns the owner user ID, token hash, customer data, line items or payment details.
+- Added authenticated `POST /documents/verification/revoke`, automatic revocation when a replacement token is issued for the same owner/business/document, a two-year expiry, and a 30-request-per-IP-hash-per-minute limit.
+- Added additive D1 migration `cloudflare/migrations/0010_document_qr_verification.sql` and automated security tests for invalid/draft documents, opaque token storage, minimal public disclosure, reissue revocation, owner-scoped revocation, expiry and rate limiting.
+- The code and migration are committed to `feature/multi-business-system`; CI is configured to run the new test file. No Worker deployment or remote D1 migration has been performed. Production Worker source and Android document templates are not yet integrated. Do not emit or display QR codes in released documents until the staging migration is applied, staging deployment and live endpoint checks pass, and the Android document flow is integrated.
+
+### Remaining verification evidence
+
+- Run the GitHub validation workflow after the QR commits and inspect the `document-qr.test.js` results.
+- Apply migration 0010 to the isolated BizFlow staging D1 database and deploy only the staging Worker after explicit staging-deployment authorization.
+- Exercise the live staging endpoints, including forged, expired, revoked, cross-owner and rate-limit cases.
+- Integrate QR issuance and display into Android Invoice, Quotation and Purchase Order templates; retain a clear unavailable state until the endpoint is live.
+- Apply migration and equivalent implementation to production only after review and separate production rollout authorization.
+- CI does not replace physical-device testing, Play compliance review or production endpoint verification.
 
 ## Non-goals
 
