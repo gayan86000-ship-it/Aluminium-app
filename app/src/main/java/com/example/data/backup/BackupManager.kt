@@ -334,7 +334,7 @@ class BackupManager(
             })
             put("inventoryItems", JSONArray().apply {
                 inventory.forEach { x -> put(JSONObject().apply {
-                    put("id", x.id); put("businessId", x.businessId); put("sku", x.sku); put("name", x.name); put("category", x.category)
+                    put("id", x.id); put("businessId", x.businessId); put("sku", x.sku); put("barcode", x.barcode); put("name", x.name); put("category", x.category)
                     put("unit", x.unit); put("quantityOnHand", x.quantityOnHand); put("reorderLevel", x.reorderLevel)
                     put("averageCost", x.averageCost); put("salePrice", x.salePrice); put("notes", x.notes)
                     put("createdAt", x.createdAt); put("updatedAt", x.updatedAt)
@@ -716,7 +716,7 @@ class BackupManager(
                     SupplierEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), name=o.optString("name"), phone=o.optString("phone"), whatsapp=o.optString("whatsapp"), address=o.optString("address"), email=o.optString("email"), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val inventory = parseArray(root.optJSONArray("inventoryItems") ?: JSONArray()) { o ->
-                    InventoryItemEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), sku=o.optString("sku"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                    InventoryItemEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), sku=o.optString("sku"), barcode=o.optString("barcode"), name=o.optString("name"), category=o.optString("category", "General"), unit=o.optString("unit", "pcs"), quantityOnHand=o.optDouble("quantityOnHand", 0.0), reorderLevel=o.optDouble("reorderLevel", 0.0), averageCost=o.optDouble("averageCost", 0.0), salePrice=o.optDouble("salePrice", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
                 }
                 val projects = parseArray(root.optJSONArray("projects") ?: JSONArray()) { o ->
                     ProjectEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), projectCode=o.optString("projectCode"), name=o.optString("name"), customerId=if(o.isNull("customerId")) null else o.optLong("customerId"), customerName=o.optString("customerName"), location=o.optString("location"), startDateMillis=o.optLong("startDateMillis"), dueDateMillis=if(o.isNull("dueDateMillis")) null else o.optLong("dueDateMillis"), completedDateMillis=if(o.isNull("completedDateMillis")) null else o.optLong("completedDateMillis"), status=o.optString("status", "PENDING"), quotedAmount=o.optDouble("quotedAmount", 0.0), notes=o.optString("notes"), createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
