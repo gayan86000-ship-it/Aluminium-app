@@ -306,6 +306,10 @@ private val sinhalaExtended = mapOf(
     "Close scanner" to "ස්කෑනරය වසන්න",
     "Scan barcode with camera" to "කැමරාවෙන් බාර්කෝඩ් ස්කෑන් කරන්න",
     "Barcode" to "බාර්කෝඩ් අංකය",
+    "Scan to find" to "ස්කෑන් කර සොයන්න",
+    "Clear scan" to "ස්කෑන් සෙවීම ඉවත් කරන්න",
+    "No stock item matches this barcode or SKU. You can add it as a new item." to "මෙම බාර්කෝඩ් හෝ SKU අංකයට ගැළපෙන තොග අයිතමයක් නැත. මෙය නව අයිතමයක් ලෙස එක් කළ හැක.",
+    "No stock items yet. Add aluminium, glass, accessories and other materials." to "තවම තොග අයිතම නැත. ඇලුමිනියම්, වීදුරු, උපාංග සහ වෙනත් ද්‍රව්‍ය එක් කරන්න.",
 )
 
 private val tamilExtended = mapOf(
@@ -518,6 +522,10 @@ private val tamilExtended = mapOf(
     "Close scanner" to "ஸ்கேனரை மூடு",
     "Scan barcode with camera" to "கேமரா மூலம் பார்கோடை ஸ்கேன் செய்",
     "Barcode" to "பார்கோடு",
+    "Scan to find" to "ஸ்கேன் செய்து தேடு",
+    "Clear scan" to "ஸ்கேன் வடிகட்டியை நீக்கு",
+    "No stock item matches this barcode or SKU. You can add it as a new item." to "இந்த பார்கோடு அல்லது SKU-க்கு பொருந்தும் சரக்கு உருப்படி இல்லை. இதை புதிய உருப்படியாகச் சேர்க்கலாம்.",
+    "No stock items yet. Add aluminium, glass, accessories and other materials." to "இன்னும் சரக்கு உருப்படிகள் இல்லை. அலுமினியம், கண்ணாடி, உபகரணங்கள் மற்றும் பிற பொருட்களைச் சேர்க்கவும்.",
 )
 
 @Composable
