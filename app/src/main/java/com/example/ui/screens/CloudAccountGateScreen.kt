@@ -44,9 +44,13 @@ fun CloudAccountGateScreen(
     onLanguageChange: (String) -> Unit,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String) -> Unit,
+    onRequestPasswordRecovery: (String) -> Unit,
+    onConfirmPasswordRecovery: (String, String, String) -> Unit,
     onContinueOffline: () -> Unit
 ) {
     var registering by remember { mutableStateOf(true) }
+    var recovering by remember { mutableStateOf(false) }
+    var recoveryCode by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -59,8 +63,11 @@ fun CloudAccountGateScreen(
 
     val validUsername = username.trim().matches(Regex("[A-Za-z0-9_.-]{4,32}"))
     val validPassword = password.length >= 12
-    val canSubmit = !busy && validUsername && password.isNotEmpty() &&
-        (!registering || (validPassword && password == confirmPassword))
+    val canSubmit = !busy && validUsername && if (recovering) {
+        validPassword && recoveryCode.length == 6
+    } else {
+        password.isNotEmpty() && (!registering || (validPassword && password == confirmPassword))
+    }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -103,14 +110,20 @@ fun CloudAccountGateScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        if (registering) label("Create your account", "ගිණුමක් සාදන්න", "கணக்கை உருவாக்கவும்")
-                        else label("Welcome back", "නැවතත් සාදරයෙන් පිළිගනිමු", "மீண்டும் வரவேற்கிறோம்"),
+                        when {
+                            recovering -> label("Reset password", "මුරපදය නැවත සකසන්න", "கடவுச்சொல்லை மீட்டமைக்கவும்")
+                            registering -> label("Create your account", "ගිණුමක් සාදන්න", "கணக்கை உருவாக்கவும்")
+                            else -> label("Welcome back", "නැවතත් සාදරයෙන් පිළිගනිමු", "மீண்டும் வரவேற்கிறோம்")
+                        },
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        if (registering) label("Choose a username and a strong password.", "පරිශීලක නාමයක් සහ ශක්තිමත් මුරපදයක් තෝරන්න.", "பயனர் பெயர் மற்றும் வலுவான கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்.")
-                        else label("Sign in to sync and protect your BizFlow workspace.", "දත්ත සමමුහුර්ත කිරීමට සහ ආරක්ෂා කිරීමට පිවිසෙන්න.", "தரவை ஒத்திசைத்து பாதுகாக்க உள்நுழையவும்."),
+                        when {
+                            recovering -> label("Enter your username, the code sent to your verified email, and a new password.", "පරිශීලක නාමය, තහවුරු කළ විද්‍යුත් තැපෑලට ලැබුණු කේතය සහ නව මුරපදය ඇතුළත් කරන්න.", "பயனர் பெயர், சரிபார்க்கப்பட்ட மின்னஞ்சலுக்கு வந்த குறியீடு மற்றும் புதிய கடவுச்சொல்லை உள்ளிடவும்.")
+                            registering -> label("Choose a username and a strong password.", "පරිශීලක නාමයක් සහ ශක්තිමත් මුරපදයක් තෝරන්න.", "பயனர் பெயர் மற்றும் வலுவான கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்.")
+                            else -> label("Sign in to sync and protect your BizFlow workspace.", "දත්ත සමමුහුර්ත කිරීමට සහ ආරක්ෂා කිරීමට පිවිසෙන්න.", "தரவை ஒத்திசைத்து பாதுகாக்க உள்நுழையவும்.")
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -122,12 +135,22 @@ fun CloudAccountGateScreen(
                         label = { Text(label("Username", "පරිශීලක නාමය", "பயனர் பெயர்")) },
                         supportingText = { Text(label("4–32 letters, numbers, dot, dash or underscore", "අකුරු/ඉලක්කම් 4–32ක්", "4–32 எழுத்துகள் அல்லது எண்கள்")) }
                     )
+                    if (recovering) {
+                        OutlinedTextField(
+                            value = recoveryCode,
+                            onValueChange = { recoveryCode = it.filter(Char::isDigit).take(6) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(label("6-digit recovery code", "අංක 6ක ප්‍රතිසාධන කේතය", "6 இலக்க மீட்பு குறியீடு")) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                    }
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it.take(128) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(label("Password", "මුරපදය", "கடவுச்சொல்")) },
+                        label = { Text(if (recovering) label("New password", "නව මුරපදය", "புதிய கடவுச்சொல்") else label("Password", "මුරපදය", "கடவுச்சொல்")) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         supportingText = { Text(label("At least 12 characters", "අවම වශයෙන් අක්ෂර 12ක්", "குறைந்தது 12 எழுத்துகள்")) }
@@ -149,8 +172,11 @@ fun CloudAccountGateScreen(
                     }
                     Button(
                         onClick = {
-                            if (registering) onRegister(username.trim(), password)
-                            else onLogin(username.trim(), password)
+                            when {
+                                recovering -> onConfirmPasswordRecovery(username.trim(), recoveryCode, password)
+                                registering -> onRegister(username.trim(), password)
+                                else -> onLogin(username.trim(), password)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = canSubmit
@@ -160,19 +186,42 @@ fun CloudAccountGateScreen(
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(
-                            if (registering) label("Create account", "ගිණුම සාදන්න", "கணக்கை உருவாக்கவும்")
-                            else label("Log in", "පිවිසෙන්න", "உள்நுழையவும்")
+                            when {
+                                recovering -> label("Reset password", "මුරපදය නැවත සකසන්න", "கடவுச்சொல்லை மீட்டமைக்கவும்")
+                                registering -> label("Create account", "ගිණුම සාදන්න", "கணக்கை உருவாக்கவும்")
+                                else -> label("Log in", "පිවිසෙන්න", "உள்நுழையவும்")
+                            }
                         )
                     }
-                    OutlinedButton(
-                        onClick = { registering = !registering },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy
-                    ) {
-                        Text(
-                            if (registering) label("I already have an account", "මට දැනටමත් ගිණුමක් ඇත", "எனக்கு ஏற்கனவே கணக்கு உள்ளது")
-                            else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිංචි වන්න", "புதியவரா? பதிவு செய்யவும்")
-                        )
+                    if (recovering) {
+                        TextButton(
+                            onClick = { recovering = false; registering = false; recoveryCode = ""; password = "" },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(label("Back to login", "පිවිසුමට ආපසු", "உள்நுழைவுக்குத் திரும்பு")) }
+                        OutlinedButton(
+                            onClick = { onRequestPasswordRecovery(username.trim()) },
+                            enabled = !busy && validUsername,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(label("Send a new recovery code", "නව ප්‍රතිසාධන කේතයක් යවන්න", "புதிய மீட்பு குறியீட்டை அனுப்பவும்")) }
+                    } else {
+                        if (!registering) {
+                            TextButton(
+                                onClick = { recovering = true; recoveryCode = ""; password = "" },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(label("Forgot password?", "මුරපදය අමතකද?", "கடவுச்சொல்லை மறந்துவிட்டீர்களா?")) }
+                        }
+                        OutlinedButton(
+                            onClick = { registering = !registering },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy
+                        ) {
+                            Text(
+                                if (registering) label("I already have an account", "මට දැනටමත් ගිණුමක් ඇත", "எனக்கு ஏற்கனவே கணக்கு உள்ளது")
+                                else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිංචி செய்யவும்", "புதியவரா? பதிவு செய்யவும்")
+                            )
+                        }
                     }
                 }
             }
