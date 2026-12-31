@@ -431,11 +431,21 @@ fun SettingsScreen(
                 DocumentDesignType.QUOTATION -> preferences.quotationDesign
                 DocumentDesignType.REPORT -> preferences.reportDesign
             }
-            var headerHex by remember(selectedType, current.headerColor) { mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.headerColor)) }
-            var accentHex by remember(selectedType, current.accentColor) { mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.accentColor)) }
-            var template by remember(selectedType, current.template) { mutableStateOf(current.template) }
-            var fontScale by remember(selectedType, current.fontScale) { mutableStateOf(current.fontScale) }
-            var compact by remember(selectedType, current.compact) { mutableStateOf(current.compact) }
+            var headerHex by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.headerColor))
+            }
+            var accentHex by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf("#%06X".format(Locale.US, 0xFFFFFF and current.accentColor))
+            }
+            var template by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf(current.template)
+            }
+            var fontScale by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf(current.fontScale)
+            }
+            var compact by remember(selectedType, current.headerColor, current.accentColor, current.template, current.fontScale, current.compact) {
+                mutableStateOf(current.compact)
+            }
             val header = runCatching { android.graphics.Color.parseColor(headerHex) }.getOrDefault(current.headerColor)
             val accent = runCatching { android.graphics.Color.parseColor(accentHex) }.getOrDefault(current.accentColor)
             val palette = listOf(
