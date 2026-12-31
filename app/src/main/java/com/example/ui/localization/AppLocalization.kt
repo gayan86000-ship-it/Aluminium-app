@@ -402,6 +402,8 @@ private val sinhalaExtended = mapOf(
     "Bank loans and other amounts payable" to "බැංකු ණය සහ ගෙවිය යුතු වෙනත් මුදල්",
     "Owner Capital" to "හිමිකරුගේ ප්‍රාග්ධනය",
     "Owner investment and opening capital" to "හිමිකරුගේ ආයෝජනය සහ ආරම්භක ප්‍රාග්ධනය",
+    "Undo match" to "ගැළපීම අවලංගු කරන්න",
+    "Bank and Finance records stay separate. No bank transaction is automatically posted to Finance. Import or enter records, then manually match statement rows and confirm reconciliation yourself." to "බැංකු සහ මූල්‍ය වාර්තා වෙන වෙනම පවතී. බැංකු ගනුදෙනු ස්වයංක්‍රීයව මූල්‍යයට ඇතුළත් නොවේ. වාර්තා ඇතුළත් කර, ප්‍රකාශන පේළි අතින් ගළපා, ඔබ විසින්ම තහවුරු කරන්න.",
 )
  
 private val tamilExtended = mapOf(
@@ -710,6 +712,8 @@ private val tamilExtended = mapOf(
     "Bank loans and other amounts payable" to "வங்கிக் கடன்கள் மற்றும் செலுத்த வேண்டிய பிற தொகைகள்",
     "Owner Capital" to "உரிமையாளர் மூலதனம்",
     "Owner investment and opening capital" to "உரிமையாளர் முதலீடு மற்றும் தொடக்க மூலதனம்",
+    "Undo match" to "பொருத்தத்தை நீக்கு",
+    "Bank and Finance records stay separate. No bank transaction is automatically posted to Finance. Import or enter records, then manually match statement rows and confirm reconciliation yourself." to "வங்கி மற்றும் நிதிப் பதிவுகள் தனித்தனியாக இருக்கும். வங்கி பரிவர்த்தனைகள் தானாக நிதியில் பதிவு செய்யப்படாது. பதிவுகளை இறக்குமதி செய்யவும் அல்லது உள்ளிடவும்; அறிக்கை வரிகளை கைமுறையாகப் பொருத்தி நீங்களே உறுதிப்படுத்தவும்.",
 )
 
 @Composable
