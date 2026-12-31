@@ -462,14 +462,13 @@ export default {
         const ipHash = await sha256Hex(request.headers.get("CF-Connecting-IP") || "unknown");
         await env.DB.prepare("DELETE FROM account_recovery_attempts WHERE attempted_at_ms<?")
           .bind(now - 60 * 60 * 1000).run();
-        const recent = await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM account_recovery_attempts WHERE ip_hash=? AND attempted_at_ms>=?"
-        ).bind(ipHash, now - 60 * 60 * 1000).first();
-        if (Number(recent?.n || 0) >= 5) {
+        const throttle = await env.DB.prepare(
+          "INSERT INTO account_recovery_attempts(ip_hash,attempted_at_ms) " +
+          "SELECT ?,? WHERE (SELECT COUNT(*) FROM account_recovery_attempts WHERE ip_hash=? AND attempted_at_ms>=?) < 5"
+        ).bind(ipHash, now, ipHash, now - 60 * 60 * 1000).run();
+        if (Number(throttle.meta?.changes || 0) === 0) {
           return json({ ok: false, error: "Too many recovery requests. Please try again later." }, 429);
         }
-        await env.DB.prepare("INSERT INTO account_recovery_attempts(ip_hash,attempted_at_ms) VALUES(?,?)")
-          .bind(ipHash, now).run();
         const account = await env.DB.prepare(
           "SELECT id,email,email_verified_at_ms FROM app_users WHERE lower(username)=lower(?)"
         ).bind(username).first();
