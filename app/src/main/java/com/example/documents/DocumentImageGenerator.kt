@@ -407,6 +407,54 @@ class DocumentImageGenerator(private val context: Context) {
         }
     }
 
+    suspend fun generatePurchaseOrderJpg(
+        order: PurchaseOrderEntity,
+        items: List<PurchaseOrderItemEntity>,
+        profile: BusinessProfileEntity,
+        verificationUrl: String? = null
+    ): File = withContext(Dispatchers.IO) {
+        val contentHeight = 360 + items.size.coerceAtMost(40) * 58
+        val totalHeight = contentHeight + if (verificationUrl.isNullOrBlank()) 90 else 330
+        val bitmap = Bitmap.createBitmap(IMG_WIDTH, totalHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val logo = loadLogoBitmap(profile.logoPath)
+        var y = drawHeader(canvas, profile, logo, "PURCHASE ORDER") + 34f
+        canvas.drawText("Order No: ${order.orderNumber}", PAD_X, y + 28f, textPaint(25f, COLOR_NAVY, bold = true))
+        canvas.drawText("Date: ${Formatters.formatDate(order.orderDateMillis)}", PAD_X + 520f, y + 28f, textPaint(20f, COLOR_TEXT))
+        y += 64f
+        canvas.drawText("Supplier: ${order.supplierName}", PAD_X, y + 26f, textPaint(22f, COLOR_TEXT, bold = true))
+        canvas.drawText("Status: ${order.status.replace("_", " ")}", PAD_X + 650f, y + 26f, textPaint(20f, COLOR_TEAL, bold = true))
+        y += 56f
+        val headers = listOf("Item / Description", "Qty", "Unit Cost", "Total")
+        val xs = floatArrayOf(PAD_X, PAD_X + 620f, PAD_X + 770f, PAD_X + 970f)
+        canvas.drawRect(PAD_X, y, PAD_X + CONTENT_W, y + 44f, fillPaint(COLOR_NAVY))
+        headers.forEachIndexed { index, label -> canvas.drawText(label, xs[index] + 10f, y + 29f, textPaint(18f, Color.WHITE, bold = true)) }
+        y += 44f
+        items.take(40).forEachIndexed { index, line ->
+            val row = RectF(PAD_X, y, PAD_X + CONTENT_W, y + 54f)
+            if (index % 2 == 0) canvas.drawRoundRect(row, 5f, 5f, fillPaint(COLOR_SURFACE))
+            canvas.drawText(line.description.take(55), xs[0] + 10f, y + 33f, textPaint(18f, COLOR_TEXT))
+            canvas.drawText(Formatters.formatQuantity(line.quantity), xs[1] + 10f, y + 33f, textPaint(18f, COLOR_TEXT))
+            canvas.drawText(Formatters.formatCurrency(line.unitCost, order.currencyCode), xs[2] + 10f, y + 33f, textPaint(17f, COLOR_TEXT))
+            canvas.drawText(Formatters.formatCurrency(line.lineTotal, order.currencyCode), xs[3] + 10f, y + 33f, textPaint(17f, COLOR_TEXT, bold = true))
+            y += 58f
+        }
+        y += 20f
+        val total = Formatters.formatCurrency(order.totalAmount, order.currencyCode)
+        canvas.drawText("TOTAL: $total", PAD_X + CONTENT_W - 320f, y + 32f, textPaint(28f, COLOR_TEAL, bold = true))
+        if (order.notes.isNotBlank()) canvas.drawText("Notes: ${order.notes.take(120)}", PAD_X, y + 75f, textPaint(17f, COLOR_MUTED))
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 250f) }
+        drawBottomFooter(canvas, profile, totalHeight.toFloat())
+        val dir = File(context.cacheDir, "images").apply { mkdirs() }
+        val safeNum = order.orderNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${order.id}" }
+        val outFile = File(dir, "BizFlow_Purchase_Order_$safeNum.jpg")
+        FileOutputStream(outFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        bitmap.recycle()
+        logo?.recycle()
+        outFile
+    }
+
     private fun drawQrBlock(canvas: Canvas, url: String, top: Float) {
         val qr = DocumentQrCode.createBitmap(url, 200)
         val x = IMG_WIDTH - PAD_X - 220f
