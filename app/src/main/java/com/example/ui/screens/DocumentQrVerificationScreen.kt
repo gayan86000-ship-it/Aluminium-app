@@ -87,7 +87,12 @@ fun DocumentQrVerificationScreen(
             result?.let { verification ->
                 Card(colors = CardDefaults.cardColors(containerColor = if (verification.verified) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(if (verification.verified) tr("DOCUMENT VERIFIED", "ලේඛනය සත්‍යාපිතයි", "ஆவணம் சரிபார்க்கப்பட்டது") else tr("NOT VERIFIED", "සත්‍යාපනය කළ නොහැක", "சரிபார்க்கப்படவில்லை")), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (verification.verified) tr("DOCUMENT VERIFIED", "ලේඛනය සත්‍යාපිතයි", "ஆவணம் சரிபார்க்கப்பட்டது")
+                            else tr("NOT VERIFIED", "සත්‍යාපනය කළ නොහැක", "சரிபார்க்கப்படவில்லை"),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         verification.error?.let { Text(it) }
                         verification.businessName?.let { Text(tr("Business: $it", "ව්‍යාපාරය: $it", "வணிகம்: $it")) }
                         verification.documentType?.let { Text(tr("Type: " + it.replace("_", " "), "වර්ගය: " + it.replace("_", " "), "வகை: " + it.replace("_", " "))) }
