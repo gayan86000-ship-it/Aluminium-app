@@ -413,7 +413,7 @@ fun BusinessOperationsScreen(
                                             receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
                                             receiptRejectedQuantity = "0"
                                             receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
-                                        }) { Text(localizedUiText("Receive Goods")) }
+                                        }) { Text(localizedUiText(localizedUiText("Receive Goods"))) }
                                     }
                                     if (order.status == PurchaseOrderStatus.DRAFT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.SENT && goodsReceipts.none { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }) {
                                         TextButton(onClick = { onTransitionPurchaseOrder(order.id, PurchaseOrderStatus.CANCELLED) }) { Text("Cancel") }
@@ -497,13 +497,13 @@ fun BusinessOperationsScreen(
     if (dialog.isNotBlank() && !readOnly) {
         AlertDialog(
             onDismissRequest = { dialog = "" },
-            title = { Text(when(dialog) {
+            title = { Text(localizedUiText(when(dialog) {
                 "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"; "stockadjust" -> "Adjust Stock"
                 "project" -> "New Project"; "supplier" -> "New Supplier"
                 "purchase" -> "Record Purchase"; "purchaseorder" -> "New Purchase Order"; "goodsreceipt" -> "Receive Goods"; "supplierreturn" -> "Supplier Return"
                 "supplierpayment" -> "Record Supplier Payment"; "cost" -> "Add Project Cost"
                 else -> "Add Reminder"
-            }) },
+            })) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (dialog) {
@@ -607,12 +607,12 @@ fun BusinessOperationsScreen(
                             val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
                             val firstLine = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id }
                             Text(localizedUiText("Purchase order") + ": " + order.orderNumber)
-                            Text("Supplier: " + order.supplierName)
+                            Text(localizedUiText("Supplier") + ": " + order.supplierName)
                             if (firstLine != null) {
                                 val alreadyAccepted = goodsReceiptItems.filter { row ->
                                     row.purchaseOrderItemId == firstLine.id && goodsReceipts.any { it.id == row.goodsReceiptId && it.status == GoodsReceiptStatus.POSTED }
                                 }.sumOf { it.acceptedQuantity }
-                                Text("Item: " + firstLine.description)
+                                Text(localizedUiText("Item description") + ": " + firstLine.description)
                                 Text(localizedUiText("Remaining accepted quantity") + ": " + (firstLine.quantity - alreadyAccepted).coerceAtLeast(0.0) + " " + firstLine.unit)
                                 OpsField(receiptAcceptedQuantity, { receiptAcceptedQuantity = it }, localizedUiText("Accepted quantity"), true)
                                 OpsField(receiptRejectedQuantity, { receiptRejectedQuantity = it }, localizedUiText("Rejected quantity"), true)
@@ -621,10 +621,10 @@ fun BusinessOperationsScreen(
                             OpsField(description, { description = it }, "Receiving notes")
                         }
                         "supplierreturn" -> {
-                            Text("Goods receipt")
+                            Text(localizedUiText("Goods Receipts"))
                             var returnReceiptMenu by remember { mutableStateOf(false) }
                             OutlinedButton(onClick = { returnReceiptMenu = true }) {
-                                Text(goodsReceipts.firstOrNull { it.id == selectedGoodsReceiptId }?.receiptNumber ?: "Choose goods receipt")
+                                Text(goodsReceipts.firstOrNull { it.id == selectedGoodsReceiptId }?.receiptNumber ?: localizedUiText("Choose goods receipt"))
                             }
                             DropdownMenu(expanded = returnReceiptMenu, onDismissRequest = { returnReceiptMenu = false }) {
                                 goodsReceipts.filter { it.status == GoodsReceiptStatus.POSTED }.forEach { grn ->
