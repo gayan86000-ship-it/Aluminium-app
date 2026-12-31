@@ -1049,8 +1049,8 @@ class BusinessRepository(
                     "Received and rejected quantities and unit cost must be valid."
                 }
                 val remaining = (orderLine.quantity - (alreadyAccepted[orderLine.id] ?: 0.0)).coerceAtLeast(0.0)
-                require(line.acceptedQuantity <= remaining + 0.0000001) {
-                    "Accepted quantity exceeds the remaining quantity on the purchase order."
+                require(line.acceptedQuantity + line.rejectedQuantity <= remaining + 0.0000001) {
+                    "Total received and rejected quantity exceeds the remaining quantity on the purchase order."
                 }
                 require(line.inventoryItemId == orderLine.inventoryItemId) {
                     "Goods receipt inventory item must match its purchase order line."
