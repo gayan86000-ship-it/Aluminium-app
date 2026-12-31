@@ -66,7 +66,7 @@ All account and child references must be tenant-scoped. Account currency must ma
 - QR should contain a versioned opaque verification URL/token only, e.g. a random high-entropy token or signed compact payload referencing a server-side document record.
 - Verification endpoint must return only minimal public verification fields: business display name, document type/number, issue date, total/currency and current validity/status, subject to owner-approved disclosure.
 - Tokens must be unguessable, revocable, rate-limited and scoped to one document; avoid sequential database IDs as bearer tokens.
-- Sign tokens server-side using a managed secret, rotate keys with key IDs, verify signature and expiry server-side. Never embed signing secrets in the Android APK.
+- For online verification, a cryptographically random 256-bit opaque bearer token is sufficient when only its SHA-256 hash is stored server-side and each token is scoped, revocable, expiring and rate-limited. A signing secret is not needed for this database-backed design; never embed any server secret in the Android APK.
 - If offline QR verification is desired, it needs a separately reviewed public-key signature design and explicit privacy policy; do not improvise.
 - QR creation must not imply that a document is legally verified unless the server verification endpoint is live and returns an authenticated result.
 - Existing PDFs/JPGs must continue to work when QR is unavailable; show a clear "verification unavailable" state rather than a fake code.
@@ -80,23 +80,28 @@ All account and child references must be tenant-scoped. Account currency must ma
 5. Test forged, expired, revoked, cross-business and copied-token cases.
 6. Only then enable QR in production document exports.
 
-### Server-side implementation status (staging source only)
+### Server-side implementation status
 
-- Added authenticated `POST /documents/verification` to register an Invoice, Quotation or Purchase Order in the BizFlow account's verification registry. Only finalized statuses are accepted.
-- The API generates a 256-bit random opaque token; only its SHA-256 hash is stored in D1. The raw token is returned once as a `/verify/{token}` URL.
-- Added public `GET /verify/{token}` returning only business ID, document type/number, issue date, total, currency and registered document status. It never returns the owner user ID, token hash, customer data, line items or payment details.
-- Added authenticated `POST /documents/verification/revoke`, automatic revocation when a replacement token is issued for the same owner/business/document, a two-year expiry, and a 30-request-per-IP-hash-per-minute limit.
-- Added additive D1 migration `cloudflare/migrations/0010_document_qr_verification.sql` and automated security tests for invalid/draft documents, opaque token storage, minimal public disclosure, reissue revocation, owner-scoped revocation, expiry and rate limiting.
-- The code and migration are committed to `feature/multi-business-system`; CI is configured to run the new test file. No Worker deployment or remote D1 migration has been performed. Production Worker source and Android document templates are not yet integrated. Do not emit or display QR codes in released documents until the staging migration is applied, staging deployment and live endpoint checks pass, and the Android document flow is integrated.
+<badge>Staging deployed and live smoke-tested</badge>
 
-### Remaining verification evidence
+- Added authenticated `POST /documents/verification` for Invoice, Quotation and Purchase Order QR registration, plus public `GET /verify/{token}` and authenticated `POST /documents/verification/revoke`.
+- QR issuance loads the signed-in account's `app_data` cloud backup and checks the requested document ID and Business ID against the saved `androidAppBackup`. It derives the document number, date, total, currency and status from that record and rejects mismatches, unknown documents, cross-account references and unapproved purchase orders.
+- The token is 256-bit random. Only its SHA-256 hash is stored in D1; the raw token is returned once as a verification URL. Reissuing a token revokes the previous token for that document. Tokens expire after two years.
+- Public results expose only business name, document type/number, issue date, total, currency and status. They do not expose owner IDs, token hashes, customer details, line items, addresses or payment notes. The result explicitly says it matches the BizFlow cloud record at QR registration time and does not independently certify payment settlement, delivery or legal validity.
+- Added a 30-request-per-IP-hash-per-minute public verification limit; the raw client IP is not stored in the rate-limit table.
+- Added D1 migrations `0010_document_qr_verification.sql` and `0011_document_qr_business_name.sql`. Both have been applied to the isolated `bizflow-erp-staging` D1 database.
+- Deployed to the BizFlow staging Worker `bizflow-erp-staging-api` at `bizflow-erp-staging-api.gayan86000.workers.dev`. Active deployment ID: `447757b7-cce9-4ee7-9cac-18f24aa43761`. The content-only Worker update preserved its existing DB and email-service bindings.
+- Automated tests cover input validation, cloud-record ownership, cross-business rejection, tampered amounts, Invoice/Quotation/Purchase Order registration, opaque token storage, minimal disclosure, reissue revocation, owner-scoped revocation, expiry, rate limiting and HTTP route authentication.
+- GitHub validation run `52936889169`: Worker syntax checks, QR/security unit tests and live staging smoke checks passed. The smoke checks confirmed `/health`, rejection of an unknown public token and a 401 response for unauthenticated QR issuance. Android/Gradle validation in that run was still running when this note was updated.
+- Important scope: the server verifies that submitted document details match the account's synced BizFlow cloud backup. Since the Android client controls what it uploads, this is not a cryptographic proof that the original paper/PDF was never altered before sync.
 
-- Run the GitHub validation workflow after the QR commits and inspect the `document-qr.test.js` results.
-- Apply migration 0010 to the isolated BizFlow staging D1 database and deploy only the staging Worker after explicit staging-deployment authorization.
-- Exercise the live staging endpoints, including forged, expired, revoked, cross-owner and rate-limit cases.
-- Integrate QR issuance and display into Android Invoice, Quotation and Purchase Order templates; retain a clear unavailable state until the endpoint is live.
-- Apply migration and equivalent implementation to production only after review and separate production rollout authorization.
-- CI does not replace physical-device testing, Play compliance review or production endpoint verification.
+### Remaining work before customer-facing QR release
+
+- Integrate the Android app's Invoice, Quotation and Purchase Order templates with authenticated QR issuance, QR rendering and a public verification page. Keep QR hidden/disabled until a real cloud backup exists and the server confirms issuance.
+- Run a live issuance/revocation test using a real staging test account and synced document. The staging D1 currently has no user records, so the live smoke test intentionally covered health, unknown-token and unauthenticated-request paths; document registration was verified in isolated automated tests.
+- Add a clear offline/unavailable state and ensure existing PDF/JPG exports remain usable if the verification service is unreachable.
+- Production Worker deployment and production D1 migration have not been performed. Production rollout requires a separate authorization and review.
+- Physical Android-device testing and Play compliance review remain open.
 
 ## Non-goals
 
