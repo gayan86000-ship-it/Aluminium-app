@@ -229,7 +229,7 @@ class DocumentImageGenerator(private val context: Context) {
             y = rect.bottom + 16f
         }
 
-        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 250f) }
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawQrBlock(canvas, it, totalHeight.toFloat() - 320f) }
         drawBottomFooter(canvas, profile, totalHeight.toFloat())
 
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
