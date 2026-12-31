@@ -294,7 +294,18 @@ private val sinhalaExtended = mapOf(
     "FINANCE" to "මූල්‍ය",
     "INSIGHTS & BACKUPS" to "වාර්තා සහ උපස්ථ",
     "More modules" to "තවත් මොඩියුල",
-    "More" to "තවත්"
+    "More" to "තවත්",
+    "Camera permission required" to "කැමරා අවසරය අවශ්‍යයි",
+    "Allow camera access to scan item barcodes. You can still enter a barcode manually if you prefer." to "භාණ්ඩවල බාර්කෝඩ් ස්කෑන් කිරීමට කැමරා අවසරය ලබා දෙන්න. කැමති නම් බාර්කෝඩ් අංකය අතින් ඇතුළත් කළ හැක.",
+    "Allow camera" to "කැමරාවට අවසර දෙන්න",
+    "Enter manually" to "අතින් ඇතුළත් කරන්න",
+    "Scan item barcode" to "භාණ්ඩ බාර්කෝඩ් ස්කෑන් කරන්න",
+    "Hold the barcode inside the camera frame. You can also enter the code manually." to "බාර්කෝඩ් එක කැමරා රාමුව තුළ තබන්න. අංකය අතින් ඇතුළත් කිරීමටත් හැක.",
+    "Turn torch off" to "ෆ්ලෑෂ් ලයිට් නිවා දමන්න",
+    "Turn torch on" to "ෆ්ලෑෂ් ලයිට් දල්වන්න",
+    "Close scanner" to "ස්කෑනරය වසන්න",
+    "Scan barcode with camera" to "කැමරාවෙන් බාර්කෝඩ් ස්කෑන් කරන්න",
+    "Barcode" to "බාර්කෝඩ් අංකය",
 )
 
 private val tamilExtended = mapOf(
@@ -495,7 +506,18 @@ private val tamilExtended = mapOf(
     "FINANCE" to "நிதி",
     "INSIGHTS & BACKUPS" to "அறிக்கைகள் மற்றும் காப்புப்பிரதிகள்",
     "More modules" to "மேலும் தொகுதிகள்",
-    "More" to "மேலும்"
+    "More" to "மேலும்",
+    "Camera permission required" to "கேமரா அனுமதி தேவை",
+    "Allow camera access to scan item barcodes. You can still enter a barcode manually if you prefer." to "பொருட்களின் பார்கோடுகளை ஸ்கேன் செய்ய கேமரா அணுகலை அனுமதிக்கவும். விரும்பினால் பார்கோடை கைமுறையாக உள்ளிடலாம்.",
+    "Allow camera" to "கேமராவை அனுமதி",
+    "Enter manually" to "கைமுறையாக உள்ளிடு",
+    "Scan item barcode" to "பொருள் பார்கோடை ஸ்கேன் செய்",
+    "Hold the barcode inside the camera frame. You can also enter the code manually." to "பார்கோடை கேமரா சட்டகத்திற்குள் வைத்திருங்கள். குறியீட்டை கைமுறையாகவும் உள்ளிடலாம்.",
+    "Turn torch off" to "ஒளிவிளக்கை அணை",
+    "Turn torch on" to "ஒளிவிளக்கை இயக்கு",
+    "Close scanner" to "ஸ்கேனரை மூடு",
+    "Scan barcode with camera" to "கேமரா மூலம் பார்கோடை ஸ்கேன் செய்",
+    "Barcode" to "பார்கோடு",
 )
 
 @Composable
