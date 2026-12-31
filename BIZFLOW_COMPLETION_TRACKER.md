@@ -226,3 +226,15 @@ No merge, main-branch changes, Production deployment or release.
 - [ ] Live Android installation, account registration/login/session restore, offline continuation, side-by-side app installation and existing Alawala upgrade/data-preservation tests remain outstanding.
 - [ ] Production BizFlow Worker/D1, privacy policy, account deletion/recovery, full tenant-isolation audit, finance posting integration, physical-device tests and Google Play compliance remain release blockers.
 - [ ] No merge to main, production deployment, GitHub release publication or Play Store submission was performed.
+
+
+## 2026-12-31 — Manual Finance/Bank workflow and reversible statement matching
+
+- [x] Confirmed bank ledger entries and Finance transactions remain separate; no bank transaction is automatically posted to Finance.
+- [x] Bank statement rows continue to require explicit user matching before reconciliation can close.
+- [x] Added tenant-scoped undo for a manual bank-statement-to-bank-ledger match; undo only clears the selected statement row's match and does not change either ledger entry.
+- [x] Added UI guidance that Finance/Bank records are separate and reconciliation is user-controlled.
+- [x] Added Sinhala and Tamil translations for the manual matching guidance and Undo match action.
+- [x] Added regression coverage for undoing a manual match and preventing another business from undoing it.
+- [ ] Exact-head Android build and validation are running for commit `fe06646bed0c4c7d181aa6bf5bb47b5465c7945b`.
+- [ ] This implements reversible manual matching in the bank ledger. A separate explicit Finance-transaction-to-bank-transaction matching register is not yet implemented; no automatic Finance posting is enabled.
