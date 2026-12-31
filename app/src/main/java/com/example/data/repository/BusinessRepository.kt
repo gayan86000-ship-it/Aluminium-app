@@ -928,7 +928,10 @@ class BusinessRepository(
             businessId = activeId,
             bankName = account.bankName.trim(),
             accountName = account.accountName.trim(),
-            maskedAccountNumber = account.maskedAccountNumber.trim(),
+            maskedAccountNumber = account.maskedAccountNumber.trim().let { raw ->
+                val digits = raw.filter { it.isDigit() }
+                if (digits.length > 4) "****" + digits.takeLast(4) else raw
+            },
             branch = account.branch.trim(),
             openingBalance = Formatters.roundCurrency(account.openingBalance),
             updatedAt = now
