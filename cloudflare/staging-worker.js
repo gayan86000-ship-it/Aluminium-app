@@ -452,6 +452,91 @@ export default {
 
 
 
+      if (path === "/account/recovery/request" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const username = String(body.username || "").trim();
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username)) {
+          return json({ ok: false, error: "Enter your BizFlow username." }, 400);
+        }
+        const now = Date.now();
+        const ipHash = await sha256Hex(request.headers.get("CF-Connecting-IP") || "unknown");
+        await env.DB.prepare("DELETE FROM account_recovery_attempts WHERE attempted_at_ms<?")
+          .bind(now - 60 * 60 * 1000).run();
+        const recent = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM account_recovery_attempts WHERE ip_hash=? AND attempted_at_ms>=?"
+        ).bind(ipHash, now - 60 * 60 * 1000).first();
+        if (Number(recent?.n || 0) >= 5) {
+          return json({ ok: false, error: "Too many recovery requests. Please try again later." }, 429);
+        }
+        await env.DB.prepare("INSERT INTO account_recovery_attempts(ip_hash,attempted_at_ms) VALUES(?,?)")
+          .bind(ipHash, now).run();
+        const account = await env.DB.prepare(
+          "SELECT id,email,email_verified_at_ms FROM app_users WHERE lower(username)=lower(?)"
+        ).bind(username).first();
+        // Do not reveal whether a username exists or whether it has a verified email.
+        if (!account?.id || !account.email || !account.email_verified_at_ms) {
+          return json({ ok: true, message: "If this account has a verified email, a recovery code will be sent." });
+        }
+        if (!env.BIZFLOW_EMAIL_FROM || (!env.RESEND_API_KEY && !env.EMAIL?.send)) {
+          return json({ ok: false, error: "Password recovery email is not configured. Please contact BizFlow support." }, 503);
+        }
+        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+        const expiresAt = now + 15 * 60 * 1000;
+        await env.DB.prepare(
+          "INSERT INTO account_recovery_codes(user_id,code_hash,expires_at_ms,attempts,created_at_ms) VALUES(?,?,?,0,?) " +
+          "ON CONFLICT(user_id) DO UPDATE SET code_hash=excluded.code_hash,expires_at_ms=excluded.expires_at_ms,attempts=0,created_at_ms=excluded.created_at_ms"
+        ).bind(account.id, await sha256Hex(code), expiresAt, now).run();
+        try {
+          await sendResendEmail(env, {
+            to: [normalizeEmail(account.email)],
+            subject: "BizFlow ERP password recovery",
+            text: "Your BizFlow ERP password recovery code is " + code + ". It expires in 15 minutes. If you did not request this, ignore this email."
+          });
+        } catch {
+          await env.DB.prepare("DELETE FROM account_recovery_codes WHERE user_id=?").bind(account.id).run();
+          return json({ ok: false, error: "The recovery email could not be sent. Please try again later." }, 502);
+        }
+        return json({ ok: true, message: "A recovery code was sent to your verified email address." });
+      }
+
+      if (path === "/account/recovery/confirm" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const username = String(body.username || "").trim();
+        const code = String(body.code || "").trim();
+        const newPassword = String(body.newPassword || "");
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || !/^\\d{6}$/.test(code) || newPassword.length < 12) {
+          return json({ ok: false, error: "Enter your username, six-digit code, and a password of at least 12 characters." }, 400);
+        }
+        const account = await env.DB.prepare(
+          "SELECT u.id,u.username,u.email_verified_at_ms,r.code_hash,r.expires_at_ms,r.attempts " +
+          "FROM app_users u JOIN account_recovery_codes r ON r.user_id=u.id WHERE lower(u.username)=lower(?)"
+        ).bind(username).first();
+        if (!account || !account.email_verified_at_ms) {
+          return json({ ok: false, error: "The recovery code is invalid or expired." }, 400);
+        }
+        if (Number(account.attempts || 0) >= 5) {
+          return json({ ok: false, error: "Too many incorrect codes. Request a new recovery code." }, 429);
+        }
+        if (Date.now() > Number(account.expires_at_ms || 0)) {
+          await env.DB.prepare("DELETE FROM account_recovery_codes WHERE user_id=?").bind(account.id).run();
+          return json({ ok: false, error: "The recovery code has expired. Request a new one." }, 410);
+        }
+        if (!constantTimeHexEqual(await sha256Hex(code), account.code_hash)) {
+          await env.DB.prepare("UPDATE account_recovery_codes SET attempts=attempts+1 WHERE user_id=?").bind(account.id).run();
+          return json({ ok: false, error: "The recovery code is invalid or expired." }, 400);
+        }
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const passwordHashValue = hex(salt) + ":" + await passwordHash(newPassword, salt);
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE app_users SET password_hash=? WHERE id=?").bind(passwordHashValue, account.id),
+          env.DB.prepare("DELETE FROM account_recovery_codes WHERE user_id=?").bind(account.id),
+          env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(account.id),
+          env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(token, account.id)
+        ]);
+        return json({ ok: true, token, username: account.username, message: "Password updated. You are now signed in." });
+      }
+
       const publicVerifyMatch = path.match(/^\/verify\/([a-f0-9]{64})$/i);
       if (publicVerifyMatch && request.method === "GET") {
         const result = await verifyDocumentVerification(
