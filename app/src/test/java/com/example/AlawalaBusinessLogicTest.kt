@@ -78,13 +78,14 @@ class AlawalaBusinessLogicTest {
             BankAccountEntity(
                 bankName = "Example Bank",
                 accountName = "Business Current",
-                maskedAccountNumber = "****1234",
+                maskedAccountNumber = "12345678901234",
                 branch = "Colombo",
                 currencyCode = "LKR",
                 openingBalance = 10000.0,
                 openingBalanceDateMillis = 0L
             )
         ).getOrThrow()
+        assertEquals("****1234", db.bankLedgerDao().getAccount(accountId, 1)?.maskedAccountNumber)
 
         val creditId = repository.recordBankTransaction(
             BankLedgerTransactionEntity(
