@@ -270,3 +270,12 @@ Important: backup export remains all-business by design. The app must communicat
 
 - [x] Added a partial Goods Receipt integration regression test: accepted quantities update stock and weighted average cost, rejected quantities do not increase stock, and PO status advances from PARTIALLY_RECEIVED to RECEIVED after the remaining accepted quantity is posted (`0fddf1046b489eb12ad0c7669b9ad81db121a7e3`).
 - [ ] Exact-head CI for this new test must pass before marking the receiving tests complete.
+
+
+### 2026-12-31 — Multi-line Purchase Order UI
+- [x] Purchase Order creation now supports adding/removing multiple item rows in one order.
+- [x] Each row captures description, unit, quantity, unit cost, optional stock-item link and calculated line total.
+- [x] Order subtotal and final total are calculated across all rows before saving.
+- [ ] Multi-line Goods Receipt and Supplier Return UI remain open; current forms still submit one line per transaction.
+- [ ] Add/extend UI and repository integration tests for multi-line orders, per-line partial receiving, rejected quantities and multi-line supplier returns.
+- Source commit: `09eba563a559bef8faca4372471e1b554747c9ea` (CI pending at time of entry).
