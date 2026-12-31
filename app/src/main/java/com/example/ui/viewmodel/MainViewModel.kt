@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.BuildConfig
 import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
@@ -111,6 +112,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _cloudConnected = MutableStateFlow(false)
     val cloudConnected: StateFlow<Boolean> = _cloudConnected.asStateFlow()
+    private val _cloudSessionReady = MutableStateFlow(false)
+    val cloudSessionReady: StateFlow<Boolean> = _cloudSessionReady.asStateFlow()
 
     private val _subscriptionSnapshot = MutableStateFlow<SubscriptionSnapshot?>(null)
     val subscriptionSnapshot: StateFlow<SubscriptionSnapshot?> = _subscriptionSnapshot.asStateFlow()
@@ -178,6 +181,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                         }
                     }
             }
+            _cloudSessionReady.value = true
         }
         viewModelScope.launch {
             while (true) {
@@ -384,6 +388,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val previousUrl = preferences.value.backendBaseUrl.trimEnd('/')
             val nextUrl = url.trim().trimEnd('/')
+            if (BuildConfig.BIZFLOW_EDITION && !nextUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)) {
+                _statusMessage.value = "BizFlow accounts must use the isolated BizFlow API."
+                return@launch
+            }
             if (nextUrl.isNotBlank() && nextUrl != previousUrl) {
                 val token = cloudSessionStore.readToken()
                 if (!token.isNullOrBlank()) {
@@ -434,6 +442,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isCloudBusy.value = true
             runCatching {
+                if (BuildConfig.BIZFLOW_EDITION) require(preferences.value.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)) {
+                    "BizFlow login is not connected to its isolated API."
+                }
                 val result = container.syncGateway.login(preferences.value.backendBaseUrl, username, password)
                 cloudSessionStore.saveToken(result.token)
                 prefs.setCloudUsername(result.username)
