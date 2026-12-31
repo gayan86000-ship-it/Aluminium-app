@@ -503,7 +503,7 @@ export default {
         const username = String(body.username || "").trim();
         const code = String(body.code || "").trim();
         const newPassword = String(body.newPassword || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || !/^\\d{6}$/.test(code) || newPassword.length < 12) {
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || !/^\d{6}$/.test(code) || newPassword.length < 12) {
           return json({ ok: false, error: "Enter your username, six-digit code, and a password of at least 12 characters." }, 400);
         }
         const account = await env.DB.prepare(
