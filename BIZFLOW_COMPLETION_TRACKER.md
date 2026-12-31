@@ -184,3 +184,32 @@ No merge, main-branch changes, Production deployment or release.
 - [x] Sinhala/Tamil translations added.
 - [ ] CI and upgrade verification pending; physical device validation pending.
 - [ ] Purchase Order lifecycle and Goods Receiving are still not implemented.
+
+
+## 2026-12-31 — Secure document QR Android integration
+
+- [x] Add authenticated QR issuance/revocation and public verification client operations.
+- [x] Add Invoice/Quotation PDF and JPG QR rendering.
+- [x] Add Purchase Order PDF/JPG export and QR share actions.
+- [x] Add in-app camera scanning and public QR verification screen with manual URL fallback.
+- [x] Upload fresh backup before first QR issuance; store the returned verification URL encrypted with Android Keystore and refresh on document revision.
+- [x] Keep offline PDF/JPG export working without QR when cloud services are unavailable.
+- [x] Exclude device-bound cloud session/QR secrets from Android backup/device transfer.
+- [ ] Exact-head Android build and unit tests; staging E2E and physical device scans for Invoice, Quotation and Purchase Order.
+- [ ] Real user-owned staging documents and QR print/scan workflow.
+
+## 2026-12-31 — Account registration and fresh-install safety
+
+- [x] Add cloud account sign-up UI with username/password/confirmation validation.
+- [x] Add production Worker registration endpoint source with PBKDF2 password hash, canonical usernames, IP-based throttling, Free subscription and session creation; registration tests added.
+- [x] Keep self-registration gated to staging until production Worker deployment is separately approved.
+- [x] Keep local offline use available without a cloud account; cloud sync/backup and server QR require a cloud account.
+- [x] Fresh installs now seed a neutral "My Business" profile instead of Alawala Aluminium contact details; existing profiles and Alawala Business ID 1 remain unchanged.
+- [ ] Deploy production registration endpoint only after separate authorization and complete account recovery/deletion paths.
+- [ ] Public Privacy Policy URL, account deletion, password recovery, public signup review and Google Play Data Safety/Billing compliance remain open.
+
+## 2026-12-31 — Full-app audit release blockers
+
+- [ ] Confirm separate BizFlow ERP package/application identity. Current application ID remains the legacy Alawala package; do not change it in place because existing install/update identity must be preserved.
+- [ ] Complete remaining tenant isolation, backup/restore, sync conflict, physical-device, accessibility and report calculation audits recorded in BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md.
+- [ ] Do not merge, deploy production, publish a release or submit to Play until exact-head CI, real-device tests and release/legal gates pass and separate authorization is given.
