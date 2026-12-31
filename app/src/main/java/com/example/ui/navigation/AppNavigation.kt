@@ -639,6 +639,8 @@ fun AppNavigation(
                                 onSavePurchase = peopleFinanceViewModel::savePurchase,
                                 onSavePurchaseOrder = peopleFinanceViewModel::savePurchaseOrder,
                                 onTransitionPurchaseOrder = peopleFinanceViewModel::transitionPurchaseOrder,
+                                onGeneratePurchaseOrderPdf = documentsViewModel::generatePurchaseOrderPdf,
+                                onGeneratePurchaseOrderJpg = documentsViewModel::generatePurchaseOrderJpg,
                                 onPostGoodsReceipt = peopleFinanceViewModel::postGoodsReceipt,
                                 onPostSupplierReturn = peopleFinanceViewModel::postSupplierReturn,
                                 onRecordSupplierPayment = peopleFinanceViewModel::recordSupplierPayment,
