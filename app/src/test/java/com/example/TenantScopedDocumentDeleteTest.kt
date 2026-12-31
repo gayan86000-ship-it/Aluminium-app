@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AlawalaDatabase
+import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.InvoiceEntity
 import com.example.data.local.QuotationEntity
 import kotlinx.coroutines.runBlocking
@@ -49,6 +50,24 @@ class TenantScopedDocumentDeleteTest {
 
         assertNotNull(db.invoiceDao().getInvoiceForBusiness(foreignId, businessId = 2))
         assertNull(db.invoiceDao().getInvoiceForBusiness(foreignId, businessId = 1))
+    }
+
+
+    @Test
+    fun financialPositionDeleteCannotDeleteAnotherBusinessRecord() = runBlocking {
+        val foreignId = db.financialPositionDao().insert(
+            FinancialPositionItemEntity(
+                businessId = 2,
+                type = "CASH",
+                name = "Business B opening balance",
+                amount = 1250.0
+            )
+        )
+
+        db.financialPositionDao().deleteForBusiness(foreignId, businessId = 1)
+
+        assertNotNull(db.financialPositionDao().getItemForBusiness(foreignId, businessId = 2))
+        assertNull(db.financialPositionDao().getItemForBusiness(foreignId, businessId = 1))
     }
 
     @Test
