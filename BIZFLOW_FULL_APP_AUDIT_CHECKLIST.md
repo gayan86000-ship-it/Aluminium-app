@@ -226,3 +226,5 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Existing manual Add Item workflow remains available; scanner dialog retains manual fallback and camera permission handling.
 - [ ] Verify exact-head APK/validation CI, then exercise matching, unmatched, permission-denied, torch and manual fallback on physical Android devices.
 - [ ] Add stock reservation/availability checks and explicit stock posting rules to invoice finalization; this scanner integration only selects an item and does not itself change stock quantities.
+
+- [x] Scanner lifecycle cleanup now reads the latest CameraX provider state when the dialog is disposed, preventing stale-state cleanup from missing `unbindAll()`.
