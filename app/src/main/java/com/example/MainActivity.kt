@@ -9,11 +9,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.screens.PinLockScreen
+import com.example.ui.screens.CloudAccountGateScreen
 import com.example.ui.theme.AlawalaTheme
 import com.example.ui.viewmodel.DocumentsViewModel
 import com.example.ui.viewmodel.MainViewModel
@@ -39,10 +43,32 @@ class MainActivity : ComponentActivity() {
             val profile by mainViewModel.businessProfile.collectAsStateWithLifecycle()
             val isUnlocked by mainViewModel.isUnlocked.collectAsStateWithLifecycle()
             val pinError by mainViewModel.pinError.collectAsStateWithLifecycle()
+            val cloudConnected by mainViewModel.cloudConnected.collectAsStateWithLifecycle()
+            val cloudSessionReady by mainViewModel.cloudSessionReady.collectAsStateWithLifecycle()
+            val cloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
+            val statusMessage by mainViewModel.statusMessage.collectAsStateWithLifecycle()
+            var continueOffline by remember { mutableStateOf(false) }
 
             AlawalaTheme(themeMode = preferences.themeMode) {
                 CompositionLocalProvider(LocalAppLanguage provides preferences.appLanguage) {
-                if (preferences.pinEnabled && !isUnlocked) {
+                if (BuildConfig.BIZFLOW_EDITION && !cloudSessionReady) {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                } else if (BuildConfig.BIZFLOW_EDITION && !cloudConnected && !continueOffline) {
+                    CloudAccountGateScreen(
+                        language = preferences.appLanguage,
+                        busy = cloudBusy,
+                        message = statusMessage,
+                        onLanguageChange = mainViewModel::setAppLanguage,
+                        onLogin = mainViewModel::loginCloudAccount,
+                        onRegister = mainViewModel::registerStagingCloudAccount,
+                        onContinueOffline = { continueOffline = true }
+                    )
+                } else if (preferences.pinEnabled && !isUnlocked) {
                     PinLockScreen(
                         profile = profile,
                         errorMessage = pinError,
