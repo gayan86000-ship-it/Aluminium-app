@@ -108,6 +108,9 @@ interface BankLedgerDao {
     fun observeTransactions(businessId: Int, accountId: Long): Flow<List<BankLedgerTransactionEntity>>
 
     @Query("SELECT * FROM bank_ledger_transactions WHERE businessId = :businessId ORDER BY transactionDateMillis DESC, id DESC")
+    fun observeAllTransactions(businessId: Int): Flow<List<BankLedgerTransactionEntity>>
+
+    @Query("SELECT * FROM bank_ledger_transactions WHERE businessId = :businessId ORDER BY transactionDateMillis DESC, id DESC")
     suspend fun getTransactions(businessId: Int): List<BankLedgerTransactionEntity>
 
     @Query("SELECT * FROM bank_ledger_transactions WHERE businessId = :businessId AND bankAccountId = :accountId AND transactionDateMillis <= :endMillis ORDER BY transactionDateMillis, id")
