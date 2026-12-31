@@ -276,7 +276,8 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Purchase Order creation now supports adding/removing multiple item rows in one order.
 - [x] Each row captures description, unit, quantity, unit cost, optional stock-item link and calculated line total.
 - [x] Order subtotal and final total are calculated across all rows before saving.
-- [ ] Multi-line Goods Receipt and Supplier Return UI remain open; current forms still submit one line per transaction.
+- [x] Goods Receipt UI now displays all remaining Purchase Order lines and supports accepted/rejected quantities and unit cost per line.
+- [ ] Multi-line Supplier Return UI remains open; current form still submits one line per transaction.
 - [x] Add repository regression coverage confirming multi-line Purchase Orders persist all item rows and aggregate totals.
 - [ ] Add UI/integration coverage for per-line partial receiving, rejected quantities and multi-line supplier returns.
 - Source commit: `09eba563a559bef8faca4372471e1b554747c9ea` (CI pending at time of entry).
