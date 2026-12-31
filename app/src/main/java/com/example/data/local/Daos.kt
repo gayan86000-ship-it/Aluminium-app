@@ -120,6 +120,8 @@ interface InvoiceDao {
 
     @Query("DELETE FROM invoices WHERE id = :id")
     suspend fun deleteInvoiceById(id: Long)
+    @Query("DELETE FROM invoices WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteInvoiceForBusiness(id: Long, businessId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<InvoiceItemEntity>)
@@ -192,6 +194,8 @@ interface QuotationDao {
 
     @Query("DELETE FROM quotations WHERE id = :id")
     suspend fun deleteQuotationById(id: Long)
+    @Query("DELETE FROM quotations WHERE id = :id AND businessId = :businessId")
+    suspend fun deleteQuotationForBusiness(id: Long, businessId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItems(items: List<QuotationItemEntity>)
