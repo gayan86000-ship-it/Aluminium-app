@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.BuildConfig
 import com.example.documents.DocumentDesign
 import com.example.documents.DocumentDesignType
 import com.example.ui.theme.ThemeMode
@@ -21,7 +22,7 @@ data class AppPreferencesState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val pinEnabled: Boolean = false,
     val pinHash: String = "",
-    val backendBaseUrl: String = "https://alawala-aluminium-api.gayan86000.workers.dev",
+    val backendBaseUrl: String = BuildConfig.DEFAULT_BACKEND_URL,
     val cloudUsername: String = "",
     val lastSyncCheckMillis: Long = 0L,
     val lastBackupMillis: Long = 0L,
@@ -57,9 +58,13 @@ class PreferencesManager(private val context: Context) {
             themeMode = theme,
             pinEnabled = prefs[Keys.PIN_ENABLED] ?: false,
             pinHash = prefs[Keys.PIN_HASH] ?: "",
-            backendBaseUrl = prefs[Keys.BACKEND_URL]?.let { saved ->
-                if (saved.contains("alawala-aluminium.gayan86000.workers.dev")) "https://alawala-aluminium-api.gayan86000.workers.dev" else saved
-            } ?: "https://alawala-aluminium-api.gayan86000.workers.dev",
+            backendBaseUrl = if (BuildConfig.BIZFLOW_EDITION) {
+                BuildConfig.DEFAULT_BACKEND_URL
+            } else {
+                prefs[Keys.BACKEND_URL]?.let { saved ->
+                    if (saved.contains("alawala-aluminium.gayan86000.workers.dev")) "https://alawala-aluminium-api.gayan86000.workers.dev" else saved
+                } ?: BuildConfig.DEFAULT_BACKEND_URL
+            },
             cloudUsername = prefs[Keys.CLOUD_USERNAME] ?: "",
             lastSyncCheckMillis = prefs[Keys.LAST_SYNC_CHECK] ?: 0L,
             lastBackupMillis = prefs[Keys.LAST_BACKUP] ?: 0L,
