@@ -159,6 +159,42 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `bank reconciliation keeps non zero differences open and permits correction before close`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val accountId = repository.saveBankAccount(
+            BankAccountEntity(
+                bankName = "Test Bank",
+                accountName = "Savings",
+                currencyCode = "LKR",
+                openingBalance = 500.0,
+                openingBalanceDateMillis = 0L
+            )
+        ).getOrThrow()
+        repository.recordBankTransaction(
+            BankLedgerTransactionEntity(
+                bankAccountId = accountId,
+                transactionDateMillis = 1000L,
+                direction = BankLedgerDirection.CREDIT,
+                amount = 200.0,
+                description = "Deposit"
+            )
+        ).getOrThrow()
+
+        val firstId = repository.createBankReconciliation(accountId, 2000L, 701.0).getOrThrow()
+        val open = db.bankLedgerDao().getReconciliations(1).single()
+        assertEquals(firstId, open.id)
+        assertEquals("OPEN", open.status)
+        assertEquals(1.0, open.difference, 0.001)
+
+        val updatedId = repository.createBankReconciliation(accountId, 2000L, 700.0).getOrThrow()
+        assertEquals(firstId, updatedId)
+        val closed = db.bankLedgerDao().getReconciliations(1).single()
+        assertEquals("CLOSED", closed.status)
+        assertEquals(0.0, closed.difference, 0.001)
+        assertTrue("A closed reconciliation cannot be overwritten", repository.createBankReconciliation(accountId, 2000L, 700.0).isFailure)
+    }
+
+    @Test
     fun `business profile defaults and currency date formatting`() = runBlocking {
         repository.ensureBusinessProfileSeeded()
         val profile = repository.businessProfile.first()
