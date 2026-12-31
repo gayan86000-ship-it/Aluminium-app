@@ -59,6 +59,16 @@ import com.example.util.Formatters
 import com.example.ui.localization.localizedUiText
 import java.time.LocalDate
 
+private data class GoodsReceiptDraftLine(
+    val purchaseOrderItemId: Long,
+    val description: String,
+    val unit: String,
+    val remainingQuantity: Double,
+    val acceptedQuantity: String = "0",
+    val rejectedQuantity: String = "0",
+    val unitCost: String = "0"
+)
+
 private data class PurchaseOrderDraftLine(
     val description: String = "",
     val unit: String = "pcs",
@@ -148,6 +158,7 @@ fun BusinessOperationsScreen(
     var poTax by remember { mutableStateOf("0") }
     var poInventoryId by remember { mutableStateOf<Long?>(null) }
     var selectedPurchaseOrderForReceiving by remember { mutableStateOf<PurchaseOrderEntity?>(null) }
+    val receiptLines = remember { mutableStateListOf<GoodsReceiptDraftLine>() }
     var receiptAcceptedQuantity by remember { mutableStateOf("") }
     var receiptRejectedQuantity by remember { mutableStateOf("0") }
     var receiptUnitCost by remember { mutableStateOf("") }
@@ -167,7 +178,7 @@ fun BusinessOperationsScreen(
         projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
         poLines.clear(); poLines.add(PurchaseOrderDraftLine())
         poDescription = ""; poUnit = "pcs"; poQuantity = "1"; poUnitCost = "0"; poDiscount = "0"; poTax = "0"; poInventoryId = null
-        selectedPurchaseOrderForReceiving = null; receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
+        selectedPurchaseOrderForReceiving = null; receiptLines.clear(); receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
         selectedGoodsReceiptId = null; returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
     }
 
@@ -414,16 +425,20 @@ fun BusinessOperationsScreen(
                                     if (order.status == PurchaseOrderStatus.SENT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.PARTIALLY_RECEIVED) {
                                         TextButton(onClick = {
                                             selectedPurchaseOrderForReceiving = order
-                                            val firstLine = lines.firstOrNull()
-                                            val already = firstLine?.let { accepted[it.id] ?: 0.0 } ?: 0.0
-                                            receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
-                                            receiptRejectedQuantity = "0"
-                                            receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
                                             resetForm("goodsreceipt")
                                             selectedPurchaseOrderForReceiving = order
-                                            receiptAcceptedQuantity = firstLine?.let { (it.quantity - already).coerceAtLeast(0.0).toString() } ?: ""
-                                            receiptRejectedQuantity = "0"
-                                            receiptUnitCost = firstLine?.unitCost?.toString() ?: ""
+                                            receiptLines.clear()
+                                            receiptLines.addAll(lines.map { line ->
+                                                val alreadyReceived = accepted[line.id] ?: 0.0
+                                                GoodsReceiptDraftLine(
+                                                    purchaseOrderItemId = line.id,
+                                                    description = line.description,
+                                                    unit = line.unit,
+                                                    remainingQuantity = (line.quantity - alreadyReceived).coerceAtLeast(0.0),
+                                                    acceptedQuantity = (line.quantity - alreadyReceived).coerceAtLeast(0.0).toString(),
+                                                    unitCost = line.unitCost.toString()
+                                                )
+                                            })
                                         }) { Text(localizedUiText(localizedUiText("Receive Goods"))) }
                                     }
                                     if (order.status == PurchaseOrderStatus.DRAFT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.SENT && goodsReceipts.none { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }) {
@@ -640,19 +655,20 @@ fun BusinessOperationsScreen(
                         }
                         "goodsreceipt" -> {
                             val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
-                            val firstLine = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id }
                             Text(localizedUiText("Purchase order") + ": " + order.orderNumber)
                             Text(localizedUiText("Supplier") + ": " + order.supplierName)
-                            if (firstLine != null) {
-                                val alreadyAccepted = goodsReceiptItems.filter { row ->
-                                    row.purchaseOrderItemId == firstLine.id && goodsReceipts.any { it.id == row.goodsReceiptId && it.status == GoodsReceiptStatus.POSTED }
-                                }.sumOf { it.acceptedQuantity }
-                                Text(localizedUiText("Item description") + ": " + firstLine.description)
-                                Text(localizedUiText("Remaining accepted quantity") + ": " + (firstLine.quantity - alreadyAccepted).coerceAtLeast(0.0) + " " + firstLine.unit)
-                                OpsField(receiptAcceptedQuantity, { receiptAcceptedQuantity = it }, localizedUiText("Accepted quantity"), true)
-                                OpsField(receiptRejectedQuantity, { receiptRejectedQuantity = it }, localizedUiText("Rejected quantity"), true)
-                                OpsField(receiptUnitCost, { receiptUnitCost = it }, "Unit cost", true)
-                            } else Text("This purchase order has no item lines.")
+                            if (receiptLines.isEmpty()) Text("This purchase order has no remaining item lines.")
+                            receiptLines.forEachIndexed { index, line ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(line.description, fontWeight = FontWeight.SemiBold)
+                                        Text(localizedUiText("Remaining accepted quantity") + ": " + line.remainingQuantity + " " + line.unit, style = MaterialTheme.typography.bodySmall)
+                                        OpsField(line.acceptedQuantity, { receiptLines[index] = receiptLines[index].copy(acceptedQuantity = it) }, localizedUiText("Accepted quantity"), true)
+                                        OpsField(line.rejectedQuantity, { receiptLines[index] = receiptLines[index].copy(rejectedQuantity = it) }, localizedUiText("Rejected quantity"), true)
+                                        OpsField(line.unitCost, { receiptLines[index] = receiptLines[index].copy(unitCost = it) }, localizedUiText("Unit cost"), true)
+                                    }
+                                }
+                            }
                             OpsField(description, { description = it }, "Receiving notes")
                         }
                         "supplierreturn" -> {
@@ -790,18 +806,26 @@ fun BusinessOperationsScreen(
                             }
                             "goodsreceipt" -> {
                                 val order = selectedPurchaseOrderForReceiving ?: error("Select a purchase order.")
-                                val line = purchaseOrderItems.firstOrNull { it.purchaseOrderId == order.id } ?: error("Purchase order has no items.")
-                                val acceptedQty = receiptAcceptedQuantity.toDoubleOrNull() ?: error("Enter accepted quantity.")
-                                val rejectedQty = receiptRejectedQuantity.toDoubleOrNull() ?: error("Enter rejected quantity.")
-                                val unitCost = receiptUnitCost.toDoubleOrNull() ?: error("Enter unit cost.")
-                                require(acceptedQty >= 0.0 && rejectedQty >= 0.0 && unitCost >= 0.0 && acceptedQty + rejectedQty > 0.0) { "Enter valid received quantities and unit cost." }
+                                val orderLines = purchaseOrderItems.filter { it.purchaseOrderId == order.id }.associateBy { it.id }
+                                val receiptItems = receiptLines.mapNotNull { draft ->
+                                    val acceptedQty = draft.acceptedQuantity.toDoubleOrNull() ?: error("Enter a valid accepted quantity for ${draft.description}.")
+                                    val rejectedQty = draft.rejectedQuantity.toDoubleOrNull() ?: error("Enter a valid rejected quantity for ${draft.description}.")
+                                    val unitCost = draft.unitCost.toDoubleOrNull() ?: error("Enter a valid unit cost for ${draft.description}.")
+                                    require(acceptedQty.isFinite() && rejectedQty.isFinite() && unitCost.isFinite() && acceptedQty >= 0.0 && rejectedQty >= 0.0 && unitCost >= 0.0) { "Enter valid quantities and cost for every receipt line." }
+                                    require(acceptedQty + rejectedQty <= draft.remainingQuantity + 0.0000001) { "Accepted plus rejected quantity exceeds the remaining order quantity for ${draft.description}." }
+                                    if (acceptedQty + rejectedQty <= 0.0) null else {
+                                        val orderLine = orderLines[draft.purchaseOrderItemId] ?: error("Purchase order item not found.")
+                                        GoodsReceiptItemEntity(
+                                            goodsReceiptId = 0, purchaseOrderItemId = orderLine.id, inventoryItemId = orderLine.inventoryItemId,
+                                            acceptedQuantity = acceptedQty, rejectedQuantity = rejectedQty, unitCost = unitCost,
+                                            rejectionReason = if (rejectedQty > 0.0) description else ""
+                                        )
+                                    }
+                                }
+                                require(receiptItems.isNotEmpty()) { "Enter at least one accepted or rejected quantity." }
                                 onPostGoodsReceipt(
                                     GoodsReceiptEntity(receiptNumber = "", purchaseOrderId = order.id, supplierId = order.supplierId, notes = description),
-                                    listOf(GoodsReceiptItemEntity(
-                                        goodsReceiptId = 0, purchaseOrderItemId = line.id, inventoryItemId = line.inventoryItemId,
-                                        acceptedQuantity = acceptedQty, rejectedQuantity = rejectedQty, unitCost = unitCost,
-                                        rejectionReason = if (rejectedQty > 0.0) description else ""
-                                    ))
+                                    receiptItems
                                 )
                                 selectedPurchaseOrderForReceiving = null
                             }
