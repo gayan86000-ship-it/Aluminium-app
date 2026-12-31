@@ -143,6 +143,12 @@ interface BankLedgerDao {
     @Query("SELECT * FROM bank_reconciliations WHERE businessId = :businessId ORDER BY statementEndMillis DESC")
     suspend fun getReconciliations(businessId: Int): List<BankReconciliationEntity>
 
+    @Query("SELECT * FROM bank_reconciliations WHERE businessId = :businessId AND bankAccountId = :accountId AND statementEndMillis = :endMillis LIMIT 1")
+    suspend fun getReconciliation(businessId: Int, accountId: Long, endMillis: Long): BankReconciliationEntity?
+
+    @Update
+    suspend fun updateReconciliation(reconciliation: BankReconciliationEntity)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertReconciliation(reconciliation: BankReconciliationEntity): Long
 
