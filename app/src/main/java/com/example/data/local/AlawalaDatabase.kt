@@ -30,9 +30,15 @@ import kotlinx.coroutines.launch
         PurchaseItemEntity::class,
         InventoryMovementEntity::class,
         BusinessReminderEntity::class,
-        AssetEntity::class
+        AssetEntity::class,
+        PurchaseOrderEntity::class,
+        PurchaseOrderItemEntity::class,
+        GoodsReceiptEntity::class,
+        GoodsReceiptItemEntity::class,
+        SupplierReturnEntity::class,
+        SupplierReturnItemEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class AlawalaDatabase : RoomDatabase() {
@@ -213,6 +219,48 @@ abstract class AlawalaDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds a separate, auditable purchase-order and receiving workflow without altering legacy purchases. */
+        private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS purchase_orders (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, orderNumber TEXT NOT NULL, supplierId INTEGER, supplierName TEXT NOT NULL, supplierPhone TEXT NOT NULL, orderDateMillis INTEGER NOT NULL, expectedDateMillis INTEGER, status TEXT NOT NULL, currencyCode TEXT NOT NULL, subtotal REAL NOT NULL, discount REAL NOT NULL, tax REAL NOT NULL, totalAmount REAL NOT NULL, notes TEXT NOT NULL, approvedAtMillis INTEGER, sentAtMillis INTEGER, createdAtMillis INTEGER NOT NULL, updatedAtMillis INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_orders_businessId ON purchase_orders(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_orders_supplierId ON purchase_orders(supplierId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_purchase_orders_businessId_orderNumber ON purchase_orders(businessId, orderNumber)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_orders_status ON purchase_orders(status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_orders_orderDateMillis ON purchase_orders(orderDateMillis)")
+
+                db.execSQL("CREATE TABLE IF NOT EXISTS purchase_order_items (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, purchaseOrderId INTEGER NOT NULL, inventoryItemId INTEGER, description TEXT NOT NULL, unit TEXT NOT NULL, quantity REAL NOT NULL, unitCost REAL NOT NULL, lineTotal REAL NOT NULL, FOREIGN KEY(purchaseOrderId) REFERENCES purchase_orders(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_order_items_businessId ON purchase_order_items(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_order_items_purchaseOrderId ON purchase_order_items(purchaseOrderId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_purchase_order_items_inventoryItemId ON purchase_order_items(inventoryItemId)")
+
+                db.execSQL("CREATE TABLE IF NOT EXISTS goods_receipts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, receiptNumber TEXT NOT NULL, purchaseOrderId INTEGER NOT NULL, supplierId INTEGER, receivedAtMillis INTEGER NOT NULL, status TEXT NOT NULL, notes TEXT NOT NULL, createdAtMillis INTEGER NOT NULL, postedAtMillis INTEGER, FOREIGN KEY(purchaseOrderId) REFERENCES purchase_orders(id) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipts_businessId ON goods_receipts(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipts_purchaseOrderId ON goods_receipts(purchaseOrderId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipts_supplierId ON goods_receipts(supplierId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_goods_receipts_businessId_receiptNumber ON goods_receipts(businessId, receiptNumber)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipts_receivedAtMillis ON goods_receipts(receivedAtMillis)")
+
+                db.execSQL("CREATE TABLE IF NOT EXISTS goods_receipt_items (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, goodsReceiptId INTEGER NOT NULL, purchaseOrderItemId INTEGER NOT NULL, inventoryItemId INTEGER, acceptedQuantity REAL NOT NULL, rejectedQuantity REAL NOT NULL, unitCost REAL NOT NULL, rejectionReason TEXT NOT NULL, FOREIGN KEY(goodsReceiptId) REFERENCES goods_receipts(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipt_items_businessId ON goods_receipt_items(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipt_items_goodsReceiptId ON goods_receipt_items(goodsReceiptId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipt_items_purchaseOrderItemId ON goods_receipt_items(purchaseOrderItemId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_goods_receipt_items_inventoryItemId ON goods_receipt_items(inventoryItemId)")
+
+                db.execSQL("CREATE TABLE IF NOT EXISTS supplier_returns (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, returnNumber TEXT NOT NULL, supplierId INTEGER, supplierName TEXT NOT NULL, purchaseOrderId INTEGER, goodsReceiptId INTEGER, returnDateMillis INTEGER NOT NULL, status TEXT NOT NULL, totalAmount REAL NOT NULL, reason TEXT NOT NULL, notes TEXT NOT NULL, createdAtMillis INTEGER NOT NULL, postedAtMillis INTEGER)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_returns_businessId ON supplier_returns(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_returns_supplierId ON supplier_returns(supplierId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_returns_purchaseOrderId ON supplier_returns(purchaseOrderId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_returns_goodsReceiptId ON supplier_returns(goodsReceiptId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_returns_returnDateMillis ON supplier_returns(returnDateMillis)")
+
+                db.execSQL("CREATE TABLE IF NOT EXISTS supplier_return_items (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, businessId INTEGER NOT NULL DEFAULT 1, supplierReturnId INTEGER NOT NULL, inventoryItemId INTEGER, description TEXT NOT NULL, unit TEXT NOT NULL, quantity REAL NOT NULL, unitCost REAL NOT NULL, lineTotal REAL NOT NULL, FOREIGN KEY(supplierReturnId) REFERENCES supplier_returns(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_return_items_businessId ON supplier_return_items(businessId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_return_items_supplierReturnId ON supplier_return_items(supplierReturnId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_supplier_return_items_inventoryItemId ON supplier_return_items(inventoryItemId)")
+            }
+        }
+
         fun create(context: Context): AlawalaDatabase {
             lateinit var instance: AlawalaDatabase
             instance = Room.databaseBuilder(
@@ -228,7 +276,7 @@ abstract class AlawalaDatabase : RoomDatabase() {
                         }
                     }
                 })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build()
             return instance
         }
