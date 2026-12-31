@@ -125,3 +125,17 @@ Current code commits: `4de13a730c6303b93cbc6c9bf657d83eac3699cd` (scoped DAO del
 - [ ] Continue broader read/update/search/export/sync isolation tests and real-device restore round trips.
 
 Current source-level caveat: unscoped all-record DAO reads remain necessary for the all-business backup export; bulk delete-all methods remain for validated full restore. They must stay inaccessible from ordinary active-business workflows. No merge, Production deployment or release.
+
+
+## 2026-12-31 — Barcode scanner and restore regression CI milestone
+
+- [x] CameraX + ML Kit scanner UI implemented with permission rationale, torch support, scan debounce, cleanup and manual fallback.
+- [x] Stock screen supports scanning to create an item and scanning to find an existing item by barcode/SKU; manual entry remains available.
+- [x] Sinhala and Tamil scanner labels added; camera hardware is optional.
+- [x] Added cross-business deletion regression tests for invoices, quotations and financial positions.
+- [x] Added restore validation/integration regression tests for cross-business child references and preservation of existing Alawala data when restore validation fails.
+- [x] Exact-head validation run `52892358933` and APK run `52892358925` passed on `0dec38cfb61c18081664b612f2a1b13d81b68365`; unit tests passed. APK artifact upload succeeded; release publication step was skipped.
+- [ ] Physical Android camera scanning test remains outstanding.
+- [ ] Inventory ledger, warehouses, barcode label printing/sharing, Invoice/Quotation/PO scanner integration, PO lifecycle/partial receiving, signed QR verification, proper bank-account ledger and bank reconciliation remain open.
+
+No main-branch changes, merge, Production deployment or release was performed.
