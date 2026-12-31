@@ -235,7 +235,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Settings & Profile", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Settings & Administration", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1133,7 +1133,7 @@ fun SettingsScreen(
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text("About Application", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    Text("Alawala Aluminium Business Manager v1.0", fontWeight = FontWeight.SemiBold)
+                    Text("BizFlow ERP • Business Management", fontWeight = FontWeight.SemiBold)
                     Text(
                         "Offline-first native Android solution for invoices, quotations, PDF & WhatsApp JPG sharing, customer directories, employee attendance, monetary OT, advances, monthly payroll, expenses, and verified backups.",
                         style = MaterialTheme.typography.bodySmall,
@@ -1242,6 +1242,13 @@ fun BackupRestoreScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary,
+                    actionIconContentColor = MaterialTheme.colorScheme.primary
+                ),
                 title = { Text("Backup & Restore") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
