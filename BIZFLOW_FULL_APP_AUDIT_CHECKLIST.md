@@ -277,7 +277,9 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Each row captures description, unit, quantity, unit cost, optional stock-item link and calculated line total.
 - [x] Order subtotal and final total are calculated across all rows before saving.
 - [x] Goods Receipt UI now displays all remaining Purchase Order lines and supports accepted/rejected quantities and unit cost per line.
-- [ ] Multi-line Supplier Return UI remains open; current form still submits one line per transaction.
+- [x] Supplier Return UI now lists eligible accepted items from the selected posted Goods Receipt, subtracts prior returns, and supports multiple return lines.
+- [x] Added a repository regression test for posting a supplier return with multiple item lines and checking stock reductions.
+- [ ] Validate all three multi-line purchasing forms through CI and targeted Android UI testing.
 - [x] Add repository regression coverage confirming multi-line Purchase Orders persist all item rows and aggregate totals.
 - [ ] Add UI/integration coverage for per-line partial receiving, rejected quantities and multi-line supplier returns.
 - Source commit: `09eba563a559bef8faca4372471e1b554747c9ea` (CI pending at time of entry).
