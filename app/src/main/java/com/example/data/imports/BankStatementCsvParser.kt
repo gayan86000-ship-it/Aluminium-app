@@ -155,11 +155,13 @@ object BankStatementCsvParser {
     }
 
     private fun parseAmount(value: String, rowNumber: Int, label: String): BigDecimal {
-        val raw = value.trim().replace(" ", "")
+        val raw = value.trim().replace(" ", "").replace("\u00A0", "")
         if (raw.isBlank() || raw == "-") return BigDecimal.ZERO
-        // Support common bank exports: 1,234.56 (US grouping) and 1234,56 (decimal comma).
+        // Support 1,234.56 (US), 1.234,56 (European) and 1234,56 (decimal comma).
         val commaCount = raw.count { it == ',' }
         val normalized = when {
+            raw.contains('.') && raw.contains(',') && raw.lastIndexOf(',') > raw.lastIndexOf('.') ->
+                raw.replace(".", "").replace(',', '.')
             raw.contains('.') && raw.contains(',') -> raw.replace(",", "")
             !raw.contains('.') && commaCount == 1 && raw.substringAfter(',').length in 1..2 -> raw.replace(',', '.')
             else -> raw.replace(",", "")
