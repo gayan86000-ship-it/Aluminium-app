@@ -49,8 +49,8 @@ import com.example.util.Formatters
 private data class AccountCategoryOption(val id: String, val title: String, val description: String)
 
 private val accountCategoryOptions = listOf(
-    AccountCategoryOption(FinancialPositionType.CASH, "Cash", "Cash in hand and petty cash"),
-    AccountCategoryOption(FinancialPositionType.BANK, "Bank Accounts", "Current, savings and business bank balances"),
+    AccountCategoryOption(FinancialPositionType.CASH, "Cash Opening Balance", "Set and update the opening cash balance"),
+    AccountCategoryOption(FinancialPositionType.BANK, "Bank Accounts & Opening Balances", "Add bank accounts and record each opening balance"),
     AccountCategoryOption(FinancialPositionType.ASSET, "Assets", "Vehicles, tools, machinery and stock"),
     AccountCategoryOption(FinancialPositionType.LIABILITY, "Loans & Liabilities", "Bank loans and other amounts payable"),
     AccountCategoryOption(FinancialPositionType.EQUITY, "Owner Capital", "Owner investment and opening capital")
@@ -109,7 +109,7 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
                 Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Total: " + Formatters.formatCurrency(records.sumOf { it.amount }, currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 Button(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.height(2.dp)); Text("Add " + option.title + " Entry")
+                    Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.height(2.dp)); Text(if (option.id == FinancialPositionType.BANK) "Add Bank Account" else if (option.id == FinancialPositionType.CASH) "Update Cash Opening Balance" else "Add " + option.title + " Entry")
                 }
             }
             if (records.isEmpty()) item { Text("No records added yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -130,13 +130,13 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
     }
     if (showDialog) AlertDialog(
         onDismissRequest = { showDialog = false },
-        title = { Text((if (editing == null) "Add " else "Edit ") + option.title) },
+        title = { Text(if (option.id == FinancialPositionType.CASH) "Cash Opening Balance" else if (option.id == FinancialPositionType.BANK) (if (editing == null) "Add Bank Account" else "Update Bank Account") else (if (editing == null) "Add " else "Edit ") + option.title) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name / Description") }, singleLine = true)
-            OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(if (option.id == FinancialPositionType.BANK) "Bank Name / Account Name" else if (option.id == FinancialPositionType.CASH) "Cash Account Name" else "Name / Description") }, singleLine = true)
+            OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Opening Balance") }, singleLine = true)
             OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") })
         } },
-        confirmButton = { TextButton(enabled = name.isNotBlank() && (amount.toDoubleOrNull() ?: 0.0) > 0.0, onClick = {
+        confirmButton = { TextButton(enabled = name.isNotBlank() && (amount.toDoubleOrNull() ?: -1.0) >= 0.0, onClick = {
             val old = editing
             onSave(FinancialPositionItemEntity(id = old?.id ?: 0, type = option.id, name = name.trim(), amount = amount.toDoubleOrNull() ?: 0.0, asOfDateMillis = old?.asOfDateMillis ?: System.currentTimeMillis(), notes = notes.trim(), updatedAt = System.currentTimeMillis()))
             showDialog = false
