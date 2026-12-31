@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.FinancialPositionItemEntity
 import com.example.data.local.FinancialPositionType
 import com.example.util.Formatters
+import com.example.ui.localization.localizedUiText
 
 private data class AccountCategoryOption(val id: String, val title: String, val description: String)
 
@@ -60,19 +61,19 @@ private val accountCategoryOptions = listOf(
 @Composable
 fun AccountsMenuScreen(onOpenCategory: (String) -> Unit, onOpenBankLedger: () -> Unit, onBack: () -> Unit) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Cash & Assets") }, navigationIcon = {
+        TopAppBar(title = { Text(localizedUiText("Cash & Assets")) }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
         })
     }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Manage business money, assets, loans and capital. Entries are included in financial position reports.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(localizedUiText("Manage business money, assets, loans and capital. Entries are included in financial position reports."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item {
                 Card(onClick = onOpenBankLedger, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Bank Account Ledger & Reconciliation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("Separate accounts, deposits, withdrawals and statement balance checks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(localizedUiText("Bank Account Ledger & Reconciliation"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(localizedUiText("Separate accounts, deposits, withdrawals and statement balance checks"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -88,8 +89,8 @@ fun AccountsMenuScreen(onOpenCategory: (String) -> Unit, onOpenBankLedger: () ->
                             else -> Icons.Default.AccountBalanceWallet
                         }, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(option.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(localizedUiText(option.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(localizedUiText(option.description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -118,12 +119,12 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Text(option.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Total: " + Formatters.formatCurrency(records.sumOf { it.amount }, currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                Text(localizedUiText("Total: ") + Formatters.formatCurrency(records.sumOf { it.amount }, currencyCode), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 if (option.id != FinancialPositionType.BANK) Button(onClick = { editing = null; name = ""; amount = ""; notes = ""; showDialog = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.height(2.dp)); Text(if (option.id == FinancialPositionType.CASH) "Update Cash Opening Balance" else "Add " + option.title + " Entry")
                 }
             }
-            if (records.isEmpty()) item { Text("No records added yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (records.isEmpty()) item { Text(localizedUiText("No records added yet."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(records, key = { it.id }) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,14 +145,14 @@ fun FinancialPositionCategoryScreen(category: String, items: List<FinancialPosit
         title = { Text(if (option.id == FinancialPositionType.CASH) "Cash Opening Balance" else if (option.id == FinancialPositionType.BANK) (if (editing == null) "Add Bank Account" else "Update Bank Account") else (if (editing == null) "Add " else "Edit ") + option.title) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(if (option.id == FinancialPositionType.BANK) "Bank Name / Account Name" else if (option.id == FinancialPositionType.CASH) "Cash Account Name" else "Name / Description") }, singleLine = true)
-            OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Opening Balance") }, singleLine = true)
-            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes (optional)") })
+            OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text(localizedUiText("Opening Balance")) }, singleLine = true)
+            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(localizedUiText("Notes (optional)")) })
         } },
         confirmButton = { TextButton(enabled = name.isNotBlank() && (amount.toDoubleOrNull() ?: -1.0) >= 0.0, onClick = {
             val old = editing
             onSave(FinancialPositionItemEntity(id = old?.id ?: 0, type = option.id, name = name.trim(), amount = amount.toDoubleOrNull() ?: 0.0, asOfDateMillis = old?.asOfDateMillis ?: System.currentTimeMillis(), notes = notes.trim(), updatedAt = System.currentTimeMillis()))
             showDialog = false
-        }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancel") } }
+        }) { Text(localizedUiText("Save")) } },
+        dismissButton = { TextButton(onClick = { showDialog = false }) { Text(localizedUiText("Cancel")) } }
     )
 }
