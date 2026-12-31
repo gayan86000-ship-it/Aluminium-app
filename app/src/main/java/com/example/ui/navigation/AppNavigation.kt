@@ -174,6 +174,11 @@ private val mobileTabs = listOf(
 private val mobileMoreTabs = listOf(
     BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
     BottomNavTab(Routes.BACKUP_RESTORE, "Reports & Backups", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore"),
+    BottomNavTab(Routes.PAYROLL, "Payroll & Attendance", Icons.Filled.Badge, Icons.Outlined.Badge, "nav_payroll"),
+    BottomNavTab(Routes.ASSET_REGISTER, "Assets", Icons.Filled.Work, Icons.Outlined.Work, "nav_assets"),
+    BottomNavTab(Routes.BUSINESS_OPERATIONS, "Business Operations", Icons.Filled.Work, Icons.Outlined.Work, "nav_business_operations"),
+    BottomNavTab(Routes.ACCOUNTS_MENU, "Accounts", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_accounts"),
+    BottomNavTab(Routes.FINANCIAL_STATEMENTS, "Financial Statements", Icons.Filled.Description, Icons.Outlined.Description, "nav_financial_statements"),
     BottomNavTab(Routes.SETTINGS, "Settings & Admin", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
 
@@ -388,15 +393,14 @@ fun AppNavigation(
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-                        val workspaceMenuTabs = mainTabs + listOf(
-                            BottomNavTab(Routes.REPORTS, "Reports", Icons.Filled.Description, Icons.Outlined.Description, "nav_reports"),
-                            BottomNavTab(Routes.BACKUP_RESTORE, "Reports & Backups", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_backup_restore")
-                        )
+                        val workspaceMenuTabs = mainTabs + mobileMoreTabs
                         val menuSections = listOf(
                             "OVERVIEW" to listOf(Routes.DASHBOARD),
                             "SALES & CUSTOMERS" to listOf(Routes.DOCUMENTS, Routes.CUSTOMERS),
-                            "FINANCE" to listOf(Routes.FINANCE),
-                            "INSIGHTS & BACKUPS" to listOf(Routes.REPORTS, Routes.BACKUP_RESTORE),
+                            "FINANCE" to listOf(Routes.FINANCE, Routes.ACCOUNTS_MENU),
+                            "PEOPLE & OPERATIONS" to listOf(Routes.PAYROLL, Routes.BUSINESS_OPERATIONS),
+                            "ASSETS" to listOf(Routes.ASSET_REGISTER),
+                            "INSIGHTS & BACKUPS" to listOf(Routes.REPORTS, Routes.FINANCIAL_STATEMENTS, Routes.BACKUP_RESTORE),
                             "ADMINISTRATION" to listOf(Routes.SETTINGS)
                         )
                         menuSections.forEach { (sectionTitle, sectionRoutes) ->
