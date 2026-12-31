@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,14 @@ import com.example.data.local.SupplierEntity
 import com.example.util.Formatters
 import com.example.ui.localization.localizedUiText
 import java.time.LocalDate
+
+private data class PurchaseOrderDraftLine(
+    val description: String = "",
+    val unit: String = "pcs",
+    val quantity: String = "1",
+    val unitCost: String = "0",
+    val inventoryId: Long? = null
+)
 
 private enum class OperationsSection(val label: String) {
     STOCK("Stock"), STOCK_LEDGER("Stock Ledger"), PROJECTS("Projects"), SUPPLIERS("Suppliers"),
@@ -130,6 +139,7 @@ fun BusinessOperationsScreen(
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var barcodeScanPurpose by remember { mutableStateOf("CREATE") }
     var scannedBarcodeLookup by remember { mutableStateOf<String?>(null) }
+    val poLines = remember { mutableStateListOf(PurchaseOrderDraftLine()) }
     var poDescription by remember { mutableStateOf("") }
     var poUnit by remember { mutableStateOf("pcs") }
     var poQuantity by remember { mutableStateOf("1") }
@@ -155,6 +165,7 @@ fun BusinessOperationsScreen(
         dueDate = LocalDate.now().plusDays(7).toString()
         description = ""; amount = ""; supplierId = null; inventoryId = null
         projectId = projects.firstOrNull()?.id; selectedReminder = null; formError = null
+        poLines.clear(); poLines.add(PurchaseOrderDraftLine())
         poDescription = ""; poUnit = "pcs"; poQuantity = "1"; poUnitCost = "0"; poDiscount = "0"; poTax = "0"; poInventoryId = null
         selectedPurchaseOrderForReceiving = null; receiptAcceptedQuantity = ""; receiptRejectedQuantity = "0"; receiptUnitCost = ""
         selectedGoodsReceiptId = null; returnInventoryId = null; returnQuantity = ""; returnUnitCost = ""; returnReason = ""
@@ -580,10 +591,34 @@ fun BusinessOperationsScreen(
                             }
                         }
                         "purchaseorder" -> {
-                            OpsField(poDescription, { poDescription = it }, localizedUiText("Item description"))
-                            OpsField(poUnit, { poUnit = it }, "Unit")
-                            OpsField(poQuantity, { poQuantity = it }, "Quantity", true)
-                            OpsField(poUnitCost, { poUnitCost = it }, localizedUiText("Unit cost"), true)
+                            Text(localizedUiText("Purchase order items"), fontWeight = FontWeight.SemiBold)
+                            poLines.forEachIndexed { index, line ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${localizedUiText("Item")} ${index + 1}", fontWeight = FontWeight.SemiBold)
+                                            if (poLines.size > 1) TextButton(onClick = { poLines.removeAt(index) }) { Text(localizedUiText("Remove")) }
+                                        }
+                                        OpsField(line.description, { poLines[index] = poLines[index].copy(description = it) }, localizedUiText("Item description"))
+                                        OpsField(line.unit, { poLines[index] = poLines[index].copy(unit = it) }, "Unit")
+                                        OpsField(line.quantity, { poLines[index] = poLines[index].copy(quantity = it) }, localizedUiText("Quantity"), true)
+                                        OpsField(line.unitCost, { poLines[index] = poLines[index].copy(unitCost = it) }, localizedUiText("Unit cost"), true)
+                                        Text("Line total: " + Formatters.formatCurrency((line.quantity.toDoubleOrNull() ?: 0.0) * (line.unitCost.toDoubleOrNull() ?: 0.0), currencyCode), style = MaterialTheme.typography.bodySmall)
+                                        var stockMenu by remember(index) { mutableStateOf(false) }
+                                        OutlinedButton(onClick = { stockMenu = true }) {
+                                            Text(inventory.firstOrNull { it.id == line.inventoryId }?.name ?: localizedUiText("Link stock item (optional)"))
+                                        }
+                                        DropdownMenu(expanded = stockMenu, onDismissRequest = { stockMenu = false }) {
+                                            DropdownMenuItem(text = { Text(localizedUiText("No stock link")) }, onClick = { poLines[index] = poLines[index].copy(inventoryId = null); stockMenu = false })
+                                            inventory.forEach { stock -> DropdownMenuItem(text = { Text(stock.name) }, onClick = {
+                                                poLines[index] = poLines[index].copy(inventoryId = stock.id, description = stock.name, unit = stock.unit, unitCost = stock.averageCost.toString())
+                                                stockMenu = false
+                                            }) }
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedButton(onClick = { poLines.add(PurchaseOrderDraftLine()) }) { Text("+ " + localizedUiText("Add item")) }
                             OpsField(poDiscount, { poDiscount = it }, "Discount", true)
                             OpsField(poTax, { poTax = it }, localizedUiText("Tax"), true)
                             Text("Supplier")
@@ -729,27 +764,28 @@ fun BusinessOperationsScreen(
                                 onSavePurchase(PurchaseEntity(supplierId = supplierId, supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(), referenceNumber = name, subtotal = total, totalAmount = total, paidAmount = amount.toDoubleOrNull() ?: 0.0, paymentStatus = if ((amount.toDoubleOrNull() ?: 0.0) >= total) "PAID" else if ((amount.toDoubleOrNull() ?: 0.0) > 0.0) "PARTIALLY_PAID" else "UNPAID", notes = description), listOf(PurchaseItemEntity(purchaseId = 0L, inventoryItemId = inventoryId, description = itemName, quantity = qty, unitCost = unitCost, lineTotal = total)))
                             }
                             "purchaseorder" -> {
-                                val qty = poQuantity.toDoubleOrNull() ?: error("Enter a valid order quantity.")
-                                val unitCost = poUnitCost.toDoubleOrNull() ?: error("Enter a valid unit cost.")
+                                require(poLines.isNotEmpty()) { "Add at least one purchase order item." }
                                 val discountValue = poDiscount.toDoubleOrNull() ?: error("Enter a valid discount.")
                                 val taxValue = poTax.toDoubleOrNull() ?: error("Enter a valid tax amount.")
-                                require(poDescription.isNotBlank() && qty > 0.0 && unitCost >= 0.0 && discountValue >= 0.0 && taxValue >= 0.0) { "Enter valid purchase order details." }
-                                val lineTotal = qty * unitCost
-                                val total = lineTotal - discountValue + taxValue
+                                require(discountValue >= 0.0 && taxValue >= 0.0) { "Enter valid discount and tax amounts." }
+                                val savedLines = poLines.map { line ->
+                                    val qty = line.quantity.toDoubleOrNull() ?: error("Enter a valid quantity for every item.")
+                                    val unitCost = line.unitCost.toDoubleOrNull() ?: error("Enter a valid unit cost for every item.")
+                                    require(line.description.isNotBlank() && line.unit.isNotBlank() && qty > 0.0 && unitCost >= 0.0) { "Each item needs a description, unit, positive quantity and valid unit cost." }
+                                    val lineTotal = qty * unitCost
+                                    PurchaseOrderItemEntity(purchaseOrderId = 0, inventoryItemId = line.inventoryId, description = line.description.trim(), unit = line.unit.trim(), quantity = qty, unitCost = unitCost, lineTotal = lineTotal)
+                                }
+                                val subtotal = savedLines.sumOf { it.lineTotal }
+                                val total = subtotal - discountValue + taxValue
                                 require(total >= 0.0) { "Discount cannot exceed the order subtotal." }
                                 onSavePurchaseOrder(
                                     PurchaseOrderEntity(
                                         orderNumber = "", supplierId = supplierId,
                                         supplierName = suppliers.firstOrNull { it.id == supplierId }?.name.orEmpty(),
                                         supplierPhone = suppliers.firstOrNull { it.id == supplierId }?.phone.orEmpty(),
-                                        currencyCode = currencyCode, subtotal = lineTotal, discount = discountValue,
+                                        currencyCode = currencyCode, subtotal = subtotal, discount = discountValue,
                                         tax = taxValue, totalAmount = total, notes = description
-                                    ),
-                                    listOf(PurchaseOrderItemEntity(
-                                        purchaseOrderId = 0, inventoryItemId = poInventoryId,
-                                        description = poDescription.trim(), unit = poUnit.trim(),
-                                        quantity = qty, unitCost = unitCost, lineTotal = lineTotal
-                                    ))
+                                    ), savedLines
                                 )
                             }
                             "goodsreceipt" -> {
