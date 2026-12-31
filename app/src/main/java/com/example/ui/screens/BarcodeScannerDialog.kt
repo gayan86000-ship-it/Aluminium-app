@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -35,6 +36,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 fun BarcodeScannerDialog(
@@ -85,6 +87,9 @@ fun BarcodeScannerDialog(
     }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var torchEnabled by remember { mutableStateOf(false) }
+    val scanDelivered = remember { AtomicBoolean(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(scanner, analysisExecutor) {
@@ -124,13 +129,13 @@ fun BarcodeScannerDialog(
                                             scanner.process(input)
                                                 .addOnSuccessListener { codes ->
                                                     val value = codes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
-                                                    if (value != null) onBarcodeDetected(value)
+                                                    if (value != null && scanDelivered.compareAndSet(false, true)) onBarcodeDetected(value)
                                                 }
                                                 .addOnCompleteListener { imageProxy.close() }
                                         }
                                     }
                                     provider.unbindAll()
-                                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                                    camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                                 } catch (error: Exception) {
                                     cameraError = error.localizedMessage ?: "Unable to start camera."
                                 }
@@ -139,6 +144,13 @@ fun BarcodeScannerDialog(
                     }
                 )
                 cameraError?.let { Text(it) }
+                OutlinedButton(
+                    onClick = {
+                        torchEnabled = !torchEnabled
+                        camera?.cameraControl?.enableTorch(torchEnabled)
+                    },
+                    enabled = camera?.cameraInfo?.hasFlashUnit() == true
+                ) { Text(if (torchEnabled) "Turn torch off" else "Turn torch on") }
                 Text("Hold the barcode inside the camera frame. You can also enter the code manually.")
             }
         },
