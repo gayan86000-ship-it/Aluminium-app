@@ -252,7 +252,7 @@ fun AppNavigation(
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val isMainTabRoute = mainTabs.any { tab ->
+    val isWorkspaceRoute = (mainTabs + mobileMoreTabs).any { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }
 
@@ -273,7 +273,7 @@ fun AppNavigation(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (isMainTabRoute && !useNavigationRail && !useDesktopNavigation) {
+                if (isWorkspaceRoute && !useNavigationRail && !useDesktopNavigation) {
                     Column {
                         NavigationBar(
                             modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
@@ -355,7 +355,7 @@ fun AppNavigation(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (isMainTabRoute && useDesktopNavigation) {
+                if (isWorkspaceRoute && useDesktopNavigation) {
                     Column(
                         modifier = Modifier
                             .width(248.dp)
@@ -434,7 +434,7 @@ fun AppNavigation(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
-                } else if (isMainTabRoute && useNavigationRail) {
+                } else if (isWorkspaceRoute && useNavigationRail) {
                     NavigationRail {
                         mainTabs.forEach { tab ->
                             val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
