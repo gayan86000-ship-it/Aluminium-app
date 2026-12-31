@@ -981,7 +981,8 @@ class BusinessRepository(
     }
 
     suspend fun matchBankStatementLine(lineId: Long, transactionId: Long): Result<Unit> = runCatching {
-        val activeId = preferences.preferencesFlow.first().activeBusinessId
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
         val dao = db.bankLedgerDao()
         val line = dao.getStatementLine(lineId, activeId)
             ?: error("Statement row not found for the active business.")
@@ -996,11 +997,13 @@ class BusinessRepository(
         require(tx.direction == expectedDirection && kotlin.math.abs(tx.amount - statementAmount) < 0.005) {
             "Statement row and ledger transaction amounts or directions do not match."
         }
-        dao.updateStatementLine(line.copy(matchedBankTransactionId = transactionId))
+            dao.updateStatementLine(line.copy(matchedBankTransactionId = transactionId))
+        }
     }
 
     suspend fun createBankReconciliation(accountId: Long, statementEndMillis: Long, statementClosingBalance: Double): Result<Long> = runCatching {
-        require(statementClosingBalance.isFinite()) { "Statement closing balance must be valid." }
+        db.withTransaction {
+            require(statementClosingBalance.isFinite()) { "Statement closing balance must be valid." }
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         val dao = db.bankLedgerDao()
         val account = dao.getAccount(accountId, activeId) ?: error("Bank account not found for the active business.")
@@ -1038,6 +1041,7 @@ class BusinessRepository(
                 status = if (closed) "CLOSED" else "OPEN",
                 completedAtMillis = if (closed) System.currentTimeMillis() else null
             ))
+            }
         }
     }
 
