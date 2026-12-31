@@ -361,6 +361,65 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `supplier returns cannot exceed accepted receipt quantity across multiple returns`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
+        val stockId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Return cap stock", quantityOnHand = 0.0)
+        )
+        val orderId = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(orderNumber = "PO-RETURN-CAP", totalAmount = 200.0),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(
+                    purchaseOrderId = 0, inventoryItemId = stockId, description = "Return cap stock",
+                    unit = "pcs", quantity = 2.0, unitCost = 100.0, lineTotal = 200.0
+                )
+            )
+        ).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
+        val orderLineId = db.businessOperationsDao()
+            .getItemsForPurchaseOrderBusiness(orderId, activeBusinessId).single().id
+        val receiptId = repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(receiptNumber = "GRN-RETURN-CAP", purchaseOrderId = orderId),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(
+                    goodsReceiptId = 0, purchaseOrderItemId = orderLineId, inventoryItemId = stockId,
+                    acceptedQuantity = 2.0, rejectedQuantity = 0.0, unitCost = 100.0
+                )
+            )
+        ).getOrThrow()
+
+        repository.postSupplierReturn(
+            com.example.data.local.SupplierReturnEntity(
+                returnNumber = "SR-RETURN-CAP-1", purchaseOrderId = orderId, goodsReceiptId = receiptId,
+                totalAmount = 150.0, reason = "First return"
+            ),
+            listOf(
+                com.example.data.local.SupplierReturnItemEntity(
+                    supplierReturnId = 0, inventoryItemId = stockId, description = "Return cap stock",
+                    unit = "pcs", quantity = 1.5, unitCost = 100.0, lineTotal = 150.0
+                )
+            )
+        ).getOrThrow()
+
+        val secondReturn = repository.postSupplierReturn(
+            com.example.data.local.SupplierReturnEntity(
+                returnNumber = "SR-RETURN-CAP-2", purchaseOrderId = orderId, goodsReceiptId = receiptId,
+                totalAmount = 60.0, reason = "Excess second return"
+            ),
+            listOf(
+                com.example.data.local.SupplierReturnItemEntity(
+                    supplierReturnId = 0, inventoryItemId = stockId, description = "Return cap stock",
+                    unit = "pcs", quantity = 0.6, unitCost = 100.0, lineTotal = 60.0
+                )
+            )
+        )
+        assertTrue("Cumulative returns cannot exceed accepted GRN quantity", secondReturn.isFailure)
+        assertEquals(0.5, repository.allInventoryItems.first().single { it.id == stockId }.quantityOnHand, 0.000001)
+        assertEquals(1, db.businessOperationsDao().getSupplierReturnsForBusiness(activeBusinessId).size)
+    }
+
+    @Test
     fun `partial goods receipts update stock average cost and purchase order status`() = runBlocking {
         val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val stockId = repository.saveInventoryItem(
