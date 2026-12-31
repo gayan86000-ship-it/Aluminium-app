@@ -213,3 +213,16 @@ No merge, main-branch changes, Production deployment or release.
 - [ ] Confirm separate BizFlow ERP package/application identity. Current application ID remains the legacy Alawala package; do not change it in place because existing install/update identity must be preserved.
 - [ ] Complete remaining tenant isolation, backup/restore, sync conflict, physical-device, accessibility and report calculation audits recorded in BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md.
 - [ ] Do not merge, deploy production, publish a release or submit to Play until exact-head CI, real-device tests and release/legal gates pass and separate authorization is given.
+
+
+## 2026-12-31 — Dual-flavor exact-head CI verification
+
+- [x] Exact-head validation workflow run [52947637873](https://github.com/gayan86000-ship-it/Aluminium-app/actions/runs/52947637873) completed successfully on commit `88a86b319b879ef6817d2f682037ab780fc12749`.
+- [x] Exact-head Android build workflow run [52947637874](https://github.com/gayan86000-ship-it/Aluminium-app/actions/runs/52947637874) completed successfully on the same commit.
+- [x] Validation job completed Cloudflare Worker syntax checks, subscription API tests, deployed staging QR end-to-end tests, Android debug APK build, and unit tests successfully.
+- [x] Build job completed Android APK build, unit tests, and artifact upload successfully; release publication was skipped.
+- [x] Confirmed downloadable CI artifact `BizFlow-APK`, artifact ID `18323520290`, from build run 52947637874. This is a CI artifact, not a Play Store release.
+- [x] Confirmed Gradle product flavors preserve Alawala package `com.aistudio.alawalaaluminium.mzkqrw.migrated` and give BizFlow its own package `com.bizflow.erp`.
+- [ ] Live Android installation, account registration/login/session restore, offline continuation, side-by-side app installation and existing Alawala upgrade/data-preservation tests remain outstanding.
+- [ ] Production BizFlow Worker/D1, privacy policy, account deletion/recovery, full tenant-isolation audit, finance posting integration, physical-device tests and Google Play compliance remain release blockers.
+- [ ] No merge to main, production deployment, GitHub release publication or Play Store submission was performed.
