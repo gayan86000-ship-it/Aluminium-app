@@ -584,7 +584,7 @@ export default {
         });
       }
 
-      if (env.BIZFLOW_ENV === "production" && path.startsWith("/owner/tracker/")) {
+      if (env.BIZFLOW_ENV === "production" && (path === "/owner/tracker" || path.startsWith("/owner/tracker/"))) {
         return json({ ok: false, error: "Development tracker endpoints are disabled in production." }, 404);
       }
 
