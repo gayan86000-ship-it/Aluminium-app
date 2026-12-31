@@ -519,8 +519,19 @@ fun SettingsScreen(
                         label = { Text(if (si) "Compact Layout" else if (ta) "சுருக்கமான அமைப்பு" else "Compact layout") }
                     )
                     Card(colors = CardDefaults.cardColors(containerColor = Color(surface))) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(profile.businessName, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Color(header)).padding(12.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+                        ) {
+                            Text(
+                                profile.businessName,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize * fontScale
+                                ),
+                                modifier = Modifier.fillMaxWidth().background(Color(header)).padding(if (compact) 8.dp else 12.dp)
+                            )
                             Text(
                                 when (selectedType) {
                                     DocumentDesignType.INVOICE -> "INVOICE  •  INV-0001"
@@ -528,13 +539,28 @@ fun SettingsScreen(
                                     DocumentDesignType.REPORT -> "BUSINESS REPORT  •  SUMMARY"
                                 },
                                 color = Color(header),
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = MaterialTheme.typography.titleSmall.fontSize * fontScale
+                                )
                             )
-                            Row(modifier = Modifier.fillMaxWidth().background(Color(accent)).padding(8.dp)) {
-                                Text("Item / Description", color = Color.White, modifier = Modifier.weight(1f))
-                                Text("Amount", color = Color.White)
+                            Row(modifier = Modifier.fillMaxWidth().background(Color(accent)).padding(if (compact) 5.dp else 8.dp)) {
+                                Text(
+                                    "Item / Description",
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize * fontScale)
+                                )
+                                Text(
+                                    "Amount",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize * fontScale)
+                                )
                             }
-                            Text("Preview • ${template.replaceFirstChar { it.uppercase() }} • ${(fontScale * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "Preview • ${template.replaceFirstChar { it.uppercase() }} • ${(fontScale * 100).toInt()}%",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
