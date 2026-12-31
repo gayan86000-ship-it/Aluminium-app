@@ -62,57 +62,60 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 
 ## Payments and subscription lifecycle
 
-### Candidate provider: PayHere
-- PayHere is a Sri Lankan gateway with card, mobile wallet and internet-banking methods and Android SDK/API options. It supports one-time checkout and recurring billing.
-- Current published LITE plan: no monthly fee, 3.30% processing fee, up to LKR 50,000 per payment and LKR 200,000/month; one-time payments only.
-- Current published PLUS plan: LKR 3,990/month, 2.99% processing fee, up to LKR 250,000 per payment and LKR 3,000,000/month; recurring billing supported.
-- Current published PREMIUM plan: LKR 9,990/month, 2.69% processing fee, up to LKR 1,000,000 per payment and no monthly payment cap; automated charging supported.
-- Verify merchant eligibility, latest fees, taxes, settlement, refund/chargeback rules and mobile-app terms directly with PayHere before contracting. These published fees are provider fees, not BizFlow customer subscription prices.
-- Alternative WEBXPAY should be evaluated against PayHere for merchant onboarding, recurring billing, fees and support before choosing.
+### Owner-approved payment model
 
-### Initial provider recommendation (subject to merchant approval)
-- Prefer PayHere for the first integration because it publishes a clear Sri Lankan LKR fee schedule and documents Android SDK, checkout APIs, recurring billing and server notification callbacks.
-- Start with PayHere LITE only for user-initiated one-time monthly/annual payments: no monthly gateway subscription fee, 3.30% processing fee, maximum LKR 50,000 per payment and LKR 200,000 per month. This is a launch option, not a guarantee that the account will be approved.
-- Do not promise automatic monthly renewals on LITE. PayHere PLUS is the minimum published tier that supports recurring billing (LKR 3,990/month plus 2.99% processing); evaluate that upgrade only when the business can justify its fixed cost.
-- Monitor monthly payment volume and upgrade before reaching the LITE limits. Recheck the provider's live fees and limits before onboarding.
-- WEBXPAY remains a comparison option; its published pricing shows an annual Starter fee and recurring/tokenization availability on higher-volume Economy/Business tiers, so confirm eligibility and recurring requirements directly before selecting it.
+- Use manual bank transfer followed by authenticated owner/admin verification.
+- Do not integrate PayHere, WEBXPAY, card checkout, automatic recurring billing or another payment gateway unless the owner makes a separate decision.
+- The customer initiates each monthly or annual billing period; there is no automatic renewal or automatic charge.
+- Payment proof and transfer references are evidence for review only. Premium activates only after the server records an authorized admin approval and the actual bank credit has been independently checked.
+- Payment instructions must come from owner-configured BizFlow subscription settlement settings. Never assume the Alawala Aluminium operating account is the BizFlow settlement account, and never commit real bank details to source control.
 
-### Safe launch sequence
-1. Keep the 7-day Premium trial free and non-renewing; no card required.
-2. After trial, Free remains active; existing data stays viewable and is never deleted.
-3. Initially consider a user-initiated one-time monthly/annual payment checkout (only after merchant approval and pricing decision). Do not claim payment is complete based on the app redirect.
-4. Verify the provider's signed server notification/webhook, amount, currency, order ID, merchant ID, status and idempotency on the Cloudflare Worker before activating Premium.
-5. Store payment/subscription events in a dedicated append-only ledger; make activation/revocation idempotent and auditable.
-6. Consider automatic recurring billing only after validating provider requirements and recurring-capable merchant plan. PayHere recurring currently requires PLUS or higher; LITE is one-time only.
-7. Never store card numbers or CVV in BizFlow. Let the payment provider handle card entry.
-8. Refunds, cancellations, failed renewals, grace periods, invoices/receipts and customer notifications need explicit policies before public billing.
+### Trial, plans and entitlements
 
-### Approved proposed launch pricing (owner-selected)
+- 7-day free trial with access to all app features; no card required and no automatic renewal.
+- After trial expiry, access returns to Free without deleting, hiding or overwriting existing records.
+- Free plan: up to 20 invoices per calendar year and 20 quotations per calendar year, counted separately; free reports are PDF only; WhatsApp Share is unavailable.
+- Premium monthly standard price: LKR 999.
+- First 100 eligible customers: LKR 499 per month. Promotion duration and renewal terms have not been specified; do not invent them.
+- Premium annual price: LKR 10,000.
+- Annual invoice and quotation limits reset on January 1. Existing records remain available when limits are reached or a trial/subscription expires.
+- Show billing period, amount, approval status and manual renewal requirement clearly before the customer submits a request.
 
-The initial customer-facing pricing decision is:
-- Free: LKR 0 forever.
-- Premium monthly: LKR 1,990 per month.
-- Premium annual: LKR 14,900 per year.
-- Early-customer offer: first 100 eligible paying customers receive the first 6 monthly billing periods at LKR 1,490 per month. The offer is limited to the first 100 qualifying accounts, applies only to monthly billing, and must be clearly shown before checkout. Do not silently convert an annual plan or change an existing customer's agreed price.
-- The 7-day Premium trial remains separate, free and non-renewing. Trial does not require a payment card.
-- Prices are customer-facing proposed launch prices; gateway fees/taxes and any legally required tax treatment must be checked before checkout is enabled.
-- Show the billing period, amount due now, renewal amount/date, cancellation instructions and refund policy before the user confirms payment.
-- No automatic recurring charge until the customer has explicitly opted in and the chosen merchant plan/provider supports it. Until then, use user-initiated payment and verified server-side payment confirmation.
+### Safe payment request flow
 
-### Still to be decided
-- Whether to use PayHere or WEBXPAY.
-- Merchant account and live credentials.
+1. Customer chooses monthly or annual Premium and sees the correct owner-approved price.
+2. App displays owner-configured bank transfer instructions only after they have been saved and verified by the owner.
+3. Customer submits payer name, transfer reference, payment date and private proof-of-transfer attachment. Warn against uploading card details, PINs, passwords or unrelated bank statements.
+4. Submission remains pending. Uploaded proof is not proof that funds have settled.
+5. An authenticated, role-authorized administrator independently checks the bank credit and approves or rejects the request.
+6. Only server-side approval activates Premium. Client flags or uploaded images must never grant entitlement.
+7. The customer can see request status and receives an in-app result. Each billing period requires a new customer-initiated transfer.
+
+### Admin and security requirements
+
+- Keep payment requests scoped to the BizFlow account, with plan, amount, currency, billing period, payer details, transfer reference, private attachment metadata, status, timestamps, reviewer ID and decision note.
+- Enforce idempotency and prevent duplicate approval/activation for the same request or transfer reference.
+- Admin approval requires an authenticated, role-authorized admin session; ordinary customers cannot access approval endpoints.
+- Store uploaded proof privately with size/type validation and access controls. Avoid public object URLs.
+- Keep an append-only audit trail for submission, review, approval, rejection and entitlement changes.
+- Payment instructions (bank name, account holder, account number, branch and support contact) are editable in owner/admin settings and hidden until configured. Never hard-code real bank details.
+- Explain manual verification and the published support window, no automatic renewal, customer-initiated renewal and owner-approved refund/cancellation terms.
+- Keep the existing Free tier and 7-day trial. Existing data remains viewable and is never deleted when a subscription expires.
+- Keep any new payment flow staging-only until admin identity, private proof storage, privacy notice, refund policy and end-to-end tests are complete.
+
+### Still to be supplied or verified
+
+- The correct BizFlow subscription settlement bank details, entered by the owner in secure settings.
 - Official BizFlow WhatsApp support number.
 - Privacy notice, diagnostics retention and production telemetry consent.
-- Google OAuth Android client ID / verified brand configuration.
-
+- Google OAuth Android client ID / verified brand configuration, if Google sign-in is retained.
 ## Safe delivery order
 1. Complete the current branch build and regression checks.
 2. Finish staging-only account model: email verification, username uniqueness, password recovery and session lifecycle.
 3. Implement and test Google token verification in staging after OAuth client configuration is available.
 4. Add WhatsApp share/support, reminder UX and privacy-safe diagnostic capture.
 5. Validate staging data isolation, restore, account deletion/export and admin support workflow.
-6. Obtain merchant approval and choose provider/pricing; then build signed webhook verification in staging.
+6. Verify manual bank-transfer request submission, private proof storage, admin authorization, idempotent approval/rejection and server-side Premium activation in staging. No payment gateway or automatic billing.
 7. Production migration/release only after explicit owner approval. Never modify the existing Alawala production Worker or main branch as part of this work.
 
 
