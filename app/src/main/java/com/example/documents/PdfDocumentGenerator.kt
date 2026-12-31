@@ -371,6 +371,87 @@ class PdfDocumentGenerator(private val context: Context) {
         }
     }
 
+    suspend fun generatePurchaseOrderPdf(
+        order: PurchaseOrderEntity,
+        items: List<PurchaseOrderItemEntity>,
+        profile: BusinessProfileEntity,
+        verificationUrl: String? = null
+    ): File = withContext(Dispatchers.IO) {
+        val pdf = PdfDocument()
+        var pageNumber = 1
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+        var canvas = page.canvas
+        canvas.drawColor(Color.WHITE)
+        var y = drawFullBusinessHeader(canvas, profile, loadLogoBitmap(profile.logoPath), "PURCHASE ORDER")
+        y = drawDocumentInfoGrid(
+            canvas = canvas,
+            startY = y + 10f,
+            docNumberLabel = "Purchase Order No:",
+            docNumber = order.orderNumber,
+            dateLabel = "Order Date:",
+            dateValue = Formatters.formatDate(order.orderDateMillis),
+            statusLabel = "Status:",
+            statusValue = order.status.replace("_", " "),
+            customerName = order.supplierName,
+            customerContact = order.supplierPhone,
+            customerAddress = "",
+            projectName = "",
+            projectLocation = ""
+        )
+        y += 18f
+        val headers = listOf("Description", "Qty", "Unit Cost", "Line Total")
+        val widths = floatArrayOf(270f, 65f, 90f, 90f)
+        y = drawItemTableHeader(canvas, y, headers, widths)
+        items.forEachIndexed { index, item ->
+            val desc = buildStaticLayout(item.description.ifBlank { "-" }, textPaint(9f, COLOR_TEXT), widths[0].toInt() - 10)
+            val rowHeight = maxOf(desc.height.toFloat(), 22f) + 12f
+            if (y + rowHeight > MAX_CONTENT_Y) {
+                drawFooter(canvas, profile, pageNumber)
+                pdf.finishPage(page)
+                pageNumber++
+                page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
+                canvas = page.canvas
+                y = drawCompactContinuationHeader(canvas, profile, "PURCHASE ORDER #${order.orderNumber}")
+                y = drawItemTableHeader(canvas, y + 8f, headers, widths)
+            }
+            val rowRect = RectF(MARGIN_X, y, PAGE_WIDTH - MARGIN_X, y + rowHeight)
+            if (index % 2 == 0) canvas.drawRoundRect(rowRect, 3f, 3f, fillPaint(COLOR_SURFACE))
+            canvas.save()
+            canvas.translate(MARGIN_X + 6f, y + 6f)
+            desc.draw(canvas)
+            canvas.restore()
+            val qty = Formatters.formatQuantity(item.quantity) + item.unit.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+            val unit = Formatters.formatCurrency(item.unitCost, order.currencyCode)
+            val total = Formatters.formatCurrency(item.lineTotal, order.currencyCode)
+            canvas.drawText(qty, MARGIN_X + widths[0] + 4f, y + 19f, textPaint(8.5f, COLOR_TEXT))
+            canvas.drawText(unit, MARGIN_X + widths[0] + widths[1] + 4f, y + 19f, textPaint(8.5f, COLOR_TEXT))
+            val totalPaint = textPaint(8.5f, COLOR_TEXT, bold = true)
+            canvas.drawText(total, PAGE_WIDTH - MARGIN_X - totalPaint.measureText(total) - 6f, y + 19f, totalPaint)
+            y += rowHeight
+        }
+        y += 24f
+        val totalLabel = "TOTAL"
+        val totalValue = Formatters.formatCurrency(order.totalAmount, order.currencyCode)
+        canvas.drawText(totalLabel, PAGE_WIDTH - MARGIN_X - 180f, y + 18f, textPaint(11f, COLOR_TEXT, bold = true))
+        canvas.drawText(totalValue, PAGE_WIDTH - MARGIN_X - 100f, y + 18f, textPaint(11f, COLOR_TEAL, bold = true))
+        if (order.notes.isNotBlank()) {
+            val notes = buildStaticLayout("Notes: ${order.notes}", textPaint(8.5f, COLOR_MUTED), CONTENT_WIDTH.toInt())
+            canvas.save()
+            canvas.translate(MARGIN_X, y + 42f)
+            notes.draw(canvas)
+            canvas.restore()
+        }
+        drawFooter(canvas, profile, pageNumber)
+        pdf.finishPage(page)
+        verificationUrl?.takeIf { it.startsWith("https://") }?.let { drawVerificationPage(pdf, profile, it, pageNumber + 1) }
+        val dir = File(context.cacheDir, "documents").apply { mkdirs() }
+        val safeNum = order.orderNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "${order.id}" }
+        val file = File(dir, "BizFlow_Purchase_Order_$safeNum.pdf")
+        FileOutputStream(file).use { pdf.writeTo(it) }
+        pdf.close()
+        file
+    }
+
     suspend fun generateReportPdf(
         report: ReportPdfSection,
         profile: BusinessProfileEntity,
