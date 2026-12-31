@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.BankAccountEntity
 import com.example.data.local.BankLedgerDirection
 import com.example.data.local.BankLedgerTransactionEntity
+import com.example.data.local.BankStatementLineEntity
 import com.example.util.Formatters
 import java.time.LocalDate
 import java.time.ZoneId
@@ -43,14 +44,18 @@ import java.time.ZoneId
 fun BankLedgerScreen(
     accounts: List<BankAccountEntity>,
     transactions: List<BankLedgerTransactionEntity>,
+    statementLines: List<BankStatementLineEntity>,
     onSaveAccount: (BankAccountEntity) -> Unit,
     onRecordTransaction: (BankLedgerTransactionEntity) -> Unit,
+    onAddStatementLine: (Long, BankStatementLineEntity) -> Unit,
+    onMatchStatementLine: (Long, Long) -> Unit,
     onReconcile: (Long, Long, Double) -> Unit,
     onBack: () -> Unit
 ) {
     var showAccountDialog by remember { mutableStateOf(false) }
     var showTransactionDialog by remember { mutableStateOf<BankAccountEntity?>(null) }
     var showReconcileDialog by remember { mutableStateOf<BankAccountEntity?>(null) }
+    var showStatementDialog by remember { mutableStateOf<BankAccountEntity?>(null) }
     var bankName by remember { mutableStateOf("") }
     var accountName by remember { mutableStateOf("") }
     var maskedNumber by remember { mutableStateOf("") }
@@ -62,6 +67,10 @@ fun BankLedgerScreen(
     var transactionReference by remember { mutableStateOf("") }
     var direction by remember { mutableStateOf(BankLedgerDirection.CREDIT) }
     var closingBalance by remember { mutableStateOf("") }
+    var statementAmount by remember { mutableStateOf("") }
+    var statementDescription by remember { mutableStateOf("") }
+    var statementReference by remember { mutableStateOf("") }
+    var statementDirection by remember { mutableStateOf(BankLedgerDirection.CREDIT) }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Bank Account Ledger") }, navigationIcon = {
@@ -98,6 +107,31 @@ fun BankLedgerScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { transactionAmount = ""; transactionDescription = ""; transactionReference = ""; direction = BankLedgerDirection.CREDIT; showTransactionDialog = account }, modifier = Modifier.weight(1f)) { Text("Add Entry") }
                             TextButton(onClick = { closingBalance = balance.toString(); showReconcileDialog = account }, modifier = Modifier.weight(1f)) { Text("Reconcile") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { statementAmount = ""; statementDescription = ""; statementReference = ""; statementDirection = BankLedgerDirection.CREDIT; showStatementDialog = account }) { Text("Add Statement Row") }
+                        }
+                        val accountStatementRows = statementLines.filter { it.bankAccountId == account.id }
+                        accountStatementRows.forEach { line ->
+                            val matched = line.matchedBankTransactionId != null
+                            val amount = if (line.credit > 0.0) line.credit else line.debit
+                            val expectedDirection = if (line.credit > 0.0) BankLedgerDirection.CREDIT else BankLedgerDirection.DEBIT
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    (if (line.credit > 0.0) "Credit " else "Debit ") + Formatters.formatCurrency(amount, account.currencyCode) + " • " + line.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (matched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                )
+                                if (!matched) {
+                                    transactions.filter { it.bankAccountId == account.id && it.direction == expectedDirection && kotlin.math.abs(it.amount - amount) < 0.005 }.forEach { candidate ->
+                                        TextButton(onClick = { onMatchStatementLine(line.id, candidate.id) }) {
+                                            Text("Match with: " + candidate.description + " (" + Formatters.formatCurrency(candidate.amount, account.currencyCode) + ")")
+                                        }
+                                    }
+                                } else {
+                                    Text("Matched", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
                         }
                         if (rows.isNotEmpty()) {
                             Text("Recent transactions", fontWeight = FontWeight.SemiBold)
@@ -175,6 +209,41 @@ fun BankLedgerScreen(
                     }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { showTransactionDialog = null }) { Text("Cancel") } }
+        )
+    }
+
+    showStatementDialog?.let { account ->
+        AlertDialog(
+            onDismissRequest = { showStatementDialog = null },
+            title = { Text("Add Bank Statement Row") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter one row from the bank statement. Match it to a ledger transaction before reconciliation.", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = statementDirection == BankLedgerDirection.CREDIT, onClick = { statementDirection = BankLedgerDirection.CREDIT }, label = { Text("Credit") })
+                        FilterChip(selected = statementDirection == BankLedgerDirection.DEBIT, onClick = { statementDirection = BankLedgerDirection.DEBIT }, label = { Text("Debit") })
+                    }
+                    OutlinedTextField(statementAmount, { statementAmount = it }, label = { Text("Amount") }, singleLine = true)
+                    OutlinedTextField(statementDescription, { statementDescription = it }, label = { Text("Description") }, singleLine = true)
+                    OutlinedTextField(statementReference, { statementReference = it }, label = { Text("Reference (optional)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = statementDescription.isNotBlank() && (statementAmount.toDoubleOrNull()?.let { it.isFinite() && it > 0.0 } == true), onClick = {
+                    val value = statementAmount.toDouble()
+                    onAddStatementLine(account.id, BankStatementLineEntity(
+                        bankAccountId = account.id,
+                        transactionDateMillis = System.currentTimeMillis(),
+                        description = statementDescription,
+                        reference = statementReference,
+                        debit = if (statementDirection == BankLedgerDirection.DEBIT) value else 0.0,
+                        credit = if (statementDirection == BankLedgerDirection.CREDIT) value else 0.0,
+                        externalLineKey = System.currentTimeMillis().toString() + "-" + statementReference
+                    ))
+                    showStatementDialog = null
+                }) { Text("Add Row") }
+            },
+            dismissButton = { TextButton(onClick = { showStatementDialog = null }) { Text("Cancel") } }
         )
     }
 
