@@ -313,6 +313,51 @@ class AlawalaBusinessLogicTest {
     }
 
     @Test
+    fun `supplier return posts multiple accepted receipt lines together`() = runBlocking {
+        val profileId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Profile", quantityOnHand = 0.0)
+        )
+        val glassId = repository.saveInventoryItem(
+            com.example.data.local.InventoryItemEntity(name = "Glass", quantityOnHand = 0.0)
+        )
+        val orderId = repository.savePurchaseOrder(
+            com.example.data.local.PurchaseOrderEntity(orderNumber = "PO-TEST-RETURN-MULTI", subtotal = 500.0, totalAmount = 500.0),
+            listOf(
+                com.example.data.local.PurchaseOrderItemEntity(purchaseOrderId = 0, inventoryItemId = profileId, description = "Profile", unit = "pcs", quantity = 3.0, unitCost = 100.0, lineTotal = 300.0),
+                com.example.data.local.PurchaseOrderItemEntity(purchaseOrderId = 0, inventoryItemId = glassId, description = "Glass", unit = "sqft", quantity = 2.0, unitCost = 100.0, lineTotal = 200.0)
+            )
+        ).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
+        repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
+        val orderLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1).associateBy { it.description }
+        val receiptId = repository.postGoodsReceipt(
+            com.example.data.local.GoodsReceiptEntity(receiptNumber = "GRN-TEST-RETURN-MULTI", purchaseOrderId = orderId),
+            listOf(
+                com.example.data.local.GoodsReceiptItemEntity(goodsReceiptId = 0, purchaseOrderItemId = orderLines.getValue("Profile").id, inventoryItemId = profileId, acceptedQuantity = 3.0, rejectedQuantity = 0.0, unitCost = 100.0),
+                com.example.data.local.GoodsReceiptItemEntity(goodsReceiptId = 0, purchaseOrderItemId = orderLines.getValue("Glass").id, inventoryItemId = glassId, acceptedQuantity = 2.0, rejectedQuantity = 0.0, unitCost = 100.0)
+            )
+        ).getOrThrow()
+
+        val returnId = repository.postSupplierReturn(
+            com.example.data.local.SupplierReturnEntity(
+                returnNumber = "SR-TEST-MULTI",
+                purchaseOrderId = orderId,
+                goodsReceiptId = receiptId,
+                totalAmount = 150.0,
+                reason = "Damaged items"
+            ),
+            listOf(
+                com.example.data.local.SupplierReturnItemEntity(supplierReturnId = 0, inventoryItemId = profileId, description = "Profile", unit = "pcs", quantity = 1.0, unitCost = 100.0, lineTotal = 100.0),
+                com.example.data.local.SupplierReturnItemEntity(supplierReturnId = 0, inventoryItemId = glassId, description = "Glass", unit = "sqft", quantity = 0.5, unitCost = 100.0, lineTotal = 50.0)
+            )
+        ).getOrThrow()
+
+        assertEquals(2, db.businessOperationsDao().getItemsForSupplierReturnBusiness(returnId, 1).size)
+        assertEquals(2.0, repository.allInventoryItems.first().single { it.id == profileId }.quantityOnHand, 0.000001)
+        assertEquals(1.5, repository.allInventoryItems.first().single { it.id == glassId }.quantityOnHand, 0.000001)
+    }
+
+    @Test
     fun `partial goods receipts update stock average cost and purchase order status`() = runBlocking {
         val stockId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(
