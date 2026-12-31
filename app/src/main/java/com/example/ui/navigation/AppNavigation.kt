@@ -393,7 +393,7 @@ fun AppNavigation(
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
-                        val workspaceMenuTabs = mainTabs + mobileMoreTabs
+                        val workspaceMenuTabs = mainTabs + mobileMoreTabs.filter { it.route != Routes.SETTINGS }
                         val menuSections = listOf(
                             "OVERVIEW" to listOf(Routes.DASHBOARD),
                             "SALES & CUSTOMERS" to listOf(Routes.DOCUMENTS, Routes.CUSTOMERS),
