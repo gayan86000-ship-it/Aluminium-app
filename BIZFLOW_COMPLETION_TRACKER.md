@@ -14,7 +14,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 ## Completed / verified foundations
 - [x] BizFlow app branding and base logo.
 - [x] SAP Fiori-inspired base palette and initial grouped navigation.
-- [x] Language selection control (25 language options); full UI translations remain incomplete.
+- [x] Language selection restricted to the approved Sinhala, English and Tamil options; full UI translations remain incomplete.
 - [x] Currency selection control in business profile; global calculation/report propagation remains incomplete.
 - [x] Core account registration/login/session foundations.
 - [x] Multi-business foundation and separation work on the feature branch; full isolation audit and regression verification remain required.
@@ -112,3 +112,16 @@ Safety: all work remains on `feature/multi-business-system`; no main-branch chan
 - [ ] Continue backup/restore malformed-input, multi-business round-trip and interrupted-restore tests.
 
 Current code commits: `4de13a730c6303b93cbc6c9bf657d83eac3699cd` (scoped DAO deletes), `b43a22cf9be4d0100b0e3f044f636e4ddc82c69e` (repository uses scoped deletes), `9991488b46e2738448f31292add2deade8b07fdd` (refreshed data-isolation audit). Work remains only on `feature/multi-business-system`; no merge, deployment or release.
+
+
+## 2026-12-31 — P0 DAO and restore validation regression coverage
+
+- [x] Removed unused unscoped per-record lookup/delete methods from the audited customer, invoice, quotation, employee, attendance, finance and business-operations DAO surface.
+- [x] Replaced financial-position per-record deletion with a query requiring both record ID and business ID.
+- [x] Added tests for invoice, quotation and financial-position cross-business delete isolation.
+- [x] Exposed the restore integrity validator at module-internal visibility for focused tests (not a public app API).
+- [x] Added restore validator tests rejecting a child invoice item assigned to another business and rejecting a backup without the original Alawala business profile ID 1.
+- [ ] GitHub Actions validation and APK build for bddee6ccc160dd8165d17e0b36f65d25597cc798 are running; wait for both exact-head results before claiming these tests pass.
+- [ ] Continue broader read/update/search/export/sync isolation tests and real-device restore round trips.
+
+Current source-level caveat: unscoped all-record DAO reads remain necessary for the all-business backup export; bulk delete-all methods remain for validated full restore. They must stay inaccessible from ordinary active-business workflows. No merge, Production deployment or release.
