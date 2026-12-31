@@ -12,6 +12,10 @@ import com.example.data.local.CustomerEntity
 import com.example.data.local.EmployeeEntity
 import com.example.data.local.FinanceTransactionEntity
 import com.example.data.local.FinancialPositionItemEntity
+import com.example.data.local.BankAccountEntity
+import com.example.data.local.BankLedgerTransactionEntity
+import com.example.data.local.BankStatementLineEntity
+import com.example.data.local.BankReconciliationEntity
 import com.example.data.local.SupplierEntity
 import com.example.data.local.InventoryItemEntity
 import com.example.data.local.ProjectEntity
@@ -80,6 +84,11 @@ class BackupManager(
         val employees = db.employeeDao().getAllEmployees()
         val attendance = db.attendanceDao().getAllAttendance()
         val finance = db.financeDao().getAllTransactions()
+        val bankDao = db.bankLedgerDao()
+        val bankAccounts = bankDao.getAllAccountsForBackup()
+        val bankTransactions = bankDao.getAllTransactionsForBackup()
+        val bankStatementLines = bankDao.getAllStatementLinesForBackup()
+        val bankReconciliations = bankDao.getAllReconciliationsForBackup()
         val ops = db.businessOperationsDao()
         val inventory = ops.getInventory()
         val suppliers = ops.getSuppliers()
@@ -336,6 +345,31 @@ class BackupManager(
                     })
                 }
             })
+
+            put("bankAccounts", JSONArray().apply { bankAccounts.forEach { a -> put(JSONObject().apply {
+                put("id", a.id); put("businessId", a.businessId); put("bankName", a.bankName); put("accountName", a.accountName)
+                put("maskedAccountNumber", a.maskedAccountNumber); put("branch", a.branch); put("currencyCode", a.currencyCode)
+                put("openingBalance", a.openingBalance); put("openingBalanceDateMillis", a.openingBalanceDateMillis)
+                put("isActive", a.isActive); put("createdAt", a.createdAt); put("updatedAt", a.updatedAt)
+            }) } })
+            put("bankLedgerTransactions", JSONArray().apply { bankTransactions.forEach { t -> put(JSONObject().apply {
+                put("id", t.id); put("businessId", t.businessId); put("bankAccountId", t.bankAccountId)
+                put("transactionDateMillis", t.transactionDateMillis); put("direction", t.direction); put("amount", t.amount)
+                put("reference", t.reference); put("description", t.description); put("sourceType", t.sourceType)
+                put("sourceId", t.sourceId ?: JSONObject.NULL); put("createdAt", t.createdAt)
+            }) } })
+            put("bankStatementLines", JSONArray().apply { bankStatementLines.forEach { l -> put(JSONObject().apply {
+                put("id", l.id); put("businessId", l.businessId); put("bankAccountId", l.bankAccountId)
+                put("transactionDateMillis", l.transactionDateMillis); put("description", l.description); put("reference", l.reference)
+                put("debit", l.debit); put("credit", l.credit); put("externalLineKey", l.externalLineKey)
+                put("matchedBankTransactionId", l.matchedBankTransactionId ?: JSONObject.NULL); put("createdAt", l.createdAt)
+            }) } })
+            put("bankReconciliations", JSONArray().apply { bankReconciliations.forEach { r -> put(JSONObject().apply {
+                put("id", r.id); put("businessId", r.businessId); put("bankAccountId", r.bankAccountId)
+                put("statementEndMillis", r.statementEndMillis); put("statementClosingBalance", r.statementClosingBalance)
+                put("bookBalance", r.bookBalance); put("difference", r.difference); put("status", r.status)
+                put("completedAtMillis", r.completedAtMillis ?: JSONObject.NULL); put("createdAtMillis", r.createdAtMillis)
+            }) } })
 
             put("suppliers", JSONArray().apply {
                 suppliers.forEach { x -> put(JSONObject().apply {
@@ -773,6 +807,34 @@ class BackupManager(
                     )
                 }
 
+                val bankAccounts = parseArray(root.optJSONArray("bankAccounts") ?: JSONArray()) { o ->
+                    BankAccountEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), bankName=o.optString("bankName"),
+                        accountName=o.optString("accountName"), maskedAccountNumber=o.optString("maskedAccountNumber"), branch=o.optString("branch"),
+                        currencyCode=o.optString("currencyCode", "LKR"), openingBalance=o.optDouble("openingBalance", 0.0),
+                        openingBalanceDateMillis=o.optLong("openingBalanceDateMillis"), isActive=o.optBoolean("isActive", true),
+                        createdAt=o.optLong("createdAt"), updatedAt=o.optLong("updatedAt"))
+                }
+                val bankTransactions = parseArray(root.optJSONArray("bankLedgerTransactions") ?: JSONArray()) { o ->
+                    BankLedgerTransactionEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), bankAccountId=o.optLong("bankAccountId"),
+                        transactionDateMillis=o.optLong("transactionDateMillis"), direction=o.optString("direction"), amount=o.optDouble("amount", 0.0),
+                        reference=o.optString("reference"), description=o.optString("description"), sourceType=o.optString("sourceType", "MANUAL"),
+                        sourceId=if(o.isNull("sourceId")) null else o.optLong("sourceId"), createdAt=o.optLong("createdAt"))
+                }
+                val bankStatementLines = parseArray(root.optJSONArray("bankStatementLines") ?: JSONArray()) { o ->
+                    BankStatementLineEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), bankAccountId=o.optLong("bankAccountId"),
+                        transactionDateMillis=o.optLong("transactionDateMillis"), description=o.optString("description"), reference=o.optString("reference"),
+                        debit=o.optDouble("debit", 0.0), credit=o.optDouble("credit", 0.0), externalLineKey=o.optString("externalLineKey"),
+                        matchedBankTransactionId=if(o.isNull("matchedBankTransactionId")) null else o.optLong("matchedBankTransactionId"),
+                        createdAt=o.optLong("createdAt"))
+                }
+                val bankReconciliations = parseArray(root.optJSONArray("bankReconciliations") ?: JSONArray()) { o ->
+                    BankReconciliationEntity(id=o.optLong("id"), businessId=o.optInt("businessId", 1), bankAccountId=o.optLong("bankAccountId"),
+                        statementEndMillis=o.optLong("statementEndMillis"), statementClosingBalance=o.optDouble("statementClosingBalance", 0.0),
+                        bookBalance=o.optDouble("bookBalance", 0.0), difference=o.optDouble("difference", 0.0), status=o.optString("status", "OPEN"),
+                        completedAtMillis=if(o.isNull("completedAtMillis")) null else o.optLong("completedAtMillis"),
+                        createdAtMillis=o.optLong("createdAtMillis"))
+                }
+
 
                 val hasOperationsData = root.has("inventoryItems") || root.has("projects") || root.has("suppliers") || root.has("purchases") || root.has("businessReminders") || root.has("businessAssets") || root.has("purchaseOrders") || root.has("goodsReceipts") || root.has("supplierReturns")
                 val suppliers = parseArray(root.optJSONArray("suppliers") ?: JSONArray()) { o ->
@@ -901,11 +963,19 @@ class BackupManager(
                     supplierReturnItems = supplierReturnItems,
                     movements = movements,
                     reminders = reminders,
-                    assets = assets
+                    assets = assets,
+                    bankAccounts = bankAccounts,
+                    bankTransactions = bankTransactions,
+                    bankStatementLines = bankStatementLines,
+                    bankReconciliations = bankReconciliations
                 )
 
                 db.withTransaction {
                     db.financeDao().deleteAll()
+                    db.bankLedgerDao().deleteAllReconciliations()
+                    db.bankLedgerDao().deleteAllStatementLines()
+                    db.bankLedgerDao().deleteAllTransactions()
+                    db.bankLedgerDao().deleteAllAccounts()
                     // A legacy backup may not contain the newer operations arrays.
                     // Clear current operations first so restoring an older backup cannot
                     // leave newer assets, stock, projects, or suppliers behind.
@@ -929,6 +999,10 @@ class BackupManager(
                     employees.forEach { db.employeeDao().insertEmployee(it) }
                     attendance.forEach { db.attendanceDao().insertAttendance(it) }
                     finance.forEach { db.financeDao().insertTransaction(it) }
+                    bankAccounts.forEach { db.bankLedgerDao().insertAccount(it) }
+                    bankTransactions.forEach { db.bankLedgerDao().insertTransaction(it) }
+                    bankStatementLines.forEach { db.bankLedgerDao().insertStatementLines(listOf(it)) }
+                    bankReconciliations.forEach { db.bankLedgerDao().insertReconciliation(it) }
                     financialPositionItems.forEach { db.financialPositionDao().insert(it) }
                     if (hasOperationsData) {
                         suppliers.forEach { db.businessOperationsDao().insertSupplier(it) }
@@ -988,7 +1062,11 @@ class BackupManager(
         supplierReturnItems: List<SupplierReturnItemEntity>,
         movements: List<InventoryMovementEntity>,
         reminders: List<BusinessReminderEntity>,
-        assets: List<AssetEntity>
+        assets: List<AssetEntity>,
+        bankAccounts: List<BankAccountEntity> = emptyList(),
+        bankTransactions: List<BankLedgerTransactionEntity> = emptyList(),
+        bankStatementLines: List<BankStatementLineEntity> = emptyList(),
+        bankReconciliations: List<BankReconciliationEntity> = emptyList()
     ) {
         require(profiles.isNotEmpty()) { "Backup must contain at least one business profile." }
         val profileIds = profiles.map { it.id }
@@ -1049,6 +1127,10 @@ class BackupManager(
         requireUniqueIds("inventory movement", movements) { it.id }
         requireUniqueIds("business reminder", reminders) { it.id }
         requireUniqueIds("business asset", assets) { it.id }
+        requireUniqueIds("bank account", bankAccounts) { it.id }
+        requireUniqueIds("bank ledger transaction", bankTransactions) { it.id }
+        requireUniqueIds("bank statement line", bankStatementLines) { it.id }
+        requireUniqueIds("bank reconciliation", bankReconciliations) { it.id }
 
         requireKnownBusinesses("customer", customers) { it.businessId }
         requireKnownBusinesses("invoice", invoices) { it.businessId }
@@ -1075,9 +1157,33 @@ class BackupManager(
         requireKnownBusinesses("inventory movement", movements) { it.businessId }
         requireKnownBusinesses("business reminder", reminders) { it.businessId }
         requireKnownBusinesses("business asset", assets) { it.businessId }
+        requireKnownBusinesses("bank account", bankAccounts) { it.businessId }
+        requireKnownBusinesses("bank ledger transaction", bankTransactions) { it.businessId }
+        requireKnownBusinesses("bank statement line", bankStatementLines) { it.businessId }
+        requireKnownBusinesses("bank reconciliation", bankReconciliations) { it.businessId }
         require(assets.all { it.name.isNotBlank() && it.quantity > 0 && it.purchasePrice >= 0.0 && it.currentValue >= 0.0 }) {
             "Backup contains an invalid asset record."
         }
+
+        val bankAccountBusinesses = bankAccounts.associate { it.id to it.businessId }
+        val bankTransactionBusinesses = bankTransactions.associate { it.id to it.businessId }
+        require(bankAccounts.all { it.bankName.isNotBlank() && it.accountName.isNotBlank() && it.currencyCode in setOf("LKR", "USD", "INR") && it.openingBalance.isFinite() }) {
+            "Backup contains an invalid bank account."
+        }
+        require(bankTransactions.all { row ->
+            bankAccountBusinesses[row.bankAccountId] == row.businessId &&
+                row.direction in setOf("CREDIT", "DEBIT") && row.amount.isFinite() && row.amount > 0.0 && row.description.isNotBlank()
+        }) { "Backup contains an invalid or cross-business bank transaction." }
+        require(bankStatementLines.all { row ->
+            bankAccountBusinesses[row.bankAccountId] == row.businessId &&
+                row.debit.isFinite() && row.credit.isFinite() && row.debit >= 0.0 && row.credit >= 0.0 &&
+                ((row.debit > 0.0) xor (row.credit > 0.0)) &&
+                (row.matchedBankTransactionId?.let { bankTransactionBusinesses[it] == row.businessId } ?: true)
+        }) { "Backup contains an invalid or cross-business bank statement line." }
+        require(bankReconciliations.all { row ->
+            bankAccountBusinesses[row.bankAccountId] == row.businessId &&
+                row.statementClosingBalance.isFinite() && row.bookBalance.isFinite() && row.difference.isFinite()
+        }) { "Backup contains an invalid or cross-business bank reconciliation." }
 
         val customerBusinesses = customers.associate { it.id to it.businessId }
         val invoiceBusinesses = invoices.associate { it.id to it.businessId }
