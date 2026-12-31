@@ -49,7 +49,7 @@ import com.example.util.Formatters
 import java.time.LocalDate
 
 private enum class OperationsSection(val label: String) {
-    STOCK("Stock"), PROJECTS("Projects"), SUPPLIERS("Suppliers"),
+    STOCK("Stock"), STOCK_LEDGER("Stock Ledger"), PROJECTS("Projects"), SUPPLIERS("Suppliers"),
     PURCHASES("Purchases"), JOB_COSTS("Job Costs"), REMINDERS("Reminders")
 }
 
@@ -59,6 +59,7 @@ fun BusinessOperationsScreen(
     projects: List<ProjectEntity>,
     suppliers: List<SupplierEntity>,
     purchases: List<PurchaseEntity>,
+    inventoryMovements: List<InventoryMovementEntity> = emptyList(),
     costs: List<ProjectCostEntity>,
     reminders: List<BusinessReminderEntity>,
     currencyCode: String,
@@ -149,6 +150,7 @@ fun BusinessOperationsScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(when (section) {
                 OperationsSection.STOCK -> "Inventory items"
+                OperationsSection.STOCK_LEDGER -> "Stock movement history"
                 OperationsSection.PROJECTS -> "Customer projects"
                 OperationsSection.SUPPLIERS -> "Suppliers"
                 OperationsSection.PURCHASES -> "Purchase history"
@@ -214,6 +216,34 @@ fun BusinessOperationsScreen(
                                         TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+                OperationsSection.STOCK_LEDGER -> {
+                    if (inventoryMovements.isEmpty()) {
+                        item { EmptyOperationsCard("Stock movements will appear here when opening stock, purchases, usage or adjustments are recorded.") }
+                    }
+                    items(inventoryMovements, key = { it.id }) { movement ->
+                        val stockItem = inventory.firstOrNull { it.id == movement.inventoryItemId }
+                        val movementLabel = when (movement.movementType) {
+                            InventoryMovementType.OPENING -> "Opening balance"
+                            InventoryMovementType.PURCHASE -> "Purchase received"
+                            InventoryMovementType.USED -> "Material used"
+                            InventoryMovementType.ADJUSTMENT -> "Stock adjustment"
+                            else -> movement.movementType
+                        }
+                        Card {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stockItem?.name ?: "Stock item #${movement.inventoryItemId}", fontWeight = FontWeight.Bold)
+                                Text(movementLabel + " • " + java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(movement.movementDateMillis)))
+                                Text(
+                                    (if (movement.quantityChange > 0.0) "+" else "") + movement.quantityChange + " " + (stockItem?.unit ?: "") +
+                                        " • " + Formatters.formatCurrency(movement.unitCost, currencyCode) + " / unit",
+                                    color = if (movement.quantityChange < 0.0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                if (movement.notes.isNotBlank()) Text(movement.notes, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
