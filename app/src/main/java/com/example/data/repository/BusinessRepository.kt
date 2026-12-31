@@ -933,7 +933,7 @@ class BusinessRepository(
     }
 
 
-    suspend fun saveInventoryItem(item: InventoryItemEntity): Long {
+    suspend fun saveInventoryItem(item: InventoryItemEntity): Long = db.withTransaction {
         val activeId = preferences.preferencesFlow.first().activeBusinessId
         require(item.name.isNotBlank()) { "Stock item name is required." }
         require(item.unit.isNotBlank()) { "Stock unit is required." }
@@ -945,11 +945,37 @@ class BusinessRepository(
         require(item.quantityOnHand.isFinite() && item.quantityOnHand >= 0.0) { "Stock quantity must be a valid non-negative number." }
         require(item.reorderLevel.isFinite() && item.reorderLevel >= 0.0) { "Reorder level must be a valid non-negative number." }
         require(item.averageCost.isFinite() && item.salePrice.isFinite() && item.averageCost >= 0.0 && item.salePrice >= 0.0) { "Stock prices must be valid non-negative numbers." }
-        return if (item.id == 0L) operationsDao.insertInventoryItem(item.copy(businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(), unit = item.unit.trim()))
-        else {
-            operationsDao.getInventoryItemForBusiness(item.id, activeId)
+        val now = System.currentTimeMillis()
+        if (item.id == 0L) {
+            val id = operationsDao.insertInventoryItem(item.copy(
+                businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(),
+                unit = item.unit.trim(), createdAt = now, updatedAt = now
+            ))
+            if (item.quantityOnHand > 0.0) {
+                operationsDao.insertInventoryMovement(InventoryMovementEntity(
+                    businessId = activeId, inventoryItemId = id,
+                    movementType = InventoryMovementType.OPENING,
+                    quantityChange = item.quantityOnHand, unitCost = item.averageCost,
+                    movementDateMillis = now, notes = "Opening stock balance"
+                ))
+            }
+            id
+        } else {
+            val existing = operationsDao.getInventoryItemForBusiness(item.id, activeId)
                 ?: error("Inventory item not found for the active business")
-            operationsDao.updateInventoryItem(item.copy(businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(), unit = item.unit.trim(), updatedAt = System.currentTimeMillis()))
+            val delta = item.quantityOnHand - existing.quantityOnHand
+            operationsDao.updateInventoryItem(item.copy(
+                businessId = activeId, barcode = normalizedBarcode, name = item.name.trim(),
+                unit = item.unit.trim(), updatedAt = now
+            ))
+            if (kotlin.math.abs(delta) > 0.0000001) {
+                operationsDao.insertInventoryMovement(InventoryMovementEntity(
+                    businessId = activeId, inventoryItemId = item.id,
+                    movementType = InventoryMovementType.ADJUSTMENT,
+                    quantityChange = delta, unitCost = item.averageCost,
+                    movementDateMillis = now, notes = "Manual stock balance adjustment"
+                ))
+            }
             item.id
         }
     }
