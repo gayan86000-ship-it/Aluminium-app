@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `5e038f7b90f4da593a168cf6693e7f751b202166`  
+**Latest source review:** `bd928779cc8c53e622febb2aba10775788f89c7c`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -251,3 +251,10 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Added all six empty collections to both affected test calls in commit `5e038f7b90f4da593a168cf6693e7f751b202166`.
 - [ ] Exact-head validation run `52910509165` and APK run `52910509224` must both succeed before recording CI completion.
 - [ ] Add dedicated PO/GRN/supplier-return tests for status transition rules, partial receiving, over-receipt rejection, duplicate posting, cross-business references, stock average-cost updates, supplier return quantity caps and backup round-trip.
+
+
+## 2026-12-31 — Receiving quantity control
+
+- [x] Tightened Goods Receipt validation so accepted plus rejected quantity cannot exceed the outstanding quantity on the Purchase Order (`5c42e87e24a950e7c7b944753dbd41f1b451abdf`).
+- [x] Added a Robolectric repository regression test proving an over-received/rejected Goods Receipt is rejected and creates neither stock movement nor stock balance change (`bd928779cc8c53e622febb2aba10775788f89c7c`).
+- [ ] Exact-head validation run `52914189038` and APK run `52914189056` must succeed before marking this test/build step complete.
