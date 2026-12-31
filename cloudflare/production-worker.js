@@ -102,6 +102,44 @@ export default {
     const token=crypto.randomUUID()+crypto.randomUUID(); await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(token,uid).run();
     return json({ok:true,token,username});
    }
+   if(path==="/register" && request.method==="POST"){
+    let body;
+    try { body=await request.json(); } catch { return json({ok:false,error:"Invalid JSON request."},400); }
+    const requestedUsername=String(body.username||"").trim();
+    const password=String(body.password||"");
+    if(!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername)||password.length<12) {
+     return json({ok:false,error:"Username must be 4-32 characters; password must be at least 12 characters."},400);
+    }
+    const username=requestedUsername.toLowerCase();
+    const now=Math.floor(Date.now()/1000);
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS account_registration_attempts(ip TEXT NOT NULL,attempted_at INTEGER NOT NULL)").run();
+    await env.DB.prepare("DELETE FROM account_registration_attempts WHERE attempted_at<?").bind(now-3600).run();
+    const attempts=await env.DB.prepare("SELECT COUNT(*) AS n FROM account_registration_attempts WHERE ip=? AND attempted_at>=?").bind(ip,now-3600).first();
+    if(Number(attempts?.n||0)>=5) return json({ok:false,error:"Too many registration attempts. Please try again later."},429);
+    await env.DB.prepare("INSERT INTO account_registration_attempts(ip,attempted_at) VALUES(?,?)").bind(ip,now).run();
+    const existing=await env.DB.prepare("SELECT id FROM app_users WHERE lower(username)=?").bind(username).first();
+    if(existing) return json({ok:false,error:"That username is already registered."},409);
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+    const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);
+    const passwordHex=Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const saltHex=Array.from(salt).map(x=>x.toString(16).padStart(2,"0")).join("");
+    const userId=crypto.randomUUID();
+    const premiumCode=await createPremiumCode(env.DB);
+    try {
+     await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code,created_at) VALUES(?,?,?,?,CURRENT_TIMESTAMP)")
+      .bind(userId,username,saltHex+":"+passwordHex,premiumCode).run();
+    } catch {
+     return json({ok:false,error:"That username is already registered."},409);
+    }
+    const nowMs=Date.now();
+    await env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) VALUES(?,'free','free',0,?)").bind(userId,nowMs).run();
+    const token=crypto.randomUUID()+crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(token,userId).run();
+    return json({ok:true,token,username,premiumCode});
+   }
+
    if(path==="/login" && request.method==="POST"){
     const body=await request.json(); const username=String(body.username||"").trim(), password=String(body.password||"");
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_attempts(ip TEXT NOT NULL, attempted_at INTEGER NOT NULL)").run();
