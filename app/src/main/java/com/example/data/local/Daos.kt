@@ -467,6 +467,19 @@ interface BusinessOperationsDao {
     @Query("DELETE FROM project_costs WHERE id = :id AND businessId = :businessId")
     suspend fun deleteProjectCostForBusiness(id: Long, businessId: Int)
 
+    @Query("SELECT * FROM purchase_orders ORDER BY id")
+    suspend fun getPurchaseOrdersForBusinessAll(): List<PurchaseOrderEntity>
+    @Query("SELECT * FROM purchase_order_items ORDER BY id")
+    suspend fun getPurchaseOrderItemsAll(): List<PurchaseOrderItemEntity>
+    @Query("SELECT * FROM goods_receipts ORDER BY id")
+    suspend fun getGoodsReceiptsAll(): List<GoodsReceiptEntity>
+    @Query("SELECT * FROM goods_receipt_items ORDER BY id")
+    suspend fun getGoodsReceiptItemsAll(): List<GoodsReceiptItemEntity>
+    @Query("SELECT * FROM supplier_returns ORDER BY id")
+    suspend fun getSupplierReturnsAll(): List<SupplierReturnEntity>
+    @Query("SELECT * FROM supplier_return_items ORDER BY id")
+    suspend fun getSupplierReturnItemsAll(): List<SupplierReturnItemEntity>
+
     @Query("SELECT * FROM purchase_orders WHERE businessId = :businessId ORDER BY orderDateMillis DESC, id DESC")
     fun observePurchaseOrdersForBusiness(businessId: Int): Flow<List<PurchaseOrderEntity>>
     @Query("SELECT * FROM purchase_orders WHERE businessId = :businessId ORDER BY id")
