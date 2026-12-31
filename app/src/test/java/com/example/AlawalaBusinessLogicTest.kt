@@ -1391,4 +1391,79 @@ class AlawalaBusinessLogicTest {
         assertEquals(5.0, repository.allInventoryItems.first().single().quantityOnHand, 0.01)
     }
 
+
+    @Test
+    fun `invoice cannot reference another businesses customer or source quotation`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Second Business",
+            phone = "0712345678"
+        )
+
+        management.switchBusiness(secondBusiness.id)
+        val foreignCustomerId = repository.saveCustomer(
+            CustomerEntity(name = "Second Business Customer")
+        )
+        val foreignQuotationId = repository.saveQuotation(
+            quotation = QuotationEntity(
+                quotationNumber = "",
+                quotationDateMillis = System.currentTimeMillis(),
+                customerName = "Second Business Customer"
+            ),
+            items = listOf(
+                QuotationItemEntity(
+                    quotationId = 0,
+                    description = "Foreign service",
+                    quantity = 1.0,
+                    unitPrice = 1000.0
+                )
+            )
+        )
+
+        management.switchBusiness(1)
+        val foreignCustomerInvoice = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "",
+                invoiceDateMillis = System.currentTimeMillis(),
+                customerId = foreignCustomerId,
+                customerName = "Second Business Customer"
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    description = "Unauthorized customer link",
+                    quantity = 1.0,
+                    unitPrice = 1000.0
+                )
+            )
+        )
+        assertTrue("Invoice must reject a customer owned by another business", runCatching { foreignCustomerInvoice }.isFailure)
+        assertTrue(repository.allInvoices.first().isEmpty())
+
+        val foreignQuotationInvoice = repository.saveInvoice(
+            invoice = InvoiceEntity(
+                invoiceNumber = "",
+                invoiceDateMillis = System.currentTimeMillis(),
+                sourceQuotationId = foreignQuotationId,
+                customerName = "Foreign quotation"
+            ),
+            items = listOf(
+                InvoiceItemEntity(
+                    invoiceId = 0,
+                    description = "Unauthorized quotation conversion",
+                    quantity = 1.0,
+                    unitPrice = 1000.0
+                )
+            )
+        )
+        assertTrue("Invoice must reject a source quotation owned by another business", runCatching { foreignQuotationInvoice }.isFailure)
+        assertTrue(repository.allInvoices.first().isEmpty())
+
+        management.switchBusiness(secondBusiness.id)
+        assertEquals(1, repository.allQuotations.first().size)
+        assertEquals("Second Business Customer", repository.allCustomers.first().single().name)
+    }
+
 }
