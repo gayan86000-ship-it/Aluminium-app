@@ -301,3 +301,6 @@ Important: backup export remains all-business by design. The app must communicat
 
 - [x] Added regression coverage proving cumulative supplier returns cannot exceed accepted goods-receipt quantity across separate return transactions.
 - [ ] Await exact-head validation and APK workflows for the cumulative supplier-return guard test.
+
+- [x] Removed obsolete single-line Purchase Order/GRN/Supplier Return draft state and the duplicate PO-level stock selector; each PO row now owns its optional stock link.
+- [ ] Validate the simplified purchasing forms with exact-head CI and Android UI tests.
