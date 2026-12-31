@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `bd928779cc8c53e622febb2aba10775788f89c7c`  
+**Latest source review:** `0fddf1046b489eb12ad0c7669b9ad81db121a7e3`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -267,3 +267,6 @@ Important: backup export remains all-business by design. The app must communicat
 - [ ] Replace first-line Goods Receipt editor with per-PO-line accepted/rejected quantities and unit costs, show already received/remaining quantities per line, and submit all entered lines together.
 - [ ] Replace single-line Supplier Return editor with multi-line return rows, each linked to eligible accepted GRN items and capped by prior returns and current stock.
 - [ ] Add integration tests for multi-line PO, partial receipt across multiple lines, rejected quantities, return of multiple items, and duplicate/tenant-safe posting.
+
+- [x] Added a partial Goods Receipt integration regression test: accepted quantities update stock and weighted average cost, rejected quantities do not increase stock, and PO status advances from PARTIALLY_RECEIVED to RECEIVED after the remaining accepted quantity is posted (`0fddf1046b489eb12ad0c7669b9ad81db121a7e3`).
+- [ ] Exact-head CI for this new test must pass before marking the receiving tests complete.
