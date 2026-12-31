@@ -371,7 +371,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         else -> Text(
-                            "Free is available forever: one business, customers, invoices, quotations, basic finance, reports and manual backup. Premium adds multi-business, inventory, purchases, project costing, payroll, assets, advanced reports and automated backup.",
+                            "Free includes invoices, quotations, customers and suppliers, finance and expenses, PDF reports and manual backup. Premium adds multi-business support, JPG reports, WhatsApp sharing and cloud backup.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
