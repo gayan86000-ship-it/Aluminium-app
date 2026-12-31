@@ -4,7 +4,7 @@
 
 - Worker: `bizflow-erp-production-api`
 - HTTPS endpoint: https://bizflow-erp-production-api.gayan86000.workers.dev
-- Worker deployment: `20a63a411bfe4d27821fbc248bb5aa48`
+- Worker deployment: `b066c1fd4ee74e0bab3eb46d0be72514`
 - D1 database: `bizflow-erp-production`
 - D1 database ID: `09f5e7c2-d058-4fb1-bcb6-9417bf95c203`
 - Primary placement: APAC; read replication: automatic.
@@ -28,7 +28,8 @@ Migration `0012_account_recovery_and_deletion.sql` creates the recovery-code and
 ## Email sender configuration required
 
 Before recovery and email backup can operate in production, configure these Worker settings using a verified sender domain:
-- Secret: `RESEND_API_KEY`
+- Secret: `RESEND_API_KEY` (or configure the Cloudflare Email binding).
+- Secret: `BIZFLOW_RECOVERY_PEPPER` (a long random secret used to protect six-digit recovery codes at rest; if omitted, the Worker uses `RESEND_API_KEY` as the pepper).
 - Variable: `BIZFLOW_EMAIL_FROM` (a verified sender, e.g. `BizFlow ERP <no-reply@your-verified-domain>`)
 
 The API key is not stored in GitHub or this document. Until those values are configured, the account recovery endpoint deliberately returns a clear service-not-configured response rather than pretending that an email was sent.
