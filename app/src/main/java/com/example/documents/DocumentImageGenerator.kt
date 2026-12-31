@@ -73,7 +73,8 @@ class DocumentImageGenerator(private val context: Context) {
                 append(item.description.ifBlank { "-" })
             }
             val descLayout = buildStaticLayout(labelText, textPaint(22f, COLOR_TEXT), 520)
-            val rowH = maxOf(descLayout.height.toFloat(), 32f) + 28f
+            val compact = activeDesign.get()?.compact == true
+            val rowH = maxOf(descLayout.height.toFloat(), if (compact) 26f else 32f) + if (compact) 18f else 28f
             Triple(item, descLayout, rowH)
         }
 
@@ -264,7 +265,8 @@ class DocumentImageGenerator(private val context: Context) {
                 append(item.description.ifBlank { "-" })
             }
             val descLayout = buildStaticLayout(labelText, textPaint(22f, COLOR_TEXT), 520)
-            val rowH = maxOf(descLayout.height.toFloat(), 32f) + 28f
+            val compact = activeDesign.get()?.compact == true
+            val rowH = maxOf(descLayout.height.toFloat(), if (compact) 26f else 32f) + if (compact) 18f else 28f
             Triple(item, descLayout, rowH)
         }
 
