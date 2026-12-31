@@ -58,7 +58,7 @@ private val accountCategoryOptions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountsMenuScreen(onOpenCategory: (String) -> Unit, onBack: () -> Unit) {
+fun AccountsMenuScreen(onOpenCategory: (String) -> Unit, onOpenBankLedger: () -> Unit, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(title = { Text("Cash & Assets") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -66,6 +66,17 @@ fun AccountsMenuScreen(onOpenCategory: (String) -> Unit, onBack: () -> Unit) {
     }) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text("Manage business money, assets, loans and capital. Entries are included in financial position reports.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                Card(onClick = onOpenBankLedger, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Bank Account Ledger & Reconciliation", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("Separate accounts, deposits, withdrawals and statement balance checks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+            }
             items(accountCategoryOptions) { option ->
                 Card(onClick = { onOpenCategory(option.id) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
