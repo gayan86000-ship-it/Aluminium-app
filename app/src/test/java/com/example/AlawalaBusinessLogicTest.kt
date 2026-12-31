@@ -233,6 +233,7 @@ class AlawalaBusinessLogicTest {
 
     @Test
     fun `purchase orders persist multiple item lines and aggregate totals`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val firstStockId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(name = "Aluminium Profile", quantityOnHand = 0.0)
         )
@@ -268,8 +269,8 @@ class AlawalaBusinessLogicTest {
             )
         ).getOrThrow()
 
-        val savedOrder = db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)
-        val savedLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1)
+        val savedOrder = db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, activeBusinessId)
+        val savedLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, activeBusinessId)
         assertEquals(155.0, savedOrder?.totalAmount ?: 0.0, 0.000001)
         assertEquals(2, savedLines.size)
         assertEquals(setOf(firstStockId, secondStockId), savedLines.mapNotNull { it.inventoryItemId }.toSet())
@@ -278,6 +279,7 @@ class AlawalaBusinessLogicTest {
 
     @Test
     fun `goods receipt posts multiple purchase order lines together`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val profileId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(name = "Profile", quantityOnHand = 0.0)
         )
@@ -293,7 +295,7 @@ class AlawalaBusinessLogicTest {
         ).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
-        val orderLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1).associateBy { it.description }
+        val orderLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, activeBusinessId).associateBy { it.description }
 
         repository.postGoodsReceipt(
             com.example.data.local.GoodsReceiptEntity(receiptNumber = "GRN-TEST-MULTI", purchaseOrderId = orderId),
@@ -303,17 +305,18 @@ class AlawalaBusinessLogicTest {
             )
         ).getOrThrow()
 
-        assertEquals(2, db.businessOperationsDao().getGoodsReceiptItemsForBusiness(1).size)
+        assertEquals(2, db.businessOperationsDao().getGoodsReceiptItemsForBusiness(activeBusinessId).size)
         assertEquals(2.0, repository.allInventoryItems.first().single { it.id == profileId }.quantityOnHand, 0.000001)
         assertEquals(1.0, repository.allInventoryItems.first().single { it.id == glassId }.quantityOnHand, 0.000001)
         assertEquals(
             com.example.data.local.PurchaseOrderStatus.PARTIALLY_RECEIVED,
-            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)?.status
+            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, activeBusinessId)?.status
         )
     }
 
     @Test
     fun `supplier return posts multiple accepted receipt lines together`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val profileId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(name = "Profile", quantityOnHand = 0.0)
         )
@@ -329,7 +332,7 @@ class AlawalaBusinessLogicTest {
         ).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
-        val orderLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1).associateBy { it.description }
+        val orderLines = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, activeBusinessId).associateBy { it.description }
         val receiptId = repository.postGoodsReceipt(
             com.example.data.local.GoodsReceiptEntity(receiptNumber = "GRN-TEST-RETURN-MULTI", purchaseOrderId = orderId),
             listOf(
@@ -352,13 +355,14 @@ class AlawalaBusinessLogicTest {
             )
         ).getOrThrow()
 
-        assertEquals(2, db.businessOperationsDao().getItemsForSupplierReturnBusiness(returnId, 1).size)
+        assertEquals(2, db.businessOperationsDao().getItemsForSupplierReturnBusiness(returnId, activeBusinessId).size)
         assertEquals(2.0, repository.allInventoryItems.first().single { it.id == profileId }.quantityOnHand, 0.000001)
         assertEquals(1.5, repository.allInventoryItems.first().single { it.id == glassId }.quantityOnHand, 0.000001)
     }
 
     @Test
     fun `partial goods receipts update stock average cost and purchase order status`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val stockId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(
                 name = "Test Aluminium Profile",
@@ -385,7 +389,7 @@ class AlawalaBusinessLogicTest {
         ).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.APPROVED).getOrThrow()
         repository.transitionPurchaseOrder(orderId, com.example.data.local.PurchaseOrderStatus.SENT).getOrThrow()
-        val orderLineId = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, 1).single().id
+        val orderLineId = db.businessOperationsDao().getItemsForPurchaseOrderBusiness(orderId, activeBusinessId).single().id
 
         repository.postGoodsReceipt(
             com.example.data.local.GoodsReceiptEntity(
@@ -409,7 +413,7 @@ class AlawalaBusinessLogicTest {
         assertEquals(160.0, stock.averageCost, 0.000001)
         assertEquals(
             com.example.data.local.PurchaseOrderStatus.PARTIALLY_RECEIVED,
-            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)?.status
+            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, activeBusinessId)?.status
         )
 
         repository.postGoodsReceipt(
@@ -434,14 +438,15 @@ class AlawalaBusinessLogicTest {
         assertEquals(171.4285714286, stock.averageCost, 0.000001)
         assertEquals(
             com.example.data.local.PurchaseOrderStatus.RECEIVED,
-            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, 1)?.status
+            db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, activeBusinessId)?.status
         )
-        assertEquals(2, db.businessOperationsDao().getGoodsReceiptsForBusiness(1).size)
-        assertEquals(2, db.businessOperationsDao().getInventoryMovementsForBusiness(1).size)
+        assertEquals(2, db.businessOperationsDao().getGoodsReceiptsForBusiness(activeBusinessId).size)
+        assertEquals(2, db.businessOperationsDao().getInventoryMovementsForBusiness(activeBusinessId).size)
     }
 
     @Test
     fun `goods receipt rejects accepted plus rejected quantity above remaining purchase order`() = runBlocking {
+        val activeBusinessId = PreferencesManager(context).preferencesFlow.first().activeBusinessId
         val stockId = repository.saveInventoryItem(
             com.example.data.local.InventoryItemEntity(
                 name = "Aluminium Profile",
@@ -478,7 +483,7 @@ class AlawalaBusinessLogicTest {
                 com.example.data.local.GoodsReceiptItemEntity(
                     goodsReceiptId = 0,
                     purchaseOrderItemId = db.businessOperationsDao()
-                        .getItemsForPurchaseOrderBusiness(orderId, 1).single().id,
+                        .getItemsForPurchaseOrderBusiness(orderId, activeBusinessId).single().id,
                     inventoryItemId = stockId,
                     acceptedQuantity = 1.0,
                     rejectedQuantity = 5.0,
@@ -489,8 +494,8 @@ class AlawalaBusinessLogicTest {
 
         assertTrue("Accepted plus rejected quantity cannot exceed the outstanding PO quantity", rejected.isFailure)
         assertEquals(0.0, repository.allInventoryItems.first().single().quantityOnHand, 0.000001)
-        assertTrue(db.businessOperationsDao().getGoodsReceiptsForBusiness(1).isEmpty())
-        assertTrue(db.businessOperationsDao().getInventoryMovementsForBusiness(1).isEmpty())
+        assertTrue(db.businessOperationsDao().getGoodsReceiptsForBusiness(activeBusinessId).isEmpty())
+        assertTrue(db.businessOperationsDao().getInventoryMovementsForBusiness(activeBusinessId).isEmpty())
     }
 
     @Test
