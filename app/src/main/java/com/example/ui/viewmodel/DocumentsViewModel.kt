@@ -235,7 +235,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isGeneratingFile.value = true
             runCatching {
-                val profile = container.repository.businessProfile.first()
+                val profile = container.database.businessProfileDao().getProfileById(details.invoice.businessId) ?: container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().invoiceDesign
                 container.pdfGenerator.generateInvoicePdf(details, profile, design, ensureDocumentQr(details.invoice.businessId, VerifiedDocumentType.INVOICE, details.invoice.id, details.invoice.updatedAt))
             }.onSuccess { file ->
@@ -254,7 +254,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val profile = container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().invoiceDesign
-                container.imageGenerator.generateInvoiceJpg(details, profile, design, ensureDocumentQr(details.invoice.businessId, VerifiedDocumentType.INVOICE, details.invoice.id))
+                container.imageGenerator.generateInvoiceJpg(details, profile, design, ensureDocumentQr(details.invoice.businessId, VerifiedDocumentType.INVOICE, details.invoice.id, details.invoice.updatedAt))
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -269,7 +269,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isGeneratingFile.value = true
             runCatching {
-                val profile = container.repository.businessProfile.first()
+                val profile = container.database.businessProfileDao().getProfileById(details.quotation.businessId) ?: container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().quotationDesign
                 container.pdfGenerator.generateQuotationPdf(details, profile, design, ensureDocumentQr(details.quotation.businessId, VerifiedDocumentType.QUOTATION, details.quotation.id, details.quotation.updatedAt))
             }.onSuccess { file ->
@@ -288,7 +288,7 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val profile = container.repository.businessProfile.first()
                 val design = container.preferencesManager.preferencesFlow.first().quotationDesign
-                container.imageGenerator.generateQuotationJpg(details, profile, design, ensureDocumentQr(details.quotation.businessId, VerifiedDocumentType.QUOTATION, details.quotation.id))
+                container.imageGenerator.generateQuotationJpg(details, profile, design, ensureDocumentQr(details.quotation.businessId, VerifiedDocumentType.QUOTATION, details.quotation.id, details.quotation.updatedAt))
             }.onSuccess { file ->
                 _isGeneratingFile.value = false
                 onReady(file)
@@ -316,9 +316,9 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isGeneratingFile.value = true
             runCatching {
-                val profile = container.businessManagementRepository.observeBusiness(order.businessId).first()
+                val profile = container.database.businessProfileDao().getProfileById(order.businessId)
                     ?: container.repository.businessProfile.first()
-                val qr = ensureDocumentQr(order.businessId, VerifiedDocumentType.PURCHASE_ORDER, order.id)
+                val qr = ensureDocumentQr(order.businessId, VerifiedDocumentType.PURCHASE_ORDER, order.id, order.updatedAtMillis)
                 container.imageGenerator.generatePurchaseOrderJpg(order, items, profile, qr)
             }.onSuccess { _isGeneratingFile.value = false; onReady(it) }
                 .onFailure { _isGeneratingFile.value = false; _message.value = "Purchase Order JPG failed: ${it.message}" }
