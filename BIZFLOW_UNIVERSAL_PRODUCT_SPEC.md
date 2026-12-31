@@ -1,5 +1,13 @@
 # BizFlow — Universal Business Product Specification
 
+
+## Approved regional settings
+
+- The app supports exactly three interface languages: Sinhala, English and Tamil. Do not expose additional language choices unless the owner changes this decision.
+- The app supports exactly three currencies: USD, LKR and INR. Do not expose additional currency choices unless the owner changes this decision.
+- Format amounts using the selected business currency and locale; Indian currency values must support Indian digit grouping (12,34,567.89).
+- Do not silently aggregate different currencies. Any exchange-rate conversion must be explicit and traceable.
+
 Status: product foundation and implementation specification. This document does not claim that the listed features are already implemented.
 
 ## Product goal
