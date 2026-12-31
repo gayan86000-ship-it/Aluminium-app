@@ -137,6 +137,9 @@ interface BankLedgerDao {
     @Update
     suspend fun updateStatementLine(line: BankStatementLineEntity)
 
+    @Query("UPDATE bank_statement_lines SET matchedBankTransactionId = NULL WHERE id = :lineId AND businessId = :businessId AND matchedBankTransactionId = :transactionId")
+    suspend fun unmatchStatementLine(lineId: Long, businessId: Int, transactionId: Long): Int
+
     @Query("SELECT * FROM bank_reconciliations WHERE businessId = :businessId ORDER BY statementEndMillis DESC")
     fun observeAllReconciliations(businessId: Int): Flow<List<BankReconciliationEntity>>
 
