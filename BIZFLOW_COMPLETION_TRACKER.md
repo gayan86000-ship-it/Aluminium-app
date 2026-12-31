@@ -158,3 +158,10 @@ No main-branch changes, merge, Production deployment or release was performed.
 - [ ] Continue additive, business-scoped Room schema and backup/restore/sync design before bank ledger implementation; preserve schema history and all existing Alawala data.
 
 No merge, main-branch changes, Production deployment or release.
+
+
+## 2026-12-31 — Android permission minimisation
+
+- [x] Removed unused `REQUEST_INSTALL_PACKAGES` from the app manifest after reviewing the source tree; no app-side package installation flow was found.
+- [x] CAMERA remains for the barcode scanner and POST_NOTIFICATIONS remains for reminders; their runtime and Play Data Safety implications still need device/release review.
+- [ ] Exact-head CI and merged-manifest review are pending for the permission change.
