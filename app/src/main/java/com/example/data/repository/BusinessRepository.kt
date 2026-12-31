@@ -21,6 +21,15 @@ import com.example.data.local.PurchaseEntity
 import com.example.data.local.PurchaseItemEntity
 import com.example.data.local.InventoryMovementEntity
 import com.example.data.local.InventoryMovementType
+import com.example.data.local.PurchaseOrderEntity
+import com.example.data.local.PurchaseOrderItemEntity
+import com.example.data.local.PurchaseOrderStatus
+import com.example.data.local.GoodsReceiptEntity
+import com.example.data.local.GoodsReceiptItemEntity
+import com.example.data.local.GoodsReceiptStatus
+import com.example.data.local.SupplierReturnEntity
+import com.example.data.local.SupplierReturnItemEntity
+import com.example.data.local.SupplierReturnStatus
 import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.FinanceType
 import com.example.data.local.InvoiceEntity
@@ -900,10 +909,260 @@ class BusinessRepository(
     val allProjectCosts: Flow<List<ProjectCostEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeProjectCostsForBusiness(it.activeBusinessId) }
     val allPurchases: Flow<List<PurchaseEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchasesForBusiness(it.activeBusinessId) }
     val allInventoryMovements: Flow<List<InventoryMovementEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeInventoryMovementsForBusiness(it.activeBusinessId) }
+    val allPurchaseOrders: Flow<List<PurchaseOrderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observePurchaseOrdersForBusiness(it.activeBusinessId) }
+    val allGoodsReceipts: Flow<List<GoodsReceiptEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeGoodsReceiptsForBusiness(it.activeBusinessId) }
+    val allSupplierReturns: Flow<List<SupplierReturnEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeSupplierReturnsForBusiness(it.activeBusinessId) }
     val allBusinessReminders: Flow<List<BusinessReminderEntity>> = preferences.preferencesFlow.flatMapLatest { operationsDao.observeRemindersForBusiness(it.activeBusinessId) }
 
     val allAssets: Flow<List<AssetEntity>> = preferences.preferencesFlow.flatMapLatest {
         operationsDao.observeAssetsForBusiness(it.activeBusinessId)
+    }
+
+    suspend fun savePurchaseOrder(order: PurchaseOrderEntity, items: List<PurchaseOrderItemEntity>): Result<Long> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            require(items.isNotEmpty()) { "A purchase order must contain at least one item." }
+            require(order.discount.isFinite() && order.discount >= 0.0 && order.tax.isFinite() && order.tax >= 0.0) {
+                "Discount and tax must be valid non-negative amounts."
+            }
+            require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitCost.isFinite() && it.unitCost >= 0.0 && it.lineTotal.isFinite() && it.lineTotal >= 0.0 }) {
+                "Purchase order items need descriptions, positive quantities and valid costs."
+            }
+            require(items.all { kotlin.math.abs(it.quantity * it.unitCost - it.lineTotal) <= 0.01 }) {
+                "Each purchase order line total must equal quantity multiplied by unit cost."
+            }
+            val subtotal = items.sumOf { it.lineTotal }
+            require(order.discount <= subtotal) { "Purchase order discount cannot exceed subtotal." }
+            val total = subtotal - order.discount + order.tax
+            require(total.isFinite() && kotlin.math.abs(total - order.totalAmount) <= 0.01) {
+                "Purchase order total must equal subtotal minus discount plus tax."
+            }
+            order.supplierId?.let { supplierId ->
+                require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) {
+                    "Supplier not found for the active business."
+                }
+            }
+            items.forEach { line ->
+                line.inventoryItemId?.let { inventoryId ->
+                    require(operationsDao.getInventoryItemForBusiness(inventoryId, activeId) != null) {
+                        "Purchase order item inventory does not belong to the active business."
+                    }
+                }
+            }
+            val now = System.currentTimeMillis()
+            val existing = if (order.id > 0L) operationsDao.getPurchaseOrderForBusiness(order.id, activeId) else null
+            if (order.id > 0L) require(existing != null) { "Purchase order not found for the active business." }
+            if (existing != null) {
+                require(existing.status == PurchaseOrderStatus.DRAFT) { "Only draft purchase orders can be edited." }
+                require(operationsDao.getGoodsReceiptsForBusiness(activeId).none { it.purchaseOrderId == existing.id && it.status == GoodsReceiptStatus.POSTED }) {
+                    "A purchase order with posted receipts cannot be edited."
+                }
+            }
+            val number = order.orderNumber.trim().ifBlank {
+                existing?.orderNumber ?: run {
+                    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                    val prefix = "PO-$year-"
+                    val next = operationsDao.getPurchaseOrdersForBusiness(activeId)
+                        .mapNotNull { row -> row.orderNumber.removePrefix(prefix).takeIf { row.orderNumber.startsWith(prefix) }?.toIntOrNull() }
+                        .maxOrNull()?.plus(1) ?: 1
+                    prefix + next.toString().padStart(5, '0')
+                }
+            }
+            val duplicate = operationsDao.findPurchaseOrderNumber(activeId, number)
+            require(duplicate == null || duplicate.id == order.id) { "Purchase order number already exists in this business." }
+            val normalized = order.copy(
+                businessId = activeId, orderNumber = number, status = existing?.status ?: PurchaseOrderStatus.DRAFT,
+                subtotal = subtotal, totalAmount = total, createdAtMillis = existing?.createdAtMillis ?: now, updatedAtMillis = now
+            )
+            val savedId = if (existing == null) {
+                operationsDao.insertPurchaseOrder(normalized.copy(id = 0))
+            } else {
+                operationsDao.updatePurchaseOrder(normalized.copy(id = existing.id))
+                operationsDao.deletePurchaseOrderItemsForBusiness(existing.id, activeId)
+                existing.id
+            }
+            val normalizedItems = items.map { it.copy(id = 0, businessId = activeId, purchaseOrderId = savedId) }
+            operationsDao.insertPurchaseOrderItems(normalizedItems)
+            savedId
+        }
+    }
+
+    suspend fun transitionPurchaseOrder(id: Long, nextStatus: String): Result<Unit> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            val order = operationsDao.getPurchaseOrderForBusiness(id, activeId)
+                ?: error("Purchase order not found for the active business.")
+            val receipts = operationsDao.getGoodsReceiptsForBusiness(activeId).filter {
+                it.purchaseOrderId == id && it.status == GoodsReceiptStatus.POSTED
+            }
+            val allowed = when (order.status) {
+                PurchaseOrderStatus.DRAFT -> setOf(PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.CANCELLED)
+                PurchaseOrderStatus.APPROVED -> setOf(PurchaseOrderStatus.SENT, PurchaseOrderStatus.CANCELLED)
+                PurchaseOrderStatus.SENT -> if (receipts.isEmpty()) setOf(PurchaseOrderStatus.CANCELLED) else emptySet()
+                else -> emptySet()
+            }
+            require(nextStatus in allowed) { "This purchase order status change is not allowed." }
+            val now = System.currentTimeMillis()
+            operationsDao.updatePurchaseOrder(order.copy(
+                status = nextStatus,
+                approvedAtMillis = if (nextStatus == PurchaseOrderStatus.APPROVED) now else order.approvedAtMillis,
+                sentAtMillis = if (nextStatus == PurchaseOrderStatus.SENT) now else order.sentAtMillis,
+                updatedAtMillis = now
+            ))
+        }
+    }
+
+    suspend fun postGoodsReceipt(receipt: GoodsReceiptEntity, items: List<GoodsReceiptItemEntity>): Result<Long> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            require(items.isNotEmpty()) { "A goods receipt must contain at least one item." }
+            val order = operationsDao.getPurchaseOrderForBusiness(receipt.purchaseOrderId, activeId)
+                ?: error("Purchase order not found for the active business.")
+            require(order.status == PurchaseOrderStatus.SENT || order.status == PurchaseOrderStatus.APPROVED || order.status == PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+                "Only approved or sent purchase orders can receive goods."
+            }
+            receipt.supplierId?.let { supplierId ->
+                require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null && supplierId == order.supplierId) {
+                    "Goods receipt supplier does not match the purchase order."
+                }
+            }
+            val orderItems = operationsDao.getItemsForPurchaseOrderBusiness(order.id, activeId).associateBy { it.id }
+            require(items.map { it.purchaseOrderItemId }.distinct().size == items.size) { "A purchase order item can appear only once in a goods receipt." }
+            val existingReceipts = operationsDao.getGoodsReceiptsForBusiness(activeId)
+                .filter { it.purchaseOrderId == order.id && it.status == GoodsReceiptStatus.POSTED }
+            val existingReceiptIds = existingReceipts.map { it.id }.toSet()
+            val alreadyAccepted = operationsDao.getGoodsReceiptItemsForBusiness(activeId)
+                .filter { it.goodsReceiptId in existingReceiptIds }
+                .groupBy { it.purchaseOrderItemId }
+                .mapValues { (_, rows) -> rows.sumOf { it.acceptedQuantity } }
+            val normalizedItems = items.map { line ->
+                val orderLine = orderItems[line.purchaseOrderItemId]
+                    ?: error("Goods receipt item does not belong to this purchase order.")
+                require(line.acceptedQuantity.isFinite() && line.acceptedQuantity >= 0.0 &&
+                    line.rejectedQuantity.isFinite() && line.rejectedQuantity >= 0.0 &&
+                    line.unitCost.isFinite() && line.unitCost >= 0.0 &&
+                    line.acceptedQuantity + line.rejectedQuantity > 0.0) {
+                    "Received and rejected quantities and unit cost must be valid."
+                }
+                val remaining = (orderLine.quantity - (alreadyAccepted[orderLine.id] ?: 0.0)).coerceAtLeast(0.0)
+                require(line.acceptedQuantity <= remaining + 0.0000001) {
+                    "Accepted quantity exceeds the remaining quantity on the purchase order."
+                }
+                require(line.inventoryItemId == orderLine.inventoryItemId) {
+                    "Goods receipt inventory item must match its purchase order line."
+                }
+                line.copy(id = 0, businessId = activeId, goodsReceiptId = 0)
+            }
+            val now = System.currentTimeMillis()
+            val number = receipt.receiptNumber.trim().ifBlank {
+                val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                val prefix = "GRN-$year-"
+                val next = operationsDao.getGoodsReceiptsForBusiness(activeId)
+                    .mapNotNull { row -> row.receiptNumber.removePrefix(prefix).takeIf { row.receiptNumber.startsWith(prefix) }?.toIntOrNull() }
+                    .maxOrNull()?.plus(1) ?: 1
+                prefix + next.toString().padStart(5, '0')
+            }
+            require(operationsDao.findGoodsReceiptNumber(activeId, number) == null) { "Goods receipt number already exists in this business." }
+            val receiptId = operationsDao.insertGoodsReceipt(receipt.copy(
+                id = 0, businessId = activeId, receiptNumber = number, status = GoodsReceiptStatus.POSTED,
+                supplierId = receipt.supplierId ?: order.supplierId, postedAtMillis = now, createdAtMillis = now
+            ))
+            val savedItems = normalizedItems.map { it.copy(goodsReceiptId = receiptId) }
+            operationsDao.insertGoodsReceiptItems(savedItems)
+            savedItems.forEach { line ->
+                val inventoryId = line.inventoryItemId ?: return@forEach
+                if (line.acceptedQuantity <= 0.0) return@forEach
+                val stock = operationsDao.getInventoryItemForBusiness(inventoryId, activeId)
+                    ?: error("Goods receipt inventory item was not found.")
+                val nextQty = stock.quantityOnHand + line.acceptedQuantity
+                val nextCost = if (nextQty > 0.0) {
+                    ((stock.quantityOnHand * stock.averageCost) + (line.acceptedQuantity * line.unitCost)) / nextQty
+                } else line.unitCost
+                operationsDao.updateInventoryItem(stock.copy(quantityOnHand = nextQty, averageCost = nextCost, updatedAt = now))
+                operationsDao.insertInventoryMovement(InventoryMovementEntity(
+                    businessId = activeId, inventoryItemId = inventoryId, movementType = InventoryMovementType.PURCHASE,
+                    quantityChange = line.acceptedQuantity, unitCost = line.unitCost, movementDateMillis = now,
+                    notes = "Goods receipt $number for purchase order ${order.orderNumber}"
+                ))
+            }
+            val allReceiptItems = operationsDao.getGoodsReceiptItemsForBusiness(activeId)
+                .filter { it.goodsReceiptId in (existingReceiptIds + receiptId) }
+            val acceptedByLine = allReceiptItems.groupBy { it.purchaseOrderItemId }
+                .mapValues { (_, rows) -> rows.sumOf { it.acceptedQuantity } }
+            val allReceived = orderItems.values.all { line ->
+                (acceptedByLine[line.id] ?: 0.0) + 0.0000001 >= line.quantity
+            }
+            operationsDao.updatePurchaseOrder(order.copy(
+                status = if (allReceived) PurchaseOrderStatus.RECEIVED else PurchaseOrderStatus.PARTIALLY_RECEIVED,
+                updatedAtMillis = now
+            ))
+            receiptId
+        }
+    }
+
+    suspend fun postSupplierReturn(returnRecord: SupplierReturnEntity, items: List<SupplierReturnItemEntity>): Result<Long> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            require(items.isNotEmpty()) { "A supplier return must contain at least one item." }
+            require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitCost.isFinite() && it.unitCost >= 0.0 && it.lineTotal.isFinite() && it.lineTotal >= 0.0 }) {
+                "Supplier return items need descriptions, positive quantities and valid costs."
+            }
+            require(items.all { kotlin.math.abs(it.quantity * it.unitCost - it.lineTotal) <= 0.01 }) {
+                "Each supplier return line total must equal quantity multiplied by unit cost."
+            }
+            val total = items.sumOf { it.lineTotal }
+            require(total.isFinite() && kotlin.math.abs(total - returnRecord.totalAmount) <= 0.01) {
+                "Supplier return total must match its item line totals."
+            }
+            returnRecord.supplierId?.let { supplierId ->
+                require(operationsDao.getSupplierForBusiness(supplierId, activeId) != null) { "Supplier not found for the active business." }
+            }
+            returnRecord.purchaseOrderId?.let { orderId ->
+                require(operationsDao.getPurchaseOrderForBusiness(orderId, activeId) != null) { "Purchase order not found for the active business." }
+            }
+            returnRecord.goodsReceiptId?.let { receiptId ->
+                val receipt = operationsDao.getGoodsReceiptForBusiness(receiptId, activeId)
+                    ?: error("Goods receipt not found for the active business.")
+                require(receipt.status == GoodsReceiptStatus.POSTED) { "Only posted goods receipts can be returned." }
+                require(returnRecord.purchaseOrderId == null || returnRecord.purchaseOrderId == receipt.purchaseOrderId) {
+                    "Supplier return purchase order does not match its goods receipt."
+                }
+            }
+            val stockRows = items.map { line ->
+                val inventoryId = line.inventoryItemId ?: error("Supplier return requires an inventory item for each line.")
+                val stock = operationsDao.getInventoryItemForBusiness(inventoryId, activeId)
+                    ?: error("Supplier return inventory item does not belong to the active business.")
+                require(stock.quantityOnHand + 0.0000001 >= line.quantity) {
+                    "Supplier return quantity exceeds available stock for ${stock.name}."
+                }
+                stock to line
+            }
+            val now = System.currentTimeMillis()
+            val number = returnRecord.returnNumber.trim().ifBlank {
+                val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                val prefix = "SR-$year-"
+                val next = operationsDao.getSupplierReturnsForBusiness(activeId)
+                    .mapNotNull { row -> row.returnNumber.removePrefix(prefix).takeIf { row.returnNumber.startsWith(prefix) }?.toIntOrNull() }
+                    .maxOrNull()?.plus(1) ?: 1
+                prefix + next.toString().padStart(5, '0')
+            }
+            require(operationsDao.findSupplierReturnNumber(activeId, number) == null) { "Supplier return number already exists in this business." }
+            val returnId = operationsDao.insertSupplierReturn(returnRecord.copy(
+                id = 0, businessId = activeId, returnNumber = number, status = SupplierReturnStatus.POSTED,
+                totalAmount = total, postedAtMillis = now, createdAtMillis = now
+            ))
+            val savedItems = items.map { it.copy(id = 0, businessId = activeId, supplierReturnId = returnId) }
+            operationsDao.insertSupplierReturnItems(savedItems)
+            stockRows.forEach { (stock, line) ->
+                operationsDao.updateInventoryItem(stock.copy(quantityOnHand = stock.quantityOnHand - line.quantity, updatedAt = now))
+                operationsDao.insertInventoryMovement(InventoryMovementEntity(
+                    businessId = activeId, inventoryItemId = stock.id, movementType = InventoryMovementType.SUPPLIER_RETURN,
+                    quantityChange = -line.quantity, unitCost = line.unitCost, movementDateMillis = now,
+                    notes = "Supplier return $number"
+                ))
+            }
+            returnId
+        }
     }
 
     suspend fun saveAsset(item: AssetEntity): Long {
