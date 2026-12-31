@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +87,7 @@ fun BarcodeScannerDialog(
     }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    val latestCameraProvider = rememberUpdatedState(cameraProvider)
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torchEnabled by remember { mutableStateOf(false) }
     val scanDelivered = remember { AtomicBoolean(false) }
@@ -93,7 +95,7 @@ fun BarcodeScannerDialog(
 
     DisposableEffect(scanner, analysisExecutor) {
         onDispose {
-            cameraProvider?.unbindAll()
+            latestCameraProvider.value?.unbindAll()
             scanner.close()
             analysisExecutor.shutdown()
         }
