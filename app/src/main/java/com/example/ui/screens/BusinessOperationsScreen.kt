@@ -216,6 +216,7 @@ fun BusinessOperationsScreen(
                                 if (!readOnly) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = { inventoryId = item.id; resetForm("stockout"); inventoryId = item.id }) { Text("Record Used") }
+                                        TextButton(onClick = { inventoryId = item.id; resetForm("stockadjust"); inventoryId = item.id }) { Text("Adjust Stock") }
                                         TextButton(onClick = { onDeleteInventory(item.id) }) { Text("Delete") }
                                     }
                                 }
@@ -378,7 +379,7 @@ fun BusinessOperationsScreen(
         AlertDialog(
             onDismissRequest = { dialog = "" },
             title = { Text(when(dialog) {
-                "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"
+                "stock" -> "Add Stock Item"; "stockout" -> "Record Material Used"; "stockadjust" -> "Adjust Stock"
                 "project" -> "New Project"; "supplier" -> "New Supplier"
                 "purchase" -> "Record Purchase"; "supplierpayment" -> "Record Supplier Payment"; "cost" -> "Add Project Cost"
                 else -> "Add Reminder"
@@ -409,6 +410,13 @@ fun BusinessOperationsScreen(
                                 DropdownMenuItem(text = { Text("No project") }, onClick = { projectId = null; stockProjectMenu = false })
                                 projects.forEach { p -> DropdownMenuItem(text = { Text(p.name) }, onClick = { projectId = p.id; stockProjectMenu = false }) }
                             }
+                        }
+                        "stockadjust" -> {
+                            val selectedItem = inventory.firstOrNull { it.id == inventoryId }
+                            Text("Item: " + (selectedItem?.name ?: "Not selected"))
+                            Text("Current balance: " + (selectedItem?.quantityOnHand ?: 0.0) + " " + (selectedItem?.unit ?: ""))
+                            OpsField(quantity, { quantity = it }, "Quantity change (+ or -)", true)
+                            OpsField(description, { description = it }, "Adjustment reason")
                         }
                         "project" -> {
                             OpsField(name, { name = it }, "Project name")
@@ -493,6 +501,19 @@ fun BusinessOperationsScreen(
                                     ProjectCostEntity(projectId = pid, category = "Material", description = item.name + " used" + if (description.isBlank()) "" else " — " + description, amount = qty * item.averageCost, quantity = qty, unit = item.unit, inventoryItemId = item.id)
                                 }
                                 onRecordMovement(InventoryMovementEntity(inventoryItemId = item.id, movementType = InventoryMovementType.USED, quantityChange = -qty, projectId = projectId, notes = description), linkedCost)
+                            }
+                            "stockadjust" -> {
+                                val delta = quantity.toDoubleOrNull() ?: error("Enter a valid signed quantity change.")
+                                require(delta.isFinite() && delta != 0.0) { "Adjustment quantity must be non-zero." }
+                                require(description.isNotBlank()) { "Enter an adjustment reason." }
+                                val item = inventory.firstOrNull { it.id == inventoryId } ?: error("Select a stock item.")
+                                onRecordMovement(InventoryMovementEntity(
+                                    inventoryItemId = item.id,
+                                    movementType = InventoryMovementType.ADJUSTMENT,
+                                    quantityChange = delta,
+                                    unitCost = item.averageCost,
+                                    notes = description.trim()
+                                ), null)
                             }
                             "project" -> {
                                 require(name.isNotBlank()) { "Enter project name." }
