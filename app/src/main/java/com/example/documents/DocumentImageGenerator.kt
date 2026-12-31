@@ -413,8 +413,8 @@ class DocumentImageGenerator(private val context: Context) {
         profile: BusinessProfileEntity,
         verificationUrl: String? = null
     ): File = withContext(Dispatchers.IO) {
-        val contentHeight = 360 + items.size.coerceAtMost(40) * 58
-        val totalHeight = contentHeight + if (verificationUrl.isNullOrBlank()) 90 else 330
+        val contentHeight = 520 + items.size.coerceAtMost(40) * 58
+        val totalHeight = contentHeight + if (verificationUrl.isNullOrBlank()) 90 else 500
         val bitmap = Bitmap.createBitmap(IMG_WIDTH, totalHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
