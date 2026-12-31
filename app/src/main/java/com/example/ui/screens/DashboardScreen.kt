@@ -112,7 +112,7 @@ fun DashboardScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = NavyPrimary),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
@@ -125,7 +125,7 @@ fun DashboardScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 BusinessLogoAvatar(logoPath = profile.logoPath, size = 54.dp)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("BIZFLOW ERP  /  WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
+                                    Text("BUSINESS WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
                                     Text(profile.businessName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     if (profile.phone.isNotBlank()) Text(profile.phone, style = MaterialTheme.typography.bodySmall, color = Color(0xFFDCEBFA))
                                 }
@@ -153,7 +153,7 @@ fun DashboardScreen(
                             rowActions.forEach { item ->
                                 Card(
                                     modifier = Modifier.weight(1f).testTag(item.tag).clickable(onClick = item.action),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                     elevation = CardDefaults.cardElevation(1.dp)
                                 ) {
@@ -192,7 +192,7 @@ fun DashboardScreen(
                             rowMetrics.forEach { metric ->
                                 Card(
                                     modifier = Modifier.weight(1f).then(if (metric.first == "Invoices" || metric.first == "Quotations") Modifier.clickable(onClick = onOpenDocuments) else Modifier),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                     elevation = CardDefaults.cardElevation(1.dp)
                                 ) {
