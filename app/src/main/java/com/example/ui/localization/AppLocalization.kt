@@ -273,7 +273,16 @@ private val sinhalaExtended = mapOf(
     "Disable" to "අක්‍රිය කරන්න",
     "Create" to "සාදන්න",
     "Expense" to "වියදම",
-    "Subscription status has not been verified yet. Refresh to check the server." to "දායකත්ව තත්ත්වය තවම තහවුරු කර නැත. සේවාදායකය පරීක්ෂා කිරීමට යාවත්කාලීන කරන්න."
+    "Subscription status has not been verified yet. Refresh to check the server." to "දායකත්ව තත්ත්වය තවම තහවුරු කර නැත. සේවාදායකය පරීක්ෂා කිරීමට යාවත්කාලීන කරන්න.",
+    "Invoices & Quotations" to "ඉන්වොයිසි සහ මිල ගණන්",
+    "Customers & Suppliers" to "පාරිභෝගිකයින් සහ සැපයුම්කරුවන්",
+    "Finance & Expenses" to "මූල්‍ය සහ වියදම්",
+    "Reports & Backups" to "වාර්තා සහ උපස්ථ",
+    "Settings & Admin" to "සැකසුම් සහ පරිපාලනය",
+    "FINANCE" to "මූල්‍ය",
+    "INSIGHTS & BACKUPS" to "වාර්තා සහ උපස්ථ",
+    "More modules" to "තවත් මොඩියුල",
+    "More" to "තවත්"
 )
 
 private val tamilExtended = mapOf(
@@ -465,7 +474,16 @@ private val tamilExtended = mapOf(
     "Disable" to "முடக்கு",
     "Create" to "உருவாக்கு",
     "Expense" to "செலவு",
-    "Subscription status has not been verified yet. Refresh to check the server." to "சந்தா நிலை இன்னும் சரிபார்க்கப்படவில்லை. சேவையகத்தைச் சரிபார்க்க புதுப்பிக்கவும்."
+    "Subscription status has not been verified yet. Refresh to check the server." to "சந்தா நிலை இன்னும் சரிபார்க்கப்படவில்லை. சேவையகத்தைச் சரிபார்க்க புதுப்பிக்கவும்.",
+    "Invoices & Quotations" to "விலைப்பட்டியல்கள் மற்றும் விலைமதிப்பீடுகள்",
+    "Customers & Suppliers" to "வாடிக்கையாளர்கள் மற்றும் வழங்குநர்கள்",
+    "Finance & Expenses" to "நிதி மற்றும் செலவுகள்",
+    "Reports & Backups" to "அறிக்கைகள் மற்றும் காப்புப்பிரதிகள்",
+    "Settings & Admin" to "அமைப்புகள் மற்றும் நிர்வாகம்",
+    "FINANCE" to "நிதி",
+    "INSIGHTS & BACKUPS" to "அறிக்கைகள் மற்றும் காப்புப்பிரதிகள்",
+    "More modules" to "மேலும் தொகுதிகள்",
+    "More" to "மேலும்"
 )
 
 @Composable
