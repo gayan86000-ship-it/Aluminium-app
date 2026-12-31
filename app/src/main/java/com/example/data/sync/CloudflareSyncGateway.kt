@@ -23,6 +23,32 @@ data class SyncStatusReport(
 )
 
 data class CloudflareLoginResult(val token: String, val username: String)
+
+enum class VerifiedDocumentType(val apiValue: String) {
+    INVOICE("INVOICE"),
+    QUOTATION("QUOTATION"),
+    PURCHASE_ORDER("PURCHASE_ORDER")
+}
+
+data class DocumentQrRegistration(
+    val verificationUrl: String,
+    val expiresAtMillis: Long
+)
+
+data class PublicDocumentVerification(
+    val verified: Boolean,
+    val businessName: String? = null,
+    val documentType: String? = null,
+    val documentNumber: String? = null,
+    val issueDate: String? = null,
+    val totalAmount: Double? = null,
+    val currencyCode: String? = null,
+    val documentStatus: String? = null,
+    val verifiedAtMillis: Long? = null,
+    val expiresAtMillis: Long? = null,
+    val verificationNote: String? = null,
+    val error: String? = null
+)
 data class AdminOverview(val totalAccounts: Int, val pendingPayments: Int, val activePremium: Int)
 data class AdminUser(
     val id: String, val username: String, val email: String?,
@@ -197,6 +223,88 @@ class CloudflareSyncGateway {
                 ?: if (cloudData.optString("appIdentifier") == "AlawalaAluminiumBackup") cloudData else null
             androidBackup?.toString()
                 ?: throw IllegalStateException("No Android app backup exists in the cloud account yet. Upload this phone's data first.")
+        }
+
+    /**
+     * Registers one locally saved document against the account's latest cloud backup.
+     * Callers must upload a fresh backup before issuing so the server derives canonical
+     * values from the same document snapshot that will be printed.
+     */
+    suspend fun issueDocumentVerification(
+        baseUrl: String,
+        token: String,
+        businessId: Int,
+        documentType: VerifiedDocumentType,
+        documentId: Long
+    ): DocumentQrRegistration = withContext(Dispatchers.IO) {
+        require(businessId > 0) { "A valid business is required for QR verification." }
+        require(documentId > 0L) { "Save the document before creating its QR code." }
+        val response = request(
+            baseUrl,
+            "/documents/verification",
+            "POST",
+            JSONObject()
+                .put("businessId", businessId.toString())
+                .put("documentType", documentType.apiValue)
+                .put("documentId", documentId.toString()),
+            token
+        )
+        val url = response.optString("verificationUrl")
+        require(url.startsWith("https://")) { "The verification server returned an invalid URL." }
+        DocumentQrRegistration(url, response.optLong("expiresAtMillis"))
+    }
+
+    suspend fun revokeDocumentVerification(
+        baseUrl: String,
+        token: String,
+        businessId: Int,
+        documentType: VerifiedDocumentType,
+        documentId: Long
+    ): Boolean = withContext(Dispatchers.IO) {
+        require(businessId > 0 && documentId > 0L) { "A valid saved document is required." }
+        request(
+            baseUrl,
+            "/documents/verification/revoke",
+            "POST",
+            JSONObject()
+                .put("businessId", businessId.toString())
+                .put("documentType", documentType.apiValue)
+                .put("documentId", documentId.toString()),
+            token
+        ).optBoolean("revoked", false)
+    }
+
+    /** Public verification deliberately sends no account bearer token. */
+    suspend fun verifyDocumentQr(baseUrl: String, verificationUrl: String): PublicDocumentVerification =
+        withContext(Dispatchers.IO) {
+            val cleanBase = cleanBaseUrl(baseUrl)
+            val parsedUrl = java.net.URI(verificationUrl)
+            require(parsedUrl.scheme == "https" && parsedUrl.host == java.net.URI(cleanBase).host) {
+                "This QR code does not belong to the configured BizFlow verification service."
+            }
+            val tokenPath = parsedUrl.rawPath ?: ""
+            require(tokenPath.matches(Regex("/verify/[a-fA-F0-9]{64}"))) {
+                "The QR verification link is invalid."
+            }
+            try {
+                val response = request(cleanBase, tokenPath, "GET")
+                val doc = response.optJSONObject("document") ?: JSONObject()
+                PublicDocumentVerification(
+                    verified = response.optBoolean("verified", false),
+                    businessName = doc.optString("businessName").takeIf { it.isNotBlank() },
+                    documentType = doc.optString("documentType").takeIf { it.isNotBlank() },
+                    documentNumber = doc.optString("documentNumber").takeIf { it.isNotBlank() },
+                    issueDate = doc.optString("issueDate").takeIf { it.isNotBlank() },
+                    totalAmount = if (doc.has("totalAmount")) doc.optDouble("totalAmount") else null,
+                    currencyCode = doc.optString("currencyCode").takeIf { it.isNotBlank() },
+                    documentStatus = doc.optString("documentStatus").takeIf { it.isNotBlank() },
+                    verifiedAtMillis = response.optLong("verifiedAtMillis").takeIf { it > 0L },
+                    expiresAtMillis = response.optLong("expiresAtMillis").takeIf { it > 0L },
+                    verificationNote = response.optString("verificationNote").takeIf { it.isNotBlank() }
+                )
+            } catch (error: Exception) {
+                PublicDocumentVerification(verified = false, error = error.message ?: "Verification service is unavailable.")
+            }
         }
 
     suspend fun sendEmailBackup(baseUrl: String, token: String): String =
