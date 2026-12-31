@@ -279,6 +279,9 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Goods Receipt UI now displays all remaining Purchase Order lines and supports accepted/rejected quantities and unit cost per line.
 - [x] Supplier Return UI now lists eligible accepted items from the selected posted Goods Receipt, subtracts prior returns, and supports multiple return lines.
 - [x] Added a repository regression test for posting a supplier return with multiple item lines and checking stock reductions.
+- [x] Added a repository regression test for multi-line Goods Receipt posting and stock/status updates.
+- [x] Added a repository regression test for multi-line Supplier Return posting and stock reductions.
+- [x] Added Sinhala and Tamil translations for the new multi-line purchasing controls and labels.
 - [ ] Validate all three multi-line purchasing forms through CI and targeted Android UI testing.
 - [x] Add repository regression coverage confirming multi-line Purchase Orders persist all item rows and aggregate totals.
 - [ ] Add UI/integration coverage for per-line partial receiving, rejected quantities and multi-line supplier returns.
