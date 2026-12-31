@@ -1465,5 +1465,60 @@ class AlawalaBusinessLogicTest {
         assertEquals(1, repository.allQuotations.first().size)
         assertEquals("Second Business Customer", repository.allCustomers.first().single().name)
     }
+ 
+    @Test
+    fun `manual bank statement match can be undone and remains business scoped`() = runBlocking {
+        repository.ensureBusinessProfileSeeded()
+        val preferences = PreferencesManager(context)
+        val management = BusinessManagementRepository(db, preferences)
+        val secondBusiness = management.createBusiness(
+            businessName = "Bank Test Business",
+            phone = "0711112222"
+        )
+
+        val accountId = repository.saveBankAccount(
+            BankAccountEntity(
+                bankName = "Test Bank",
+                accountName = "Current",
+                maskedAccountNumber = "****1234",
+                currencyCode = "LKR",
+                openingBalance = 0.0
+            )
+        ).getOrThrow()
+        val transactionId = repository.recordBankTransaction(
+            BankLedgerTransactionEntity(
+                bankAccountId = accountId,
+                transactionDateMillis = 1000L,
+                direction = BankLedgerDirection.CREDIT,
+                amount = 1250.0,
+                reference = "MANUAL-01",
+                description = "Manual deposit"
+            )
+        ).getOrThrow()
+        val lineId = repository.importBankStatementLines(
+            accountId,
+            listOf(
+                BankStatementLineEntity(
+                    bankAccountId = accountId,
+                    transactionDateMillis = 1000L,
+                    description = "Manual deposit",
+                    reference = "MANUAL-01",
+                    credit = 1250.0,
+                    externalLineKey = "MANUAL-01"
+                )
+            )
+        ).getOrThrow().let { db.bankLedgerDao().getStatementLines(1, accountId).single().id }
+
+        repository.matchBankStatementLine(lineId, transactionId).getOrThrow()
+        assertEquals(transactionId, db.bankLedgerDao().getStatementLine(lineId, 1)?.matchedBankTransactionId)
+
+        repository.unmatchBankStatementLine(lineId).getOrThrow()
+        assertEquals(null, db.bankLedgerDao().getStatementLine(lineId, 1)?.matchedBankTransactionId)
+
+        management.switchBusiness(secondBusiness.id)
+        assertTrue("A different business cannot undo the first business match", repository.unmatchBankStatementLine(lineId).isFailure)
+        management.switchBusiness(1)
+        assertEquals(1, db.bankLedgerDao().getStatementLines(1, accountId).size)
+    }
 
 }
