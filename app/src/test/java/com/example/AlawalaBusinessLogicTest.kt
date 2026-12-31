@@ -81,7 +81,8 @@ class AlawalaBusinessLogicTest {
                 maskedAccountNumber = "****1234",
                 branch = "Colombo",
                 currencyCode = "LKR",
-                openingBalance = 10000.0
+                openingBalance = 10000.0,
+                openingBalanceDateMillis = 0L
             )
         ).getOrThrow()
 
