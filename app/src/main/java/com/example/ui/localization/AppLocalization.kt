@@ -312,6 +312,16 @@ private val sinhalaExtended = mapOf(
     "Clear scan" to "ස්කෑන් සෙවීම ඉවත් කරන්න",
     "No stock item matches this barcode or SKU. You can add it as a new item." to "මෙම බාර්කෝඩ් හෝ SKU අංකයට ගැළපෙන තොග අයිතමයක් නැත. මෙය නව අයිතමයක් ලෙස එක් කළ හැක.",
     "No stock items yet. Add aluminium, glass, accessories and other materials." to "තවම තොග අයිතම නැත. ඇලුමිනියම්, වීදුරු, උපාංග සහ වෙනත් ද්‍රව්‍ය එක් කරන්න.",
+    "Stock Ledger" to "තොග ගනුදෙනු ලේඛනය",
+    "Stock movement history" to "තොග චලන ඉතිහාසය",
+    "Stock movements will appear here when opening stock, purchases, usage or adjustments are recorded." to "ආරම්භක තොගය, මිලදී ගැනීම්, භාවිතය හෝ සංශෝධන සටහන් කළ විට තොග චලන මෙහි පෙන්වයි.",
+    "Opening balance" to "ආරම්භක ශේෂය",
+    "Purchase received" to "ලැබුණු මිලදී ගැනීම",
+    "Material used" to "භාවිත කළ ද්‍රව්‍ය",
+    "Stock adjustment" to "තොග සංශෝධනය",
+    "Opening stock balance" to "ආරම්භක තොග ශේෂය",
+    "Manual stock balance adjustment" to "අතින් කළ තොග ශේෂ සංශෝධනය",
+    "Opening balance carried forward during database upgrade to v9" to "දත්තගබඩාව v9 වෙත යාවත්කාලීන කළ අවස්ථාවේ ඉදිරියට ගෙන ආ ආරම්භක ශේෂය",
 )
 
 private val tamilExtended = mapOf(
@@ -530,6 +540,16 @@ private val tamilExtended = mapOf(
     "Clear scan" to "ஸ்கேன் வடிகட்டியை நீக்கு",
     "No stock item matches this barcode or SKU. You can add it as a new item." to "இந்த பார்கோடு அல்லது SKU-க்கு பொருந்தும் சரக்கு உருப்படி இல்லை. இதை புதிய உருப்படியாகச் சேர்க்கலாம்.",
     "No stock items yet. Add aluminium, glass, accessories and other materials." to "இன்னும் சரக்கு உருப்படிகள் இல்லை. அலுமினியம், கண்ணாடி, உபகரணங்கள் மற்றும் பிற பொருட்களைச் சேர்க்கவும்.",
+    "Stock Ledger" to "சரக்கு இயக்கப் பதிவேடு",
+    "Stock movement history" to "சரக்கு இயக்க வரலாறு",
+    "Stock movements will appear here when opening stock, purchases, usage or adjustments are recorded." to "தொடக்க இருப்பு, கொள்முதல், பயன்பாடு அல்லது சரிசெய்தல்கள் பதிவு செய்யப்படும்போது சரக்கு இயக்கங்கள் இங்கே தோன்றும்.",
+    "Opening balance" to "தொடக்க இருப்பு",
+    "Purchase received" to "பெறப்பட்ட கொள்முதல்",
+    "Material used" to "பயன்படுத்திய பொருள்",
+    "Stock adjustment" to "சரக்கு சரிசெய்தல்",
+    "Opening stock balance" to "தொடக்க சரக்கு இருப்பு",
+    "Manual stock balance adjustment" to "கைமுறை சரக்கு இருப்பு சரிசெய்தல்",
+    "Opening balance carried forward during database upgrade to v9" to "தரவுத்தளம் v9 ஆக மேம்படுத்தப்பட்டபோது எடுத்துச் செல்லப்பட்ட தொடக்க இருப்பு",
 )
 
 @Composable
