@@ -113,6 +113,53 @@ jobs:
           await fetch(base + "/logout", { method:"POST", headers:auth });
           console.log("BizFlow staging live QR issue, verify, privacy, local date and revoke checks passed for Invoice, Quotation and Purchase Order.");
           NODE
+      - name: End-to-end test isolated BizFlow production account API
+        env:
+          PRODUCTION_TEST_RUN_ID: ${{ github.run_id }}
+          PRODUCTION_TEST_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { randomBytes } from "node:crypto";
+          const base = "https://bizflow-erp-production-api.gayan86000.workers.dev";
+          const health = await fetch(base + "/health");
+          assert.equal(health.status, 200, "production health endpoint must be available");
+          assert.equal((await health.json()).ok, true);
+
+          const username = "prod-ci-" + process.env.PRODUCTION_TEST_RUN_ID + "-" + process.env.PRODUCTION_TEST_ATTEMPT;
+          const password = randomBytes(24).toString("hex");
+          const registered = await fetch(base + "/register", {
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({username,password})
+          });
+          assert.equal(registered.status, 200, "production account registration must succeed");
+          const account = await registered.json();
+          assert.ok(account.token);
+          const auth = {"Authorization":"Bearer "+account.token,"Content-Type":"application/json"};
+
+          const backup = { appIdentifier:"BizFlowProductionSmoke", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
+          const saved = await fetch(base + "/data", {
+            method:"PUT", headers:auth, body:JSON.stringify({data:{androidAppBackup:backup}})
+          });
+          assert.equal(saved.status, 200, "production cloud backup write must succeed");
+          const loaded = await fetch(base + "/data", {headers:auth});
+          assert.equal(loaded.status, 200);
+          const loadedBody = await loaded.json();
+          assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowProductionSmoke");
+
+          const tracker = await fetch(base + "/owner/tracker/tasks", {headers:auth});
+          assert.equal(tracker.status, 404, "development tracker routes must be disabled in production");
+
+          const deleted = await fetch(base + "/account/delete", {
+            method:"POST", headers:auth, body:JSON.stringify({password})
+          });
+          assert.equal(deleted.status, 200, "production cloud account deletion must succeed");
+          assert.equal((await deleted.json()).cloudDataDeleted, true);
+          const staleSession = await fetch(base + "/data", {headers:auth});
+          assert.equal(staleSession.status, 401, "deletion must revoke the production session");
+          console.log("Production BizFlow health, registration, backup, tenant-bound data read, tracker isolation and account deletion passed.");
+          NODE
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
