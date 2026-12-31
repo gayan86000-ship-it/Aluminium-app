@@ -221,9 +221,84 @@ export function validateDocumentQrPayload(body) {
   return { businessId, documentType, documentId, documentNumber, issueDate, totalAmount, currencyCode, documentStatus };
 }
 
+export async function resolveCanonicalDocument(env, userId, body) {
+  const businessId = String(body?.businessId ?? "").trim();
+  const documentType = String(body?.documentType ?? "").trim().toUpperCase();
+  const documentId = String(body?.documentId ?? "").trim();
+  if (!businessId || !documentId ||
+      !["INVOICE", "QUOTATION", "PURCHASE_ORDER"].includes(documentType)) {
+    return { status: 400, error: "Document reference is invalid." };
+  }
+  const row = await env.DB.prepare("SELECT data_json FROM app_data WHERE user_id=?")
+    .bind(userId).first();
+  if (!row?.data_json) return { status: 409, error: "Sync this document to the BizFlow cloud account before creating its verification QR." };
+  let cloudData;
+  try { cloudData = JSON.parse(row.data_json); } catch {
+    return { status: 409, error: "The saved BizFlow document data could not be read." };
+  }
+  const backup = cloudData?.androidAppBackup ||
+    (cloudData?.appIdentifier === "AlawalaAluminiumBackup" ? cloudData : null);
+  if (!backup || typeof backup !== "object") {
+    return { status: 409, error: "No supported BizFlow Android document backup is available in this cloud account." };
+  }
+  const collections = {
+    INVOICE: "invoices",
+    QUOTATION: "quotations",
+    PURCHASE_ORDER: "purchaseOrders"
+  };
+  const document = (Array.isArray(backup[collections[documentType]]) ? backup[collections[documentType]] : [])
+    .find(item => String(item?.id) === documentId && String(item?.businessId) === businessId);
+  if (!document) return { status: 404, error: "This document does not exist in the signed-in account and selected business." };
+  const profiles = Array.isArray(backup.businessProfiles) ? backup.businessProfiles : [];
+  const profile = profiles.find(item => String(item?.id) === businessId) || backup.businessProfile || {};
+  const millis = Number(documentType === "INVOICE" ? document.invoiceDateMillis :
+    documentType === "QUOTATION" ? document.quotationDateMillis : document.orderDateMillis);
+  if (!Number.isFinite(millis) || millis <= 0) return { status: 409, error: "The saved document date is invalid." };
+  const issueDate = new Date(millis).toISOString().slice(0, 10);
+  let totalAmount;
+  let documentStatus;
+  if (documentType === "INVOICE") {
+    totalAmount = Number(document.subtotal) - Number(document.discount || 0);
+    const status = String(document.paymentStatus || "").toUpperCase();
+    documentStatus = status === "PAID" ? "PAID" :
+      ["PARTIAL", "PARTIALLY_PAID", "PARTIALLY PAID"].includes(status) ? "PARTIALLY_PAID" : "ISSUED";
+  } else if (documentType === "QUOTATION") {
+    totalAmount = Number(document.grandTotal);
+    documentStatus = "ISSUED";
+  } else {
+    totalAmount = Number(document.totalAmount);
+    const status = String(document.status || "").toUpperCase();
+    if (["APPROVED", "SENT", "PARTIALLY_RECEIVED", "PARTIALLY RECEIVED"].includes(status)) {
+      documentStatus = "APPROVED";
+    } else if (["COMPLETED", "RECEIVED", "CLOSED"].includes(status)) {
+      documentStatus = "COMPLETED";
+    } else {
+      return { status: 409, error: "Only approved or completed purchase orders can receive a public verification QR." };
+    }
+  }
+  const documentNumber = String(documentType === "INVOICE" ? document.invoiceNumber :
+    documentType === "QUOTATION" ? document.quotationNumber : document.orderNumber || "").trim();
+  const currencyCode = String(document.currencyCode || profile.currencyCode || "LKR").toUpperCase();
+  const canonical = validateDocumentQrPayload({
+    businessId, documentType, documentId, documentNumber, issueDate,
+    totalAmount: Math.round(totalAmount * 100) / 100, currencyCode, documentStatus
+  });
+  if (!canonical) return { status: 409, error: "The saved document is incomplete or not in a verifiable state." };
+  const supplied = validateDocumentQrPayload(body);
+  if (!supplied || supplied.businessId !== canonical.businessId ||
+      supplied.documentType !== canonical.documentType || supplied.documentId !== canonical.documentId ||
+      supplied.documentNumber !== canonical.documentNumber || supplied.issueDate !== canonical.issueDate ||
+      Math.round(supplied.totalAmount * 100) !== Math.round(canonical.totalAmount * 100) ||
+      supplied.currencyCode !== canonical.currencyCode || supplied.documentStatus !== canonical.documentStatus) {
+    return { status: 409, error: "The supplied QR details do not match the saved BizFlow document. Refresh the document and try again." };
+  }
+  return { status: 200, document: canonical };
+}
+
 export async function issueDocumentVerification(env, userId, body, requestUrl, now = Date.now()) {
-  const document = validateDocumentQrPayload(body);
-  if (!document) return { status: 400, body: { ok: false, error: "Document verification details are invalid or the document is not in a verifiable state." } };
+  const resolved = await resolveCanonicalDocument(env, userId, body);
+  if (!resolved.document) return { status: resolved.status, body: { ok: false, error: resolved.error } };
+  const document = resolved.document;
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Hex(token);
   const expiresAtMillis = now + DOCUMENT_QR_TTL_MS;
