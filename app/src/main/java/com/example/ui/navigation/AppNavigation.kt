@@ -246,6 +246,7 @@ fun AppNavigation(
     val allFinancialPositionItems by peopleFinanceViewModel.allFinancialPositionItems.collectAsStateWithLifecycle()
 
     val allInventoryItems by peopleFinanceViewModel.allInventoryItems.collectAsStateWithLifecycle()
+    val allInventoryMovements by peopleFinanceViewModel.allInventoryMovements.collectAsStateWithLifecycle()
     val allSuppliers by peopleFinanceViewModel.allSuppliers.collectAsStateWithLifecycle()
     val allProjects by peopleFinanceViewModel.allProjects.collectAsStateWithLifecycle()
     val allProjectCosts by peopleFinanceViewModel.allProjectCosts.collectAsStateWithLifecycle()
