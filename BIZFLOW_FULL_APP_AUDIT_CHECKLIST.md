@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2`  
+**Latest source review:** `5e038f7b90f4da593a168cf6693e7f751b202166`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -11,11 +11,12 @@
 - [x] Reviewed Room entities, DAOs, repositories, backup/restore, sync gateway, entitlement rules, navigation and key screen implementations.
 - [x] Reviewed available unit/instrumentation test inventory and GitHub Actions state.
 - [ ] Complete interactive testing on real Android phones/tablets and end-to-end workflows.
-- [x] Latest exact-head GitHub Actions validation and APK build passed on `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2` (2026-12-31); validation run `52897205564` and APK run `52897205547` both completed successfully.
+- [x] Earlier exact-head GitHub Actions validation and APK build passed on `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2` (2026-12-31); validation run `52897205564` and APK run `52897205547` both completed successfully.
+- [ ] Latest head `5e038f7b90f4da593a168cf6693e7f751b202166` validation run `52910509165` and APK run `52910509224` are running; do not claim success until both complete.
 - [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
-**Updated evidence (2026-12-31):** Room schema version 8; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for full backup export and broad restore operations and require careful separation from active-business workflows. Camera permission is now declared as optional hardware, CameraX dependencies and ML Kit are enabled, and a camera scanner with permission rationale, torch, debounce and manual fallback is implemented in the feature branch. Camera scanning still requires physical-device verification. Stock movement/warehouse/label workflows, full PO lifecycle and linked multi-account bank reconciliation remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open. Exact-head CI now passes (validation run `52892358933`; APK run `52892358925`), including unit tests.
+**Updated evidence (2026-12-31):** Room schema version 10; existing application ID and database name retained. Most business-owned entities carry `businessId`; unscoped all-record reads remain for whole-dataset backup and restore, while every caller still needs an explicit tenant-boundary audit. Camera permission is optional hardware, CameraX and ML Kit are enabled, and the scanner supports runtime permission, rationale, torch where available, one-result debounce and manual fallback; physical-device verification remains open. Stock opening balances and movement ledger are implemented, and barcode lookup is integrated into Invoice/Quotation item entry. Purchase Order, Goods Receipt and Supplier Return screens and repository workflows have been added, including status transitions, partial receiving and stock updates; exact-head CI and dedicated integration tests for these flows remain open. Warehouses, labels and linked multi-account bank reconciliation remain incomplete. In-app legal text exists, but public privacy policy, account deletion and Play compliance remain open.
 
 ## P0 — Data safety, tenant isolation and release blockers
 - [ ] Inventory every entity/table and classify business-owned, child-owned, account-owned and global data.
@@ -153,14 +154,14 @@
 - [ ] Keep roadmap, completion tracker, data-isolation audit, pricing docs and legal checklist consistent with actual owner decisions.
 
 ## Audit findings requiring immediate follow-up
-1. **Tenant safety:** businessId exists on all current business-owned entities. Reviewed unscoped per-record detail/delete methods were removed or replaced with business-scoped methods. Unscoped all-record reads remain for whole-dataset backup export and broad delete-all methods remain for restore; restrict callers and complete integration tests.
-2. **Barcode readiness:** barcode field exists in stock data/form; Android manifest has no CAMERA permission and CameraX dependencies are not enabled in the app module.
-3. **Purchasing:** existing purchases are not a full Purchase Order/partial receiving workflow.
-4. **Banking:** current bank opening-balance UI stores a generic financial-position item; it is not a multi-account ledger or bank reconciliation system.
-5. **Document design:** a separate design specification exists; full user-controlled Invoice/Quotation/Report design still needs end-to-end verification.
-6. **Legal/Play:** in-app Terms/Privacy text exists, but public Privacy Policy, account deletion, Data Safety, permissions and payment-policy review remain open.
-7. **Documentation drift:** some product documents contain outdated language and pricing. Reconcile them to the current approved three languages, three currencies, Free limits and Premium pricing.
-8. **Verification:** at audit time the validation and APK workflows for the audited head were still running; do not record success until they complete.
+1. **Tenant safety:** `businessId` is present on business-owned entities, but `Daos.kt` still contains unscoped whole-table reads and bulk deletes. Some are needed for whole-dataset backup/restore; each caller must be proven to be backup/restore-only, and active-business exports and UI paths must remain scoped. Parent-child ownership and all insert/update paths still need integration coverage.
+2. **Barcode readiness:** CAMERA is declared with optional camera hardware; CameraX and ML Kit dependencies are active. Scanner UI, torch/debounce/manual fallback and scan-to-stock/Invoice/Quotation selection exist. Physical-device verification remains open.
+3. **Purchasing:** Purchase Order, Goods Receipt and Supplier Return UI/repository workflows now exist, including draft/approval/sent transitions and partial receipt processing. Dedicated lifecycle, cross-tenant, duplicate-posting, stock valuation and backup/restore tests remain open; do not treat the workflow as fully verified.
+4. **Inventory:** stock opening-balance movements, signed adjustments and ledger exist; warehouse transfers, location balances, labels and invoice-finalization stock posting remain open.
+5. **Banking:** current bank opening-balance UI still stores generic financial-position items; it is not a real multi-account ledger or bank reconciliation system.
+6. **Documents:** barcode selection is integrated into Invoice/Quotation item entry, but secure QR verification for Invoice, Quotation and Purchase Order remains unimplemented. User-controlled document/report design still needs end-to-end verification.
+7. **Legal/Play:** in-app Terms/Privacy text exists, but public Privacy Policy, account deletion, Data Safety, permissions and payment-policy review remain open.
+8. **Documentation/verification:** reconcile stale pricing/language docs to owner-approved settings. The latest head has a test compile fix committed; exact-head validation and APK workflows are still running.
 
 ## Completion rule
 A checkbox may be marked complete only when implementation exists, relevant automated tests pass, the workflow succeeds on the exact commit, and required runtime/integration checks are evidenced. A build alone does not prove business correctness. Preserve all existing data and never merge, deploy or publish without separate authorization.
@@ -241,3 +242,12 @@ Important: backup export remains all-business by design. The app must communicat
 - [ ] Purchase Orders, Goods Receipts/partial receiving, warehouse transfers, batch/serial/expiry and invoice stock posting remain open.
 
 - [x] Added manual signed stock adjustment action with a mandatory reason; positive/negative changes are posted through the existing transactional movement service, which rejects resulting negative stock. Sinhala/Tamil labels added.
+
+
+## 2026-12-31 — Purchase workflow and restore-test compile correction
+
+- [x] Added Purchase Order, Goods Receipt and Supplier Return UI/repository workflows in the feature branch; source includes tenant-scoped lookups, quantity validation, PO status transitions, partial receipt handling and stock updates.
+- [x] Identified exact-head unit-test compilation failure: two restore validator test calls did not supply the six new purchase/receipt/return collections added to the validator signature.
+- [x] Added all six empty collections to both affected test calls in commit `5e038f7b90f4da593a168cf6693e7f751b202166`.
+- [ ] Exact-head validation run `52910509165` and APK run `52910509224` must both succeed before recording CI completion.
+- [ ] Add dedicated PO/GRN/supplier-return tests for status transition rules, partial receiving, over-receipt rejection, duplicate posting, cross-business references, stock average-cost updates, supplier return quantity caps and backup round-trip.
