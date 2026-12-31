@@ -1135,10 +1135,12 @@ fun SettingsScreen(
                             Text("Email Saved Cloud Copy")
                         }
                         TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
-                        TextButton(
-                            onClick = { showDeleteCloudAccountDialog = true },
-                            enabled = !isCloudBusy
-                        ) { Text("Delete BizFlow Cloud Account & Data") }
+                        if (preferences.backendBaseUrl.contains("bizflow-erp", ignoreCase = true)) {
+                            TextButton(
+                                onClick = { showDeleteCloudAccountDialog = true },
+                                enabled = !isCloudBusy
+                            ) { Text("Delete BizFlow Cloud Account & Data") }
+                        }
                     }
                     Text(
                         "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
