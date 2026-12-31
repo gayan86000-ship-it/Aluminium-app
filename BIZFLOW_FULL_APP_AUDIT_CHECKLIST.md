@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-31  
 **Audited branch:** `feature/multi-business-system`  
 **Initial audit head:** `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`  
-**Latest source review:** `0dec38cfb61c18081664b612f2a1b13d81b68365`  
+**Latest source review:** `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2`  
 **Scope:** Android application, local database, business workflows, cloud services, subscription rules, exports, security, localization, backups and Google Play readiness.
 
 ## Audit status and safety
@@ -11,7 +11,7 @@
 - [x] Reviewed Room entities, DAOs, repositories, backup/restore, sync gateway, entitlement rules, navigation and key screen implementations.
 - [x] Reviewed available unit/instrumentation test inventory and GitHub Actions state.
 - [ ] Complete interactive testing on real Android phones/tablets and end-to-end workflows.
-- [x] Latest exact-head GitHub Actions validation and APK build passed on `0dec38cfb61c18081664b612f2a1b13d81b68365` (2026-12-31); unit tests passed in both workflows.
+- [x] Latest exact-head GitHub Actions validation and APK build passed on `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2` (2026-12-31); validation run `52897205564` and APK run `52897205547` both completed successfully.
 - [x] Refresh `BIZFLOW_DATA_ISOLATION_AUDIT.md` against the current schema and scoped DAO cleanup; broader runtime isolation proof remains open.
 - [ ] Verify every checklist item with code, tests and runtime evidence before marking complete.
 
@@ -198,3 +198,13 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Defined secure QR architecture for Invoice/Quotation/PO: opaque high-entropy document token, server-side signing, revocation, rate limits, minimal public verification fields and no private customer/financial data in QR payloads.
 - [ ] These are design artifacts only. Bank account ledger/reconciliation and live QR verification endpoint are not implemented.
 - [ ] APK workflow run `52894300004` initially failed at unit-test dependency fetch with Maven Central HTTP 429 (Robolectric artifact); failed-job retry was requested. Validation run `52894299944` passed. Do not treat APK workflow as successful until retry/new head finishes.
+
+
+## 2026-12-31 — Exact-head CI confirmation and banking scope audit
+
+- [x] Confirmed latest branch head `09e11c6cf3eaa74b3b2f16afd6f526248eda7ea2` has successful validation run `52897205564` and APK build run `52897205547`; both jobs concluded `success`.
+- [x] Confirmed earlier APK run `52894300004` ultimately completed successfully on retry; the transient Maven Central HTTP 429 did not persist.
+- [x] Re-reviewed current Accounts screen, Room schema and manifest: current “Add Bank Account” still writes a generic `FinancialPositionItemEntity` record with only name, amount, notes and date; it is not a real bank account ledger and must not be represented as one.
+- [x] Confirmed Room schema remains version 8; a real bank-account model must be introduced through a new additive migration with business-scoped account IDs, currency, account metadata, opening balance and transaction/reconciliation relationships. No schema migration was attempted in this review.
+- [ ] Audit all uses of `REQUEST_INSTALL_PACKAGES` and justify/remove it before Play submission if not essential; review CAMERA and notification permission flows and Data Safety declarations.
+- [ ] Continue implementation only after entity/DAO/repository/viewmodel/backup/sync and tenant-boundary impacts are mapped; no placeholder reconciliation or fake bank matching.
