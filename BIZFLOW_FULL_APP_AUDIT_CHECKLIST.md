@@ -156,7 +156,7 @@
 ## Audit findings requiring immediate follow-up
 1. **Tenant safety:** `businessId` is present on business-owned entities, but `Daos.kt` still contains unscoped whole-table reads and bulk deletes. Some are needed for whole-dataset backup/restore; each caller must be proven to be backup/restore-only, and active-business exports and UI paths must remain scoped. Parent-child ownership and all insert/update paths still need integration coverage.
 2. **Barcode readiness:** CAMERA is declared with optional camera hardware; CameraX and ML Kit dependencies are active. Scanner UI, torch/debounce/manual fallback and scan-to-stock/Invoice/Quotation selection exist. Physical-device verification remains open.
-3. **Purchasing:** Purchase Order, Goods Receipt and Supplier Return UI/repository workflows now exist, including draft/approval/sent transitions and partial receipt processing. Dedicated lifecycle, cross-tenant, duplicate-posting, stock valuation and backup/restore tests remain open; do not treat the workflow as fully verified.
+3. **Purchasing:** Purchase Order, Goods Receipt and Supplier Return screens/repository workflows exist, including draft/approval/sent transitions and partial receipt processing. However, current UI submission builds only a single PO line, receives only the first PO line, and submits a single supplier-return line. Multi-line PO/GRN/return editing and receiving is not implemented yet. Dedicated lifecycle, cross-tenant, duplicate-posting, stock valuation and backup/restore tests remain open; do not treat the workflow as fully complete.
 4. **Inventory:** stock opening-balance movements, signed adjustments and ledger exist; warehouse transfers, location balances, labels and invoice-finalization stock posting remain open.
 5. **Banking:** current bank opening-balance UI still stores generic financial-position items; it is not a real multi-account ledger or bank reconciliation system.
 6. **Documents:** barcode selection is integrated into Invoice/Quotation item entry, but secure QR verification for Invoice, Quotation and Purchase Order remains unimplemented. User-controlled document/report design still needs end-to-end verification.
@@ -258,3 +258,12 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Tightened Goods Receipt validation so accepted plus rejected quantity cannot exceed the outstanding quantity on the Purchase Order (`5c42e87e24a950e7c7b944753dbd41f1b451abdf`).
 - [x] Added a Robolectric repository regression test proving an over-received/rejected Goods Receipt is rejected and creates neither stock movement nor stock balance change (`bd928779cc8c53e622febb2aba10775788f89c7c`).
 - [ ] Exact-head validation run `52914189038` and APK run `52914189056` must succeed before marking this test/build step complete.
+
+
+## 2026-12-31 — Multi-line purchasing UI gap found
+
+- [x] Reviewed `BusinessOperationsScreen.kt` after adding receiving validation. Confirmed PO creation currently submits a one-element item list; Goods Receipt selects `firstOrNull` PO line and submits a one-element receipt list; Supplier Return submits one line. Repository methods accept multiple lines, but current UI does not expose multi-line editing/receiving.
+- [ ] Replace single-line PO editor with add/remove item rows (stock barcode lookup per line, description, unit, quantity, unit cost, line total), with totals recomputed from all rows.
+- [ ] Replace first-line Goods Receipt editor with per-PO-line accepted/rejected quantities and unit costs, show already received/remaining quantities per line, and submit all entered lines together.
+- [ ] Replace single-line Supplier Return editor with multi-line return rows, each linked to eligible accepted GRN items and capped by prior returns and current stock.
+- [ ] Add integration tests for multi-line PO, partial receipt across multiple lines, rejected quantities, return of multiple items, and duplicate/tenant-safe posting.
