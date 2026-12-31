@@ -122,7 +122,7 @@ fun FinanceScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Finance", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Finance", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Income, Expenses & Cashflow", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OutlinedButton(
