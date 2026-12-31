@@ -175,6 +175,7 @@ fun SettingsScreen(
     var showAdminAuditEvents by remember { mutableStateOf(false) }
     var showOwnerAdminControls by remember { mutableStateOf(false) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
+    val canRegisterCloudAccount = backendUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
@@ -909,13 +910,20 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text("Use a username with 4-32 letters or numbers. Keep your password safe; it protects your cloud backup.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (!canRegisterCloudAccount) {
+                                Text(
+                                    "Online sign-up is prepared but is not enabled on the production server yet. You can use BizFlow offline now or connect an existing cloud account.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                             Button(
                                 onClick = {
                                     onCloudRegister(cloudUsername, cloudPassword)
                                     cloudPassword = ""
                                     cloudConfirmPassword = ""
                                 },
-                                enabled = !isCloudBusy && cloudUsername.matches(Regex("[A-Za-z0-9_.-]{4,32}")) && cloudPassword.length >= 12 && cloudPassword == cloudConfirmPassword,
+                                enabled = canRegisterCloudAccount && !isCloudBusy && cloudUsername.matches(Regex("[A-Za-z0-9_.-]{4,32}")) && cloudPassword.length >= 12 && cloudPassword == cloudConfirmPassword,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Create BizFlow Account") }
                             TextButton(onClick = { createCloudAccount = false; cloudPassword = ""; cloudConfirmPassword = "" }) {
