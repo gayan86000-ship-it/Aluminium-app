@@ -82,8 +82,6 @@ import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.AdminAuditEvent
-import com.example.data.sync.TrackerTask
-import com.example.data.sync.TrackerSummary
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionPlan
 import com.example.data.subscription.SubscriptionSnapshot
@@ -119,14 +117,6 @@ fun SettingsScreen(
     customerPaymentRequests: List<CustomerPaymentRequest>,
     onRefreshCustomerPaymentRequests: () -> Unit,
     onSubmitPremiumPaymentRequest: (String, String, String, String) -> Unit,
-    trackerTasks: List<TrackerTask>,
-    trackerSummary: TrackerSummary?,
-    trackerMcpToken: String?,
-    onRefreshTracker: () -> Unit,
-    onCreateTrackerMcpToken: () -> Unit,
-    onRevokeTrackerMcpToken: () -> Unit,
-    onStartTrackerTask: (String) -> Unit,
-    onUpdateTrackerTask: (String, String, String) -> Unit,
     onReviewPayment: (String, Boolean) -> Unit,
     onRequestEmailVerification: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
@@ -149,7 +139,6 @@ fun SettingsScreen(
     onSaveBackendUrl: (String) -> Unit,
     onCheckConnectivity: () -> Unit,
     onCloudLogin: (String, String) -> Unit,
-    onCloudRegister: (String, String) -> Unit,
     onCloudUpload: () -> Unit,
     onCloudRestore: () -> Unit,
     onCloudEmailBackup: () -> Unit,
@@ -157,7 +146,6 @@ fun SettingsScreen(
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val trackerClipboardContext = LocalContext.current
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
@@ -181,7 +169,6 @@ fun SettingsScreen(
     var paymentPayerName by remember { mutableStateOf("") }
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
-    val trackerNotes = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var showAdminAuditEvents by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
