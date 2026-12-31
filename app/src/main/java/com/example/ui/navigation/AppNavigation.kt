@@ -601,6 +601,7 @@ fun AppNavigation(
                                 projects = allProjects,
                                 suppliers = allSuppliers,
                                 purchases = allPurchases,
+                                inventoryMovements = allInventoryMovements,
                                 costs = allProjectCosts,
                                 reminders = allBusinessReminders,
                                 currencyCode = profile.currencyCode,
