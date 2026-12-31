@@ -315,3 +315,29 @@ Important: backup export remains all-business by design. The app must communicat
 - [x] Purchase Order editor now previews subtotal, discount, tax and aggregate total across all item rows; amount inputs and calculated line totals reject non-finite values.
 - [x] Purchase Order total summary uses localized labels for Sinhala, English and Tamil.
 - [ ] Verify multi-line purchasing UI on narrow phone/tablet layouts and run exact-head CI.
+
+
+## 2026-12-31 — Android QR integration, onboarding and release audit follow-up
+
+**Implementation added on `feature/multi-business-system`; exact-head CI is pending.**
+
+- [x] Add QR code generation dependency and bitmap encoder for secure HTTPS verification URLs.
+- [x] Add Invoice PDF and JPG QR output. PDF uses a separate verification page; JPG reserves a QR area without covering the document footer.
+- [x] Add Quotation PDF and JPG QR output.
+- [x] Add Purchase Order PDF and JPG generation, with QR issuance and PDF/JPG share actions in the Purchase Orders list.
+- [x] Add an in-app QR verification screen with CameraX/ML Kit scanning, manual URL entry, verified/unverified results and the server's legal/settlement limitation notice.
+- [x] Refresh QR registration after document edits by including the document revision in the encrypted local QR cache key. Server reissue revokes the previous token.
+- [x] Upload the latest full backup before first issuance; cache verification URLs encrypted with Android Keystore. Existing PDF/JPG exports continue without QR when offline or not connected.
+- [x] Exclude the device-bound encrypted cloud session/QR preference file from Android Auto Backup and device transfer.
+- [x] Add a generic BizFlow cloud registration UI and production Worker source endpoint with case-insensitive username validation, PBKDF2 password hashing, IP-based registration throttling, Free subscription creation and session creation. Production registration endpoint tests were added.
+- [x] Gate in-app self-registration to the isolated staging API until the production Worker rollout is separately authorized. Existing users can still log in; local offline app use does not require a cloud account.
+- [x] Change fresh-install profile seeding to neutral "My Business" values so a new BizFlow install does not inherit Alawala Aluminium's private business name/contact details. Existing database profiles and Business ID 1 are not rewritten.
+- [ ] Production registration endpoint has not been deployed; the production Worker still exposes legacy first-account setup rather than open self-registration. Enable public signup only after production rollout, rate-limit review, account deletion and recovery paths are complete.
+- [ ] Run exact-head Android APK build and unit tests; run production-worker registration tests and staging QR end-to-end tests on the final commit.
+- [ ] Test real user-owned staging Invoice/Quotation/Purchase Order records and scan generated print/PDF/JPG QR codes using physical Android devices.
+- [ ] Complete full audit of tenant-scoped DAO callers, backup/restore and sync conflict paths; existing audit findings above remain open unless separately verified.
+- [ ] Publish a public HTTPS Privacy Policy and implement/test in-app plus external account deletion before public self-registration or Play release.
+- [ ] Resolve app identity for separate Alawala Aluminium and BizFlow ERP distribution: current package ID remains `com.aistudio.alawalaaluminium.mzkqrw.migrated`. Do not rename it in place because that would break the existing install/update identity; a separate BizFlow package/application project needs an approved package ID and migration plan.
+- [ ] Physical-device, accessibility, Play Data Safety, Play Billing, account deletion, password recovery and public support/privacy URL checks remain release blockers.
+
+**Account/onboarding decision:** cloud registration is not required to open and use the offline-first local app. A cloud account is required for cloud backup/sync and server-side QR issuance. Production self-registration is intentionally not enabled until the production API rollout is approved. Existing Alawala user data is preserved; new installations start with a neutral profile.
