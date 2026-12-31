@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import java.security.MessageDigest
 
 enum class DocumentFilterType {
     ALL, INVOICES, QUOTATIONS
@@ -217,7 +218,10 @@ class DocumentsViewModel(private val container: AppContainer) : ViewModel() {
             _message.value = "Document exported without a verification QR. Connect a BizFlow cloud account and sync to enable QR verification."
             return null
         }
-        val key = "${businessId}_${type.apiValue}_${documentId}_${documentRevision}"
+        val accountScope = MessageDigest.getInstance("SHA-256")
+            .digest(session.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val key = "${accountScope}_${businessId}_${type.apiValue}_${documentId}_${documentRevision}"
         container.cloudSessionStore.readDocumentQrUrl(key)?.let { return it }
         return runCatching {
             val baseUrl = container.preferencesManager.preferencesFlow.first().backendBaseUrl
