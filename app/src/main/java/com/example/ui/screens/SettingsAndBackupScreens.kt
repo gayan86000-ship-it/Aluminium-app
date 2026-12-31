@@ -224,7 +224,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Settings & Administration", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Settings & Administration", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
