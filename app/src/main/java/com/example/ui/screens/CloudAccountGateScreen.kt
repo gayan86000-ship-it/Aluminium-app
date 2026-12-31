@@ -46,7 +46,7 @@ fun CloudAccountGateScreen(
     onRegister: (String, String) -> Unit,
     onContinueOffline: () -> Unit
 ) {
-    var registering by remember { mutableStateOf(false) }
+    var registering by remember { mutableStateOf(true) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -182,14 +182,14 @@ fun CloudAccountGateScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !busy
             ) {
-                Text(label("Continue offline", "අන්තර්ජාල ගිණුමක් නොමැතිව ඉදිරියට යන්න", "இணையக் கணக்கு இல்லாமல் தொடரவும்"))
+                Text(label("Continue without a cloud account", "Cloud ගිණුමක් නොමැතිව ඉදිරියට යන්න", "Cloud கணக்கு இல்லாமல் தொடரவும்"))
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 label(
-                    "Offline data stays on this device. Cloud backup and QR verification need an account.",
-                    "අන්තර්ජාල ගිණුමක් නොමැතිව දත්ත මෙම දුරකථනයේ පමණක් පවතී. Cloud backup සහ QR තහවුරු කිරීමට ගිණුමක් අවශ්‍යයි.",
-                    "ஆஃப்லைன் தரவு இந்த சாதனத்தில் இருக்கும். Cloud backup மற்றும் QR சரிபார்ப்புக்கு கணக்கு தேவை."
+                    "You can create an account above to sign in automatically, or continue without a cloud account. Local data stays on this device; cloud backup and QR verification need an account.",
+                    "ඉහතදී අලුත් ගිණුමක් සාදා ස්වයංක්‍රීයව පිවිසිය හැකියි, නැතිනම් Cloud ගිණුමක් නොමැතිව ඉදිරියට යා හැකියි. දත්ත මෙම දුරකථනයේ පවතී; Cloud backup සහ QR තහවුරු කිරීමට ගිණුමක් අවශ්‍යයි.",
+                    "மேலே புதிய கணக்கை உருவாக்கி தானாக உள்நுழையலாம் அல்லது Cloud கணக்கு இல்லாமல் தொடரலாம். உள்ளூர் தரவு இந்த சாதனத்தில் இருக்கும்; Cloud backup மற்றும் QR சரிபார்ப்புக்கு கணக்கு தேவை."
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
