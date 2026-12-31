@@ -89,7 +89,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 ## 2026-12-31 — Full application audit checklist
 
 - [x] Repository and app-wide source audit started on `feature/multi-business-system` at `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`: reviewed product specifications, Android manifest/build config, Room schema/entities/DAOs, repositories, backup/restore, cloud sync, entitlements, navigation, localization, legal text, key screens and current tests.
-- [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#8](https://github.com/gayan86000-ship-it/Aluminium-app/issues/8).
+- [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#8](https://github.com/gayan86000-ship-it/Aluminium-app/issues/9).
 - [ ] Refresh stale `BIZFLOW_DATA_ISOLATION_AUDIT.md` against current schema and inspect every unscoped DAO method/caller.
 - [ ] Complete runtime end-to-end tests on real devices; repository review alone is not runtime verification.
 - [ ] Resolve all P0 data-safety, tenant-isolation, migration, backup/restore, cloud authorization and Google Play blockers.
