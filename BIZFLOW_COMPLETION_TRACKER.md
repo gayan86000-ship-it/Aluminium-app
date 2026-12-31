@@ -165,3 +165,12 @@ No merge, main-branch changes, Production deployment or release.
 - [x] Removed unused `REQUEST_INSTALL_PACKAGES` from the app manifest after reviewing the source tree; no app-side package installation flow was found.
 - [x] CAMERA remains for the barcode scanner and POST_NOTIFICATIONS remains for reminders; their runtime and Play Data Safety implications still need device/release review.
 - [ ] Exact-head CI and merged-manifest review are pending for the permission change.
+
+
+## 2026-12-31 — Invoice/Quotation barcode integration
+
+- [x] Invoice and Quotation editors now expose Scan Stock for line items.
+- [x] Lookup uses active-business-scoped inventory; matching barcode/SKU fills item description, unit and sale price.
+- [x] No match leaves manual item entry available and displays localized guidance.
+- [ ] CI for latest source revision and physical-device camera workflow tests pending.
+- [ ] This is item selection only; it does not deduct stock or create stock movements. Sales posting/stock ledger rules remain separate work.
