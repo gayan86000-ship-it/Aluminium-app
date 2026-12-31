@@ -500,7 +500,7 @@ class AlawalaBusinessLogicTest {
             db.businessOperationsDao().getPurchaseOrderForBusiness(orderId, activeBusinessId)?.status
         )
         assertEquals(2, db.businessOperationsDao().getGoodsReceiptsForBusiness(activeBusinessId).size)
-        assertEquals(2, db.businessOperationsDao().getInventoryMovementsForBusiness(activeBusinessId).size)
+        assertEquals(3, db.businessOperationsDao().getInventoryMovementsForBusiness(activeBusinessId).size)
     }
 
     @Test
