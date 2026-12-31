@@ -390,6 +390,18 @@ private val sinhalaExtended = mapOf(
     "Match with: " to "මෙයට ගළපන්න: ",
     "Bank Account Ledger & Reconciliation" to "බැංකු ගිණුම් ලෙජරය සහ සසඳීම",
     "Legacy Bank Balance Entries" to "පැරණි බැංකු ශේෂ සටහන්",
+    "Cash & Assets" to "මුදල් සහ වත්කම්",
+    "Manage business money, assets, loans and capital. Entries are included in financial position reports." to "ව්‍යාපාර මුදල්, වත්කම්, ණය සහ ප්‍රාග්ධනය කළමනාකරණය කරන්න. සටහන් මූල්‍ය තත්ත්ව වාර්තාවලට ඇතුළත් වේ.",
+    "Separate accounts, deposits, withdrawals and statement balance checks" to "වෙනම ගිණුම්, තැන්පතු, මුදල් ආපසු ගැනීම් සහ බැංකු ප්‍රකාශන ශේෂ පරීක්ෂා",
+    "Historical generic bank balance records. Use Bank Account Ledger for new accounts and transactions." to "පැරණි සාමාන්‍ය බැංකු ශේෂ සටහන්. නව ගිණුම් සහ ගනුදෙනු සඳහා බැංකු ගිණුම් ලෙජරය භාවිතා කරන්න.",
+    "Cash Opening Balance" to "ආරම්භක මුදල් ශේෂය",
+    "Set and update the opening cash balance" to "ආරම්භක මුදල් ශේෂය සකස් කර යාවත්කාලීන කරන්න",
+    "Assets" to "වත්කම්",
+    "Vehicles, tools, machinery and stock" to "වාහන, මෙවලම්, යන්ත්‍රෝපකරණ සහ තොග",
+    "Loans & Liabilities" to "ණය සහ වගකීම්",
+    "Bank loans and other amounts payable" to "බැංකු ණය සහ ගෙවිය යුතු වෙනත් මුදල්",
+    "Owner Capital" to "හිමිකරුගේ ප්‍රාග්ධනය",
+    "Owner investment and opening capital" to "හිමිකරුගේ ආයෝජනය සහ ආරම්භක ප්‍රාග්ධනය",
 )
  
 private val tamilExtended = mapOf(
@@ -686,6 +698,18 @@ private val tamilExtended = mapOf(
     "Match with: " to "இதனுடன் பொருத்து: ",
     "Bank Account Ledger & Reconciliation" to "வங்கிக் கணக்கு பேரேடு மற்றும் ஒப்புமை",
     "Legacy Bank Balance Entries" to "பழைய வங்கி இருப்புப் பதிவுகள்",
+    "Cash & Assets" to "பணம் மற்றும் சொத்துகள்",
+    "Manage business money, assets, loans and capital. Entries are included in financial position reports." to "வணிகப் பணம், சொத்துகள், கடன்கள் மற்றும் மூலதனத்தை நிர்வகிக்கவும். பதிவுகள் நிதிநிலை அறிக்கைகளில் சேர்க்கப்படும்.",
+    "Separate accounts, deposits, withdrawals and statement balance checks" to "தனித்தனி கணக்குகள், வைப்பு, பணம் எடுத்தல் மற்றும் வங்கி அறிக்கை இருப்புச் சரிபார்ப்பு",
+    "Historical generic bank balance records. Use Bank Account Ledger for new accounts and transactions." to "பழைய பொதுவான வங்கி இருப்புப் பதிவுகள். புதிய கணக்குகள் மற்றும் பரிவர்த்தனைகளுக்கு வங்கிக் கணக்கு பேரேட்டைப் பயன்படுத்தவும்.",
+    "Cash Opening Balance" to "தொடக்க ரொக்க இருப்பு",
+    "Set and update the opening cash balance" to "தொடக்க ரொக்க இருப்பை அமைத்து புதுப்பிக்கவும்",
+    "Assets" to "சொத்துகள்",
+    "Vehicles, tools, machinery and stock" to "வாகனங்கள், கருவிகள், இயந்திரங்கள் மற்றும் சரக்கு",
+    "Loans & Liabilities" to "கடன்கள் மற்றும் பொறுப்புகள்",
+    "Bank loans and other amounts payable" to "வங்கிக் கடன்கள் மற்றும் செலுத்த வேண்டிய பிற தொகைகள்",
+    "Owner Capital" to "உரிமையாளர் மூலதனம்",
+    "Owner investment and opening capital" to "உரிமையாளர் முதலீடு மற்றும் தொடக்க மூலதனம்",
 )
 
 @Composable
