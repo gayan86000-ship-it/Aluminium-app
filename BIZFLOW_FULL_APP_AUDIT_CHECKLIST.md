@@ -190,3 +190,11 @@ Important: backup export remains all-business by design. The app must communicat
 - [ ] Continue stock ledger, warehouse/location, label print/share, scanner integration into sales documents, PO lifecycle/partial receiving/GRN, secure QR, proper bank accounts and reconciliation.
 
 **Important:** A successful CI build and unit tests do not prove physical camera operation or complete inventory/banking workflows. No Production deployment, main-branch change, merge or release was performed.
+
+
+## 2026-12-31 — Bank reconciliation and document QR security design
+
+- [x] Added `docs/BANK_RECONCILIATION_AND_DOCUMENT_QR_DESIGN.md` defining real bank accounts, bank ledger, statement imports, duplicate detection, suggested matching, audited reconciliation close, tenant isolation and test requirements.
+- [x] Defined secure QR architecture for Invoice/Quotation/PO: opaque high-entropy document token, server-side signing, revocation, rate limits, minimal public verification fields and no private customer/financial data in QR payloads.
+- [ ] These are design artifacts only. Bank account ledger/reconciliation and live QR verification endpoint are not implemented.
+- [ ] APK workflow run `52894300004` initially failed at unit-test dependency fetch with Maven Central HTTP 429 (Robolectric artifact); failed-job retry was requested. Validation run `52894299944` passed. Do not treat APK workflow as successful until retry/new head finishes.
