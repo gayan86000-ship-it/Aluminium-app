@@ -194,82 +194,6 @@ async function passwordHash(password, salt) {
   return hex(new Uint8Array(bits));
 }
 
-export default {
-  async fetch(request, env) {
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-    if (!env.DB) return json({ ok: false, error: "Database binding DB is missing." }, 500);
-    const url = new URL(request.url);
-    const path = url.pathname;
-    try {
-      if (path === "/health" && request.method === "GET") {
-        await env.DB.prepare("SELECT 1 AS ok").first();
-        return json({ ok: true, service: "BizFlow ERP staging API" });
-      }
-
-      if (path === "/setup" && request.method === "POST") {
-        const body = await request.json();
-        const username = String(body.username || "").trim();
-        const password = String(body.password || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 12) {
-          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
-        }
-        const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first();
-        if (Number(count?.n || 0) > 0) return json({ ok: false, error: "Setup already completed. Please login." }, 403);
-        const salt = crypto.getRandomValues(new Uint8Array(16));
-        const uid = crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
-          .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
-        const token = crypto.randomUUID() + crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
-          .bind(token, uid).run();
-        return json({ ok: true, token, username });
-      }
-
-      if (path === "/register" && request.method === "POST") {
-        const body = await request.json();
-        const requestedUsername = String(body.username || "").trim();
-        const password = String(body.password || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername) || password.length < 12) {
-          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
-        }
-        // Store new usernames in a canonical form so case variants cannot create
-        // separate accounts (for example, BizFlowUser and bizflowuser).
-        const username = requestedUsername.toLowerCase();
-        const existing = await env.DB.prepare("SELECT id FROM app_users WHERE lower(username)=?")
-          .bind(username).first();
-        if (existing) return json({ ok: false, error: "That username is already registered." }, 409);
-        const salt = crypto.getRandomValues(new Uint8Array(16));
-        const uid = crypto.randomUUID();
-        try {
-          await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
-            .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
-        } catch {
-          return json({ ok: false, error: "That username is already registered." }, 409);
-        }
-        const token = crypto.randomUUID() + crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
-          .bind(token, uid).run();
-        return json({ ok: true, token, username });
-      }
-
-      if (path === "/login" && request.method === "POST") {
-        const body = await request.json();
-        const username = String(body.username || "").trim();
-        const password = String(body.password || "");
-        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?)")
-          .bind(username).first();
-        if (!user) return json({ ok: false, error: "Invalid username or password." }, 401);
-        const [saltHex, storedHash] = user.password_hash.split(":");
-        const computed = await passwordHash(password, fromHex(saltHex));
-        if (!constantTimeHexEqual(computed, storedHash)) return json({ ok: false, error: "Invalid username or password." }, 401);
-        const token = crypto.randomUUID() + crypto.randomUUID();
-        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
-          .bind(token, user.id).run();
-        return json({ ok: true, token, username: user.username });
-      }
-
-
-
 const DOCUMENT_QR_TTL_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 const DOCUMENT_QR_RATE_LIMIT = 30;
 
@@ -283,7 +207,7 @@ export function validateDocumentQrPayload(body) {
   const currencyCode = String(value.currencyCode ?? "").trim().toUpperCase();
   const documentStatus = String(value.documentStatus ?? "").trim().toUpperCase();
   const totalAmount = Number(value.totalAmount);
-  const date = /^\\d{4}-\\d{2}-\\d{2}$/.test(issueDate) ? new Date(issueDate + "T00:00:00Z") : null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? new Date(issueDate + "T00:00:00Z") : null;
   if (!businessId || businessId.length > 80 ||
       !["INVOICE", "QUOTATION", "PURCHASE_ORDER"].includes(documentType) ||
       !documentId || documentId.length > 128 ||
@@ -370,7 +294,84 @@ export async function verifyDocumentVerification(env, token, clientIp, now = Dat
   };
 }
 
-      const publicVerifyMatch = path.match(/^\\/verify\\/([a-f0-9]{64})$/i);
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+    if (!env.DB) return json({ ok: false, error: "Database binding DB is missing." }, 500);
+    const url = new URL(request.url);
+    const path = url.pathname;
+    try {
+      if (path === "/health" && request.method === "GET") {
+        await env.DB.prepare("SELECT 1 AS ok").first();
+        return json({ ok: true, service: "BizFlow ERP staging API" });
+      }
+
+      if (path === "/setup" && request.method === "POST") {
+        const body = await request.json();
+        const username = String(body.username || "").trim();
+        const password = String(body.password || "");
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 12) {
+          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
+        }
+        const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first();
+        if (Number(count?.n || 0) > 0) return json({ ok: false, error: "Setup already completed. Please login." }, 403);
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const uid = crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
+          .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
+          .bind(token, uid).run();
+        return json({ ok: true, token, username });
+      }
+
+      if (path === "/register" && request.method === "POST") {
+        const body = await request.json();
+        const requestedUsername = String(body.username || "").trim();
+        const password = String(body.password || "");
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername) || password.length < 12) {
+          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
+        }
+        // Store new usernames in a canonical form so case variants cannot create
+        // separate accounts (for example, BizFlowUser and bizflowuser).
+        const username = requestedUsername.toLowerCase();
+        const existing = await env.DB.prepare("SELECT id FROM app_users WHERE lower(username)=?")
+          .bind(username).first();
+        if (existing) return json({ ok: false, error: "That username is already registered." }, 409);
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const uid = crypto.randomUUID();
+        try {
+          await env.DB.prepare("INSERT INTO app_users(id,username,password_hash,premium_code) VALUES(?,?,?,?)")
+            .bind(uid, username, hex(salt) + ":" + await passwordHash(password, salt), await createPremiumCode(env.DB)).run();
+        } catch {
+          return json({ ok: false, error: "That username is already registered." }, 409);
+        }
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
+          .bind(token, uid).run();
+        return json({ ok: true, token, username });
+      }
+
+      if (path === "/login" && request.method === "POST") {
+        const body = await request.json();
+        const username = String(body.username || "").trim();
+        const password = String(body.password || "");
+        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?)")
+          .bind(username).first();
+        if (!user) return json({ ok: false, error: "Invalid username or password." }, 401);
+        const [saltHex, storedHash] = user.password_hash.split(":");
+        const computed = await passwordHash(password, fromHex(saltHex));
+        if (!constantTimeHexEqual(computed, storedHash)) return json({ ok: false, error: "Invalid username or password." }, 401);
+        const token = crypto.randomUUID() + crypto.randomUUID();
+        await env.DB.prepare("INSERT INTO sessions(token,user_id,expires_at) VALUES(?,?,datetime('now','+30 days'))")
+          .bind(token, user.id).run();
+        return json({ ok: true, token, username: user.username });
+      }
+
+
+
+      const publicVerifyMatch = path.match(/^\/verify\/([a-f0-9]{64})$/i);
       if (publicVerifyMatch && request.method === "GET") {
         const result = await verifyDocumentVerification(
           env, publicVerifyMatch[1], request.headers.get("CF-Connecting-IP") || "unknown"
