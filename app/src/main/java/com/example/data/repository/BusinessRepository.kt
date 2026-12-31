@@ -1001,6 +1001,22 @@ class BusinessRepository(
         }
     }
 
+    suspend fun unmatchBankStatementLine(lineId: Long): Result<Unit> = runCatching {
+        db.withTransaction {
+            val activeId = preferences.preferencesFlow.first().activeBusinessId
+            val dao = db.bankLedgerDao()
+            val line = dao.getStatementLine(lineId, activeId)
+                ?: error("Statement row not found for the active business.")
+            val transactionId = line.matchedBankTransactionId
+                ?: error("This statement row is not currently matched.")
+            require(dao.getTransaction(transactionId, activeId, line.bankAccountId) != null) {
+                "The matched ledger transaction is no longer available."
+            }
+            val changed = dao.unmatchStatementLine(line.id, activeId, transactionId)
+            require(changed == 1) { "The match changed before it could be undone. Refresh and try again." }
+        }
+    }
+
     suspend fun createBankReconciliation(accountId: Long, statementEndMillis: Long, statementClosingBalance: Double): Result<Long> = runCatching {
         db.withTransaction {
             require(statementClosingBalance.isFinite()) { "Statement closing balance must be valid." }
