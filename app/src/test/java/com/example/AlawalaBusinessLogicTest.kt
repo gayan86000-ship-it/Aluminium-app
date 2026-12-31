@@ -148,7 +148,13 @@ class AlawalaBusinessLogicTest {
         assertTrue(backup.contains("\"bankLedgerTransactions\""))
         assertTrue(backup.contains("\"bankStatementLines\""))
         assertTrue(backup.contains("\"bankReconciliations\""))
-        assertTrue(BackupManager(context, db, preferences).verifyBackupJson(backup).isValid)
+        val manager = BackupManager(context, db, preferences)
+        assertTrue(manager.verifyBackupJson(backup).isValid)
+        manager.restoreFromBackupJson(backup).getOrThrow()
+        assertEquals(1, db.bankLedgerDao().getAccounts(1).size)
+        assertEquals(2, db.bankLedgerDao().getTransactions(1).size)
+        assertEquals(2, db.bankLedgerDao().getStatementLines(1, accountId).count { it.matchedBankTransactionId != null })
+        assertEquals("CLOSED", db.bankLedgerDao().getReconciliations(1).single().status)
     }
 
     @Test
