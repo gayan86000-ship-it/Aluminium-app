@@ -458,6 +458,121 @@ data class PurchaseItemEntity(
 )
 
 @Entity(
+    tableName = "purchase_orders",
+    indices = [Index("businessId"), Index("supplierId"), Index(value = ["businessId", "orderNumber"], unique = true), Index("status"), Index("orderDateMillis")]
+)
+data class PurchaseOrderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val orderNumber: String,
+    val supplierId: Long? = null,
+    val supplierName: String = "",
+    val supplierPhone: String = "",
+    val orderDateMillis: Long = System.currentTimeMillis(),
+    val expectedDateMillis: Long? = null,
+    val status: String = "DRAFT",
+    val currencyCode: String = "LKR",
+    val subtotal: Double = 0.0,
+    val discount: Double = 0.0,
+    val tax: Double = 0.0,
+    val totalAmount: Double = 0.0,
+    val notes: String = "",
+    val approvedAtMillis: Long? = null,
+    val sentAtMillis: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "purchase_order_items",
+    foreignKeys = [ForeignKey(entity = PurchaseOrderEntity::class, parentColumns = ["id"], childColumns = ["purchaseOrderId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("businessId"), Index("purchaseOrderId"), Index("inventoryItemId")]
+)
+data class PurchaseOrderItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val purchaseOrderId: Long,
+    val inventoryItemId: Long? = null,
+    val description: String,
+    val unit: String = "",
+    val quantity: Double,
+    val unitCost: Double,
+    val lineTotal: Double
+)
+
+@Entity(
+    tableName = "goods_receipts",
+    indices = [Index("businessId"), Index("purchaseOrderId"), Index("supplierId"), Index(value = ["businessId", "receiptNumber"], unique = true), Index("receivedAtMillis")]
+)
+data class GoodsReceiptEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val receiptNumber: String,
+    val purchaseOrderId: Long,
+    val supplierId: Long? = null,
+    val receivedAtMillis: Long = System.currentTimeMillis(),
+    val status: String = "DRAFT",
+    val notes: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val postedAtMillis: Long? = null
+)
+
+@Entity(
+    tableName = "goods_receipt_items",
+    foreignKeys = [ForeignKey(entity = GoodsReceiptEntity::class, parentColumns = ["id"], childColumns = ["goodsReceiptId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("businessId"), Index("goodsReceiptId"), Index("purchaseOrderItemId"), Index("inventoryItemId")]
+)
+data class GoodsReceiptItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val goodsReceiptId: Long,
+    val purchaseOrderItemId: Long,
+    val inventoryItemId: Long? = null,
+    val acceptedQuantity: Double,
+    val rejectedQuantity: Double = 0.0,
+    val unitCost: Double,
+    val rejectionReason: String = ""
+)
+
+@Entity(
+    tableName = "supplier_returns",
+    indices = [Index("businessId"), Index("supplierId"), Index("purchaseOrderId"), Index("goodsReceiptId"), Index("returnDateMillis")]
+)
+data class SupplierReturnEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val returnNumber: String,
+    val supplierId: Long? = null,
+    val supplierName: String = "",
+    val purchaseOrderId: Long? = null,
+    val goodsReceiptId: Long? = null,
+    val returnDateMillis: Long = System.currentTimeMillis(),
+    val status: String = "DRAFT",
+    val totalAmount: Double = 0.0,
+    val reason: String = "",
+    val notes: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val postedAtMillis: Long? = null
+)
+
+@Entity(
+    tableName = "supplier_return_items",
+    foreignKeys = [ForeignKey(entity = SupplierReturnEntity::class, parentColumns = ["id"], childColumns = ["supplierReturnId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("businessId"), Index("supplierReturnId"), Index("inventoryItemId")]
+)
+data class SupplierReturnItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "1") val businessId: Int = 1,
+    val supplierReturnId: Long,
+    val inventoryItemId: Long? = null,
+    val description: String,
+    val unit: String = "",
+    val quantity: Double,
+    val unitCost: Double,
+    val lineTotal: Double
+)
+
+@Entity(
     tableName = "inventory_movements",
     indices = [Index("businessId"), Index("inventoryItemId"), Index("projectId"), Index("purchaseId"), Index("movementDateMillis")]
 )
