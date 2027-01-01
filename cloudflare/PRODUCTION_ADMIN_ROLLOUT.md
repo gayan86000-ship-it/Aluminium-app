@@ -8,7 +8,7 @@ This source adds owner-email OTP verification and read-only owner-admin endpoint
 
 ## Owner authorization
 
-Only `gayan86000@gmail.com` and `gayan75000@gmail.com` are owner-admin emails. The user must sign in, request an OTP for one of those addresses, and verify it. The Worker checks both the authenticated account's stored email and `email_verified_at_ms`; it does not trust a client-provided role or username. Migration `0008_production_owner_admin_email.sql` adds these fields without deleting or rewriting existing account/data rows.
+Only `gayan75000@gmail.com` is the Owner Admin email. The user must sign in, request an OTP for one of those addresses, and verify it. The Worker checks both the authenticated account's stored email and `email_verified_at_ms`; it does not trust a client-provided role or username. Migration `0008_production_owner_admin_email.sql` adds these fields without deleting or rewriting existing account/data rows.
 
 ## Endpoints
 
