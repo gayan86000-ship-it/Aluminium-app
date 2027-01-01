@@ -118,7 +118,7 @@ test("monthly and annual bank-transfer requests use server-defined prices", asyn
     plan: "monthly", payerName: "Test Customer", transferReference: "BANK-1234", paymentDate: "2026-12-29"
   }, "customer-token");
   assert.equal(monthly.status, 201);
-  assert.equal(monthly.body.request.amountLkr, 499);
+  assert.equal(monthly.body.request.amountLkr, 1000);
   assert.equal(monthly.body.request.status, "pending");
 
   const annual = await send(db, "/payments/request", "POST", {
@@ -126,6 +126,18 @@ test("monthly and annual bank-transfer requests use server-defined prices", asyn
   }, "customer-token");
   assert.equal(annual.status, 201);
   assert.equal(annual.body.request.amountLkr, 10000);
+
+  const twoMonths = await send(db, "/payments/request", "POST", {
+    plan: "two_months", payerName: "Test Customer", transferReference: "BANK-2M", paymentDate: "2026-12-29"
+  }, "customer-token");
+  assert.equal(twoMonths.status, 201);
+  assert.equal(twoMonths.body.request.amountLkr, 2000);
+
+  const threeMonths = await send(db, "/payments/request", "POST", {
+    plan: "three_months", payerName: "Test Customer", transferReference: "BANK-3M", paymentDate: "2026-12-29"
+  }, "customer-token");
+  assert.equal(threeMonths.status, 201);
+  assert.equal(threeMonths.body.request.amountLkr, 3000);
 
   const duplicate = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Test Customer", transferReference: "BANK-1234", paymentDate: "2026-12-29"
