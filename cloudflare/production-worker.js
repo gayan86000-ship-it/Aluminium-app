@@ -59,7 +59,7 @@ function snapshot(row,now) {
  };
 }
 
-const OWNER_EMAILS=new Set(["gayan86000@gmail.com","gayan75000@gmail.com"]);
+const OWNER_EMAILS=new Set(["gayan75000@gmail.com"]);
 const normalizeEmail=value=>String(value||"").trim().toLowerCase();
 async function sha256Hex(value){
  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
@@ -167,7 +167,7 @@ export default {
    if(path==="/account/email/request" && request.method==="POST"){
     const body=await request.json();
     const email=normalizeEmail(body.email);
-    if(!OWNER_EMAILS.has(email)) return json({ok:false,error:"Only the registered owner email addresses can be verified for admin access."},403);
+    if(!OWNER_EMAILS.has(email)) return json({ok:false,error:"Only the registered owner email can be verified for admin access."},403);
     if(!env.RESEND_API_KEY) return json({ok:false,error:"Email verification is unavailable because the sender is not configured."},503);
     const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
     const expires=Date.now()+10*60*1000;
