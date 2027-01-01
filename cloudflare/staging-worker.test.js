@@ -512,3 +512,45 @@ test("verified owners can activate and deactivate a customer's Premium plan", as
   assert.equal(free.body.subscription.plan, "free");
   assert.equal(free.body.subscription.status, "free");
 });
+
+test("Owner Admin can view business profiles without customer records", async () => {
+  const db = new FakeD1();
+  const ownerId = "00000000-0000-0000-0000-000000000001";
+  const customerId = "00000000-0000-0000-0000-000000000002";
+  db.users.set(ownerId, { id: ownerId, username: "owner", email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
+  db.users.set(customerId, { id: customerId, username: "customer", email: "customer@example.com", email_verified_at_ms: null });
+  db.sessions.set("owner-token", { user_id: ownerId });
+  db.sessions.set("customer-token", { user_id: customerId });
+  db.data.set(customerId, { data_json: JSON.stringify({ androidAppBackup: {
+    businessProfiles: [{ id: 1, businessName: "BizFlow Test Business", currencyCode: "LKR" }],
+    customers: [{ name: "PRIVATE CUSTOMER MUST NOT LEAK" }]
+  } }) });
+  const result = await send(db, "/admin/businesses", "GET", undefined, "owner-token");
+  assert.equal(result.status, 200);
+  assert.equal(result.body.businesses.length, 2);
+  const row = result.body.businesses.find(item => item.owner_user_id === customerId);
+  assert.equal(row.businesses[0].businessName, "BizFlow Test Business");
+  assert.equal(JSON.stringify(result.body).includes("PRIVATE CUSTOMER"), false);
+  const denied = await send(db, "/admin/businesses", "GET", undefined, "customer-token");
+  assert.equal(denied.status, 403);
+});
+
+test("Owner Admin can reset an expired trial and the action appears in audit history", async () => {
+  const db = new FakeD1();
+  const ownerId = "00000000-0000-0000-0000-000000000001";
+  const customerId = "00000000-0000-0000-0000-000000000002";
+  db.users.set(ownerId, { id: ownerId, username: "owner", email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  db.users.set(customerId, { id: customerId, username: "customer", email: "customer@example.com", email_verified_at_ms: null });
+  db.sessions.set("owner-token", { user_id: ownerId });
+  db.subscriptions.set(customerId, { plan: "free", status: "expired", trial_used: 1, trial_started_at_ms: 100, trial_ends_at_ms: 200, premium_until_ms: null, updated_at_ms: 200 });
+  const result = await send(db, "/admin/users/" + customerId + "/trial/reset", "POST", {}, "owner-token");
+  assert.equal(result.status, 200);
+  assert.equal(result.body.trialAvailable, true);
+  assert.equal(db.subscriptions.get(customerId).trial_used, 0);
+  assert.equal(db.audit[0].action, "trial_eligibility_reset");
+  const audit = await send(db, "/admin/audit", "GET", undefined, "owner-token");
+  assert.equal(audit.status, 200);
+  assert.equal(audit.body.events.length, 1);
+  const denied = await send(db, "/admin/audit", "GET", undefined, "customer-token");
+  assert.equal(denied.status, 403);
+});
