@@ -743,8 +743,8 @@ export default {
       if (path === "/payments/request" && request.method === "POST") {
         const body = await request.json();
         const plan = String(body.plan || "");
-        const billingPeriod = plan === "monthly" ? "monthly" : plan === "annual" ? "annual" : "";
-        if (!billingPeriod) return json({ ok: false, error: "Choose monthly or annual billing." }, 400);
+        const billingPeriod = ["monthly", "two_months", "three_months", "annual"].includes(plan) ? plan : "";
+        if (!billingPeriod) return json({ ok: false, error: "Choose 1, 2, 3 months or annual billing." }, 400);
         const transferReference = String(body.transferReference || "").trim();
         const payerName = String(body.payerName || "").trim();
         const paymentDate = String(body.paymentDate || "").trim();
@@ -756,15 +756,13 @@ export default {
             !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
           return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
         }
-        // The first 100 registered cloud accounts keep the early-customer monthly rate.
-        // Registration order is stable in SQLite rowid; annual billing has one fixed price.
-        const customerRank = await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM app_users WHERE rowid <= (SELECT rowid FROM app_users WHERE id=?)"
-        ).bind(session.user_id).first();
-        const isEarlyCustomer = Number(customerRank?.n || 0) <= 100;
-        const amountLkr = billingPeriod === "annual"
-          ? 10000
-          : isEarlyCustomer ? 499 : 999;
+        // Fixed public pricing: no early-customer discounts or promotional rates.
+        const amountLkr = ({
+          monthly: 1000,
+          two_months: 2000,
+          three_months: 3000,
+          annual: 10000
+        })[billingPeriod];
         const id = crypto.randomUUID();
         try {
           await env.DB.prepare(
@@ -809,7 +807,7 @@ export default {
               .bind(session.user_id, note, now, requestId),
             env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
               .bind(now, requestId),
-            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=? + CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=? + CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 WHEN 'three_months' THEN 7776000000 WHEN 'two_months' THEN 5184000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
               .bind(now, requestId, now, requestId)
           ]);
           const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
