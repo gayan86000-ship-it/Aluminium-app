@@ -3,7 +3,7 @@ name: Build BizFlow APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/google-drive-auto-backup, feature/business-management-suite, feature/multi-business-system]
+    branches: [main, feature/google-drive-auto-backup, feature/business-management-suite, feature/multi-business-system, feature/bizflow-nextgen-foundation]
 
 permissions:
   contents: write
