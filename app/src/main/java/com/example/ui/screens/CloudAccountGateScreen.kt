@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,11 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,11 +37,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.R
 
 @Composable
 fun CloudAccountGateScreen(
@@ -54,6 +65,8 @@ fun CloudAccountGateScreen(
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var confirmPasswordVisible by remember { mutableStateOf(false) }
 
     fun label(en: String, si: String, ta: String): String = when (language) {
         "si" -> si
@@ -68,6 +81,8 @@ fun CloudAccountGateScreen(
     } else {
         password.isNotEmpty() && (!registering || (validPassword && password == confirmPassword))
     }
+    val navy = Color(0xFF102A43)
+    val brandBlue = Color(0xFF087FC2)
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -76,62 +91,105 @@ fun CloudAccountGateScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 listOf("en" to "English", "si" to "සිංහල", "ta" to "தமிழ்").forEach { (code, title) ->
                     FilterChip(
                         selected = language == code,
                         onClick = { onLanguageChange(code) },
-                        label = { Text(title) },
-                        enabled = !busy
+                        label = { Text(title, style = MaterialTheme.typography.labelSmall) },
+                        enabled = !busy,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Text("BizFlow", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("ERP", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.bizflow_logo),
+                    contentDescription = "BizFlow ERP logo",
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(RoundedCornerShape(18.dp)),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        "BizFlow",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = navy
+                    )
+                    Text(
+                        "ERP  •  BUSINESS MANAGEMENT",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = brandBlue
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
-                label("One workspace for your business", "ඔබේ ව්‍යාපාරයට එකම කළමනාකරණ පද්ධතියක්", "உங்கள் வணிகத்திற்கான ஒரே நிர்வாகத் தளம்"),
+                label(
+                    "One workspace for your business",
+                    "ඔබේ ව්‍යාපාරයට එකම කළමනාකරණ පද්ධතියක්",
+                    "உங்கள் வணிகத்திற்கான ஒரே நிர்வாகத் தளம்"
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(22.dp))
+
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(26.dp)),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
                         when {
                             recovering -> label("Reset password", "මුරපදය නැවත සකසන්න", "கடவுச்சொல்லை மீட்டமைக்கவும்")
-                            registering -> label("Create your account", "ගිණුමක් සාදන්න", "கணக்கை உருவாக்கவும்")
+                            registering -> label("Create your account", "ඔබේ ගිණුම සාදන්න", "உங்கள் கணக்கை உருவாக்கவும்")
                             else -> label("Welcome back", "නැවතත් සාදරයෙන් පිළිගනිමු", "மீண்டும் வரவேற்கிறோம்")
                         },
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = navy
                     )
                     Text(
                         when {
                             recovering -> label("Enter your username, the code sent to your verified email, and a new password.", "පරිශීලක නාමය, තහවුරු කළ විද්‍යුත් තැපෑලට ලැබුණු කේතය සහ නව මුරපදය ඇතුළත් කරන්න.", "பயனர் பெயர், சரிபார்க்கப்பட்ட மின்னஞ்சலுக்கு வந்த குறியீடு மற்றும் புதிய கடவுச்சொல்லை உள்ளிடவும்.")
-                            registering -> label("Choose a username and a strong password.", "පරිශීලක නාමයක් සහ ශක්තිමත් මුරපදයක් තෝරන්න.", "பயனர் பெயர் மற்றும் வலுவான கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்.")
+                            registering -> label("Get started with a secure BizFlow workspace.", "ආරක්ෂිත BizFlow ගිණුමක් සාදා ආරම්භ කරන්න.", "பாதுகாப்பான BizFlow கணக்கை உருவாக்கித் தொடங்குங்கள்.")
                             else -> label("Sign in to sync and protect your BizFlow workspace.", "දත්ත සමමුහුර්ත කිරීමට සහ ආරක්ෂා කිරීමට පිවිසෙන්න.", "தரவை ஒத்திசைத்து பாதுகாக்க உள்நுழையவும்.")
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it.take(32) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         label = { Text(label("Username", "පරිශීලක නාමය", "பயனர் பெயர்")) },
                         supportingText = { Text(label("4–32 letters, numbers, dot, dash or underscore", "අකුරු/ඉලක්කම් 4–32ක්", "4–32 எழுத்துகள் அல்லது எண்கள்")) }
                     )
@@ -141,6 +199,7 @@ fun CloudAccountGateScreen(
                             onValueChange = { recoveryCode = it.filter(Char::isDigit).take(6) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             label = { Text(label("6-digit recovery code", "අංක 6ක ප්‍රතිසාධන කේතය", "6 இலக்க மீட்பு குறியீடு")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
@@ -150,8 +209,14 @@ fun CloudAccountGateScreen(
                         onValueChange = { password = it.take(128) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         label = { Text(if (recovering) label("New password", "නව මුරපදය", "புதிய கடவுச்சொல்") else label("Password", "මුරපදය", "கடவுச்சொல்")) },
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Text(if (passwordVisible) label("Hide", "සඟවන්න", "மறை") else label("Show", "පෙන්වන්න", "காட்டு"))
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         supportingText = { Text(label("At least 6 characters", "අවම වශයෙන් අක්ෂර 6ක්", "குறைந்தது 6 எழுத்துகள்")) }
                     )
@@ -161,10 +226,19 @@ fun CloudAccountGateScreen(
                             onValueChange = { confirmPassword = it.take(128) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text(label("Confirm password", "මුරපදය නැවත ඇතුළත් කරන්න", "கடவுச்சொல்லை உறுதிப்படுத்தவும்")) },
-                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(14.dp),
+                            label = { Text(label("Confirm password", "මුරපදය තහවුරු කරන්න", "கடவுச்சொல்லை உறுதிப்படுத்தவும்")) },
+                            visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                TextButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                    Text(if (confirmPasswordVisible) label("Hide", "සඟවන්න", "மறை") else label("Show", "පෙන්වන්න", "காட்டு"))
+                                }
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            isError = confirmPassword.isNotEmpty() && confirmPassword != password
+                            isError = confirmPassword.isNotEmpty() && confirmPassword != password,
+                            supportingText = if (confirmPassword.isNotEmpty() && confirmPassword != password) {
+                                { Text(label("Passwords do not match", "මුරපද ගැළපෙන්නේ නැහැ", "கடவுச்சொற்கள் பொருந்தவில்லை")) }
+                            } else null
                         )
                     }
                     if (!message.isNullOrBlank()) {
@@ -178,11 +252,15 @@ fun CloudAccountGateScreen(
                                 else -> onLogin(username.trim(), password)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
                         enabled = canSubmit
                     ) {
                         if (busy) {
-                            CircularProgressIndicator(modifier = Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
                             Spacer(Modifier.width(10.dp))
                         }
                         Text(
@@ -190,51 +268,70 @@ fun CloudAccountGateScreen(
                                 recovering -> label("Reset password", "මුරපදය නැවත සකසන්න", "கடவுச்சொல்லை மீட்டமைக்கவும்")
                                 registering -> label("Create account", "ගිණුම සාදන්න", "கணக்கை உருவாக்கவும்")
                                 else -> label("Log in", "පිවිසෙන්න", "உள்நுழையவும்")
-                            }
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                     if (recovering) {
                         TextButton(
-                            onClick = { recovering = false; registering = false; recoveryCode = ""; password = "" },
+                            onClick = { recovering = false; registering = false; recoveryCode = ""; password = ""; passwordVisible = false },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(label("Back to login", "පිවිසුමට ආපසු", "உள்நுழைவுக்குத் திரும்பு")) }
                         OutlinedButton(
                             onClick = { onRequestPasswordRecovery(username.trim()) },
                             enabled = !busy && validUsername,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
                         ) { Text(label("Send a new recovery code", "නව ප්‍රතිසාධන කේතයක් යවන්න", "புதிய மீட்பு குறியீட்டை அனுப்பவும்")) }
                     } else {
                         if (!registering) {
                             TextButton(
-                                onClick = { recovering = true; recoveryCode = ""; password = "" },
+                                onClick = { recovering = true; recoveryCode = ""; password = ""; passwordVisible = false },
                                 enabled = !busy,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(label("Forgot password?", "මුරපදය අමතකද?", "கடவுச்சொல்லை மறந்துவிட்டீர்களா?")) }
                         }
                         OutlinedButton(
-                            onClick = { registering = !registering },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !busy
+                            onClick = {
+                                registering = !registering
+                                password = ""
+                                confirmPassword = ""
+                                passwordVisible = false
+                                confirmPasswordVisible = false
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            enabled = !busy,
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
                                 if (registering) label("I already have an account", "මට දැනටමත් ගිණුමක් ඇත", "எனக்கு ஏற்கனவே கணக்கு உள்ளது")
-                                else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිංචி செய்யவும்", "புதியவரா? பதிவு செய்யவும்")
+                                else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිං்சி செய்யவும்", "புதியவரா? பதிவு செய்யவும்")
                             )
                         }
                     }
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                label(
-                    "Sign in or create an account to use BizFlow. Your account is required.",
-                    "BizFlow භාවිතා කිරීමට පිවිසෙන්න හෝ නව ගිණුමක් සාදන්න. ගිණුමක් අනිවාර්යයි.",
-                    "BizFlow பயன்படுத்த உள்நுழையவும் அல்லது புதிய கணக்கை உருவாக்கவும். கணக்கு கட்டாயம்."
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    label(
+                        "Secure sign-in • Your account is required",
+                        "ආරක්ෂිත පිවිසුම • ගිණුමක් අනිවාර්යයි",
+                        "பாதுகாப்பான உள்நுழைவு • கணக்கு கட்டாயம்"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
