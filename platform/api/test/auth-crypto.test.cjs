@@ -30,7 +30,9 @@ test('TOTP secret encryption is authenticated and round-trips', () => {
   const secret = 'JBSWY3DPEHPK3PXP';
   const encrypted = service.encryptMfaSecret(secret);
   assert.equal(service.decryptMfaSecret(encrypted), secret);
-  const tampered = encrypted.slice(0, -1) + (encrypted.endsWith('A') ? 'B' : 'A');
+  const parts = encrypted.split('.');
+  parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);
+  const tampered = parts.join('.');
   assert.throws(() => service.decryptMfaSecret(tampered));
 });
 
