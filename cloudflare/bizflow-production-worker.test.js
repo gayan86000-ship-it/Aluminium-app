@@ -37,7 +37,9 @@ class AdminD1 {
       async first() {
         if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
         if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users")) return db.users.get(args[0]) || null;
+        if (sql.startsWith("SELECT id,premium_code FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
         if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
+        if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(user => user.premium_code === args[0]) || null;
         if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
         throw new Error("Unexpected first SQL: " + sql);
       },
@@ -58,6 +60,12 @@ class AdminD1 {
           const [updatedAt, userId] = args;
           const row = db.subscriptions.get(userId);
           if (row) Object.assign(row, { plan: "free", status: "free", trial_used: 0, trial_started_at_ms: null, trial_ends_at_ms: null, updated_at_ms: updatedAt });
+          return { success: true, meta: { changes: row ? 1 : 0 } };
+        }
+        if (sql.startsWith("UPDATE app_users SET premium_code=?")) {
+          const [code, userId] = args;
+          const row = db.users.get(userId);
+          if (row) row.premium_code = code;
           return { success: true, meta: { changes: row ? 1 : 0 } };
         }
         if (sql.startsWith("INSERT INTO admin_action_audit")) {
@@ -126,4 +134,21 @@ test("Owner Admin cannot reset trial for an unknown account", async () => {
   db = new AdminD1();
   const response = await call("/admin/users/00000000-0000-0000-0000-000000000099/trial/reset", { method: "POST", body: {} });
   assert.equal(response.status, 404);
+});
+
+test("Owner Admin can regenerate a customer's Premium code and the change is audited", async () => {
+  db = new AdminD1();
+  db.users.get(CUSTOMER_ID).premium_code = "BFP-OLD";
+  const response = await call("/admin/users/" + CUSTOMER_ID + "/premium-code/regenerate", { method: "POST", body: {} });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.match(payload.premiumCode, /^BFP-[A-F0-9]{16}$/);
+  assert.equal(db.users.get(CUSTOMER_ID).premium_code, payload.premiumCode);
+  assert.equal(db.audit.at(-1).action, "premium_code_regenerated");
+});
+
+test("Non-owner cannot regenerate Premium codes", async () => {
+  db = new AdminD1();
+  const response = await call("/admin/users/" + CUSTOMER_ID + "/premium-code/regenerate", { method: "POST", token: "customer-token", body: {} });
+  assert.equal(response.status, 403);
 });
