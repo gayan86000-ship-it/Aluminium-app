@@ -584,10 +584,6 @@ export default {
         });
       }
 
-      if (env.BIZFLOW_ENV === "production" && (path === "/owner/tracker" || path.startsWith("/owner/tracker/"))) {
-        return json({ ok: false, error: "Development tracker endpoints are disabled in production." }, 404);
-      }
-
       if (path === "/documents/verification" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const result = await issueDocumentVerification(env, session.user_id, body, request.url);
