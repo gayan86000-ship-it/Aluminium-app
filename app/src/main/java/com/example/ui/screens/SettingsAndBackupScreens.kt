@@ -1262,6 +1262,7 @@ fun SettingsScreen(
         }
         }
     }
+    }
 
     if (showPinDialog) {
         SetPinDialog(
@@ -1271,7 +1272,6 @@ fun SettingsScreen(
                 showPinDialog = false
             }
         )
-    }
     }
     }
 }
