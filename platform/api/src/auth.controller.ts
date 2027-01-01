@@ -39,18 +39,21 @@ export class AuthController {
   }
 
   @Post('mfa/setup')
+  @Throttle({ default: { limit: 2, ttl: 60_000 } })
   @UseGuards(JwtUserGuard)
   setupMfa(@Req() request: UserRequest) {
     return this.auth.setupMfa(request.user!.id);
   }
 
   @Post('mfa/confirm')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseGuards(JwtUserGuard)
   confirmMfa(@Req() request: UserRequest, @Body() dto: MfaCodeDto) {
     return this.auth.confirmMfa(request.user!.id, dto.code);
   }
 
   @Post('mfa/disable')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseGuards(JwtUserGuard)
   disableMfa(@Req() request: UserRequest, @Body() dto: MfaCodeDto) {
     return this.auth.disableMfa(request.user!.id, dto.code);
