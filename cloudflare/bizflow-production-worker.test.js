@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./bizflow-production-worker.js";
+
+const OWNER_ID = "00000000-0000-0000-0000-000000000001";
+const CUSTOMER_ID = "00000000-0000-0000-0000-000000000002";
+
+class AdminD1 {
+  constructor() {
+    this.users = new Map([
+      [OWNER_ID, { id: OWNER_ID, username: "owner", email: "gayan75000@gmail.com", email_verified_at_ms: 100 }],
+      [CUSTOMER_ID, { id: CUSTOMER_ID, username: "customer", email: "customer@example.com", email_verified_at_ms: null }]
+    ]);
+    this.sessions = new Map([
+      ["owner-token", { user_id: OWNER_ID }],
+      ["customer-token", { user_id: CUSTOMER_ID }]
+    ]);
+    this.subscriptions = new Map([
+      [CUSTOMER_ID, { user_id: CUSTOMER_ID, plan: "premium", status: "expired", trial_used: 1, trial_started_at_ms: 100, trial_ends_at_ms: 200, updated_at_ms: 200 }]
+    ]);
+    this.audit = [];
+    this.accountData = JSON.stringify({
+      androidAppBackup: {
+        businessProfiles: [
+          { id: 1, businessName: "Northwind Works", phone: "+94112223344", email: "northwind@example.com", currencyCode: "LKR" },
+          { id: 2, businessName: "Northwind India", phone: "+919900001111", email: "india@example.com", currencyCode: "INR" }
+        ],
+        customers: [{ name: "PRIVATE CUSTOMER DATA MUST NOT LEAK" }]
+      }
+    });
+  }
+  prepare(sql) {
+    const db = this;
+    let args = [];
+    const statement = {
+      bind(...values) { args = values; return statement; },
+      async first() {
+        if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+        if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users")) return db.users.get(args[0]) || null;
+        if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
+        if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
+        throw new Error("Unexpected first SQL: " + sql);
+      },
+      async all() {
+        if (sql.startsWith("SELECT u.id AS owner_user_id,u.username AS owner_username,d.data_json")) {
+          return { results: [...db.users.values()].map(user => ({ owner_user_id: user.id, owner_username: user.username, data_json: user.id === CUSTOMER_ID ? db.accountData : null })) };
+        }
+        if (sql.startsWith("SELECT a.id,a.action,a.target_user_id")) return { results: db.audit.slice().reverse() };
+        throw new Error("Unexpected all SQL: " + sql);
+      },
+      async run() {
+        if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
+          const [userId, updatedAt] = args;
+          if (!db.subscriptions.has(userId)) db.subscriptions.set(userId, { user_id: userId, plan: "free", status: "free", trial_used: 0, trial_started_at_ms: null, trial_ends_at_ms: null, updated_at_ms: updatedAt });
+          return { success: true, meta: { changes: 1 } };
+        }
+        if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',trial_used=0")) {
+          const [updatedAt, userId] = args;
+          const row = db.subscriptions.get(userId);
+          if (row) Object.assign(row, { plan: "free", status: "free", trial_used: 0, trial_started_at_ms: null, trial_ends_at_ms: null, updated_at_ms: updatedAt });
+          return { success: true, meta: { changes: row ? 1 : 0 } };
+        }
+        if (sql.startsWith("INSERT INTO admin_action_audit")) {
+          const [id, actor, action, targetUser, targetPayment, details, created] = args;
+          db.audit.push({ id, actor_user_id: actor, action, target_user_id: targetUser, target_payment_id: targetPayment, details_json: details, created_at_ms: created });
+          return { success: true, meta: { changes: 1 } };
+        }
+        throw new Error("Unexpected run SQL: " + sql);
+      }
+    };
+    return statement;
+  }
+  async batch(statements) {
+    const results = [];
+    for (const statement of statements) results.push(await statement.run());
+    return results;
+  }
+}
+
+let db;
+async function call(path, { method = "GET", token = "owner-token", body } = {}) {
+  const request = new Request("https://bizflow.example" + path, {
+    method,
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  return worker.fetch(request, { DB: db });
+}
+
+test("Owner Admin business listing exposes only business profile fields", async () => {
+  db = new AdminD1();
+  const response = await call("/admin/businesses");
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.businesses.length, 2);
+  const customer = payload.businesses.find(row => row.owner_user_id === CUSTOMER_ID);
+  assert.equal(customer.businesses.length, 2);
+  assert.equal(customer.businesses[0].businessName, "Northwind Works");
+  assert.equal(customer.businesses[1].currencyCode, "INR");
+  assert.equal(JSON.stringify(payload).includes("PRIVATE CUSTOMER DATA"), false);
+});
+
+test("non-owner cannot read Owner Admin businesses or audit history", async () => {
+  db = new AdminD1();
+  assert.equal((await call("/admin/businesses", { token: "customer-token" })).status, 403);
+  assert.equal((await call("/admin/audit", { token: "customer-token" })).status, 403);
+});
+
+test("Owner Admin can reset an expired account trial and the action is audited", async () => {
+  db = new AdminD1();
+  const response = await call("/admin/users/" + CUSTOMER_ID + "/trial/reset", { method: "POST", body: {} });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.trialAvailable, true);
+  const subscription = db.subscriptions.get(CUSTOMER_ID);
+  assert.equal(subscription.trial_used, 0);
+  assert.equal(subscription.status, "free");
+  assert.equal(subscription.trial_started_at_ms, null);
+  assert.equal(db.audit.length, 1);
+  assert.equal(db.audit[0].action, "trial_eligibility_reset");
+  const auditResponse = await call("/admin/audit");
+  assert.equal((await auditResponse.json()).events.length, 1);
+});
+
+test("Owner Admin cannot reset trial for an unknown account", async () => {
+  db = new AdminD1();
+  const response = await call("/admin/users/00000000-0000-0000-0000-000000000099/trial/reset", { method: "POST", body: {} });
+  assert.equal(response.status, 404);
+});
