@@ -123,6 +123,7 @@ private val sinhala = mapOf(
     "Verify Email Address" to "විද්‍යුත් තැපැල් ලිපිනය තහවුරු කරන්න",
     "Check Owner Admin Access" to "Owner Admin ප්‍රවේශය පරීක්ෂා කරන්න",
     "Open Owner Admin Dashboard" to "Owner Admin පුවරුව විවෘත කරන්න",
+    "Business" to "ව්‍යාපාරය", "Preferences" to "මනාප", "Security" to "ආරක්ෂාව", "Cloud & Admin" to "Cloud සහ පරිපාලනය",
 )
 private val tamil = mapOf(
     "Dashboard" to "முகப்புப் பலகை", "Docs" to "ஆவணங்கள்", "Documents" to "ஆவணங்கள்", "Clients" to "வாடிக்கையாளர்கள்",
@@ -242,6 +243,7 @@ private val tamil = mapOf(
     "Verify Email Address" to "மின்னஞ்சல் முகவரியைச் சரிபார்",
     "Check Owner Admin Access" to "Owner Admin அணுகலைச் சரிபார்",
     "Open Owner Admin Dashboard" to "Owner Admin பலகையைத் திற",
+    "Business" to "வணிகம்", "Preferences" to "விருப்பங்கள்", "Security" to "பாதுகாப்பு", "Cloud & Admin" to "Cloud மற்றும் நிர்வாகம்",
 )
 
 private val sinhalaExtended = mapOf(
