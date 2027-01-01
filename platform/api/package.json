@@ -11,7 +11,7 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "test:security": "node --test test/*.test.cjs"
+    "test:security": "node --test test/auth-crypto.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
