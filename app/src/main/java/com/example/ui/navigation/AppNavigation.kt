@@ -93,6 +93,7 @@ import com.example.ui.screens.QuotationPreviewScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.Text
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.localization.localizedUiText
 import com.example.ui.viewmodel.DocumentsViewModel
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.PeopleFinanceViewModel
@@ -317,7 +318,7 @@ fun AppNavigation(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
                                     Text(
-                                        text = "WORKSPACE MODULES",
+                                        text = localizedUiText("WORKSPACE MODULES"),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
@@ -333,10 +334,10 @@ fun AppNavigation(
                                             icon = {
                                                 Icon(
                                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                    contentDescription = tab.label
+                                                    contentDescription = localizedUiText(tab.label)
                                                 )
                                             },
-                                            label = { Text(tab.label, maxLines = 1) },
+                                            label = { Text(localizedUiText(tab.label), maxLines = 1) },
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag(tab.tag)
                                         )
                                     }
@@ -379,7 +380,7 @@ fun AppNavigation(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "BUSINESS MANAGEMENT",
+                                    text = localizedUiText("BUSINESS MANAGEMENT"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -398,7 +399,7 @@ fun AppNavigation(
                         )
                         menuSections.forEach { (sectionTitle, sectionRoutes) ->
                             Text(
-                                text = sectionTitle,
+                                text = localizedUiText(sectionTitle),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 6.dp)
