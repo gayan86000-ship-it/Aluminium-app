@@ -83,7 +83,6 @@ import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.CustomerPaymentRequest
-import com.example.data.sync.AdminAuditEvent
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.data.subscription.SubscriptionPlan
 import com.example.data.subscription.SubscriptionSnapshot
@@ -112,19 +111,13 @@ fun SettingsScreen(
     cloudConnected: Boolean,
     isCloudBusy: Boolean,
     isOwnerAdmin: Boolean,
-    adminOverview: com.example.data.sync.AdminOverview?,
-    adminUsers: List<com.example.data.sync.AdminUser>,
-    adminPayments: List<com.example.data.sync.AdminPayment>,
-    adminAuditEvents: List<AdminAuditEvent>,
     customerPaymentRequests: List<CustomerPaymentRequest>,
     onRefreshCustomerPaymentRequests: () -> Unit,
     onSubmitPremiumPaymentRequest: (String, String, String, String) -> Unit,
-    onReviewPayment: (String, Boolean) -> Unit,
     onRequestEmailVerification: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
     onLoadAdminPanel: () -> Unit,
     onOpenOwnerAdminDashboard: () -> Unit,
-    onSetCustomerPremium: (String, Boolean) -> Unit,
     subscriptionSnapshot: SubscriptionSnapshot?,
     isSubscriptionBusy: Boolean,
     onRefreshSubscription: () -> Unit,
@@ -177,8 +170,6 @@ fun SettingsScreen(
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     var selectedSettingsTab by remember { mutableStateOf(0) }
-    var showAdminAuditEvents by remember { mutableStateOf(false) }
-    var showOwnerAdminControls by remember { mutableStateOf(false) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
     val canRegisterCloudAccount = preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)
 
@@ -1059,107 +1050,6 @@ fun SettingsScreen(
                                 enabled = !isCloudBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Open Owner Admin Dashboard") }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Owner Admin", fontWeight = FontWeight.SemiBold)
-                                TextButton(onClick = { showOwnerAdminControls = !showOwnerAdminControls }) {
-                                    Text(if (showOwnerAdminControls) "Hide controls" else "Open controls")
-                                }
-                            }
-                            if (showOwnerAdminControls) {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HorizontalDivider()
-                            Text("BizFlow Owner Admin Control", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            adminOverview?.let { overview ->
-                                Text("Accounts: ${overview.totalAccounts}  •  Pending payments: ${overview.pendingPayments}  •  Active Premium: ${overview.activePremium}")
-                            }
-                            Text("Pending and completed bank transfers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            adminPayments.forEach { payment ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("LKR ${payment.amountLkr} • ${payment.billingPeriod.uppercase()}", fontWeight = FontWeight.Bold)
-                                        Text("Payer: ${payment.payerName}")
-                                        Text("Reference: ${payment.transferReference}")
-                                        Text("Date: ${payment.paymentDate} • ${payment.status.uppercase()}", style = MaterialTheme.typography.bodySmall)
-                                        if (payment.status == "pending") {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Button(onClick = { onReviewPayment(payment.id, true) }, enabled = !isCloudBusy) { Text("Approve") }
-                                                OutlinedButton(onClick = { onReviewPayment(payment.id, false) }, enabled = !isCloudBusy) { Text("Reject") }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Admin Audit History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                TextButton(onClick = { showAdminAuditEvents = !showAdminAuditEvents }) {
-                                    Text(if (showAdminAuditEvents) "Hide history" else "Show history")
-                                }
-                            }
-                            if (showAdminAuditEvents && adminAuditEvents.isEmpty()) {
-                                Text("No admin actions recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else if (showAdminAuditEvents) {
-                                adminAuditEvents.take(20).forEach { event ->
-                                    Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text(event.action.replace('_', ' ').uppercase(), fontWeight = FontWeight.Bold)
-                                            Text("By: ${event.actorUsername ?: "Owner"} • ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(event.createdAtMillis))}", style = MaterialTheme.typography.bodySmall)
-                                            event.targetUserId?.let { Text("Customer ID: $it", style = MaterialTheme.typography.bodySmall) }
-                                            event.targetPaymentId?.let { Text("Payment ID: $it", style = MaterialTheme.typography.bodySmall) }
-                                            event.detailsJson?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2) }
-                                        }
-                                    }
-                                }
-                            }
-                            Text("Customer accounts and Premium activation codes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            adminUsers.forEach { account ->
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Text(account.username, fontWeight = FontWeight.Bold)
-                                        Text(account.email ?: "Email not added", style = MaterialTheme.typography.bodySmall)
-                                        Text(if (account.emailVerified) "Email verified" else "Email not verified", style = MaterialTheme.typography.bodySmall)
-                                        Text("Plan: ${account.plan.uppercase()} • ${account.status}", style = MaterialTheme.typography.bodySmall)
-                                        Text("Premium Code: ${account.premiumCode ?: "Not generated"}", fontWeight = FontWeight.SemiBold)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(
-                                                onClick = { onSetCustomerPremium(account.id, true) },
-                                                enabled = !isCloudBusy && account.status != "active"
-                                            ) { Text("Activate Premium") }
-                                            OutlinedButton(
-                                                onClick = { onSetCustomerPremium(account.id, false) },
-                                                enabled = !isCloudBusy && account.status != "free"
-                                            ) { Text("Set Free") }
-                                        }
-                                    }
-                                }
-                            }
-
-                                }
-                            }
-                            }
                         }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Sync Now — Upload Phone Data")
