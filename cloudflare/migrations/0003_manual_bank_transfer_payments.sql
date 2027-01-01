@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS payment_requests (
     id TEXT PRIMARY KEY NOT NULL,
     user_id TEXT NOT NULL,
     plan TEXT NOT NULL CHECK (plan = 'premium'),
-    billing_period TEXT NOT NULL CHECK (billing_period IN ('monthly', 'annual')),
+    billing_period TEXT NOT NULL CHECK (billing_period IN ('monthly', 'two_months', 'three_months', 'annual')),
     amount_lkr INTEGER NOT NULL CHECK (amount_lkr > 0),
     currency TEXT NOT NULL DEFAULT 'LKR' CHECK (currency = 'LKR'),
     payer_name TEXT NOT NULL,
