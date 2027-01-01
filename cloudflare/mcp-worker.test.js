@@ -9,7 +9,7 @@ const token = "bft_test_tracker_token";
 const tokenHash = createHash("sha256").update(token).digest("hex");
 
 class FakeD1 {
-  constructor(ownerEmail = "gayan86000@gmail.com", revoked = false) {
+  constructor(ownerEmail = "gayan75000@gmail.com", revoked = false) {
     this.ownerEmail = ownerEmail;
     this.revoked = revoked;
     this.tasks = [{ id: "invoice-quotation", title: "Invoices & Quotations", description: "Test task", category: "Sales", status: "pending", updated_at_ms: 1 }];
