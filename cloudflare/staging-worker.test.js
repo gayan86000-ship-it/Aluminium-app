@@ -387,6 +387,26 @@ test("only configured admins can review payments; approval activates Premium", a
   assert.equal(repeated.status, 409);
 });
 
+test("approved 2-month and 3-month plans receive matching Premium expiry dates", async () => {
+  for (const [plan, days, suffix] of [["two_months", 60, "2M"], ["three_months", 90, "3M"]]) {
+    const db = new FakeD1();
+    const admin = await send(db, "/setup", "POST", { username: "admin" + suffix, password: "correct-horse-battery" });
+    const adminId = db.sessions.get(admin.body.token).user_id;
+    Object.assign(db.users.get(adminId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+    const customer = await send(db, "/register", "POST", { username: "customer" + suffix, password: "correct-horse-battery" });
+    const payment = await send(db, "/payments/request", "POST", {
+      plan, payerName: "Customer", transferReference: "REF-" + suffix, paymentDate: "2026-12-30"
+    }, customer.body.token);
+    assert.equal(payment.status, 201);
+    const approvedAt = Date.now();
+    const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, admin.body.token);
+    assert.equal(approved.status, 200);
+    const subscription = db.subscriptions.get(db.sessions.get(customer.body.token).user_id);
+    assert.ok(subscription.premium_until_ms >= approvedAt + days * 86400000);
+    assert.ok(subscription.premium_until_ms <= Date.now() + days * 86400000);
+  }
+});
+
 test("rejecting a payment request does not activate Premium", async () => {
   const db = new FakeD1();
   const admin = await send(db, "/setup", "POST", { username: "adminuser", password: "correct-horse-battery" });
