@@ -36,6 +36,9 @@ class AdminD1 {
       bind(...values) { args = values; return statement; },
       async first() {
         if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+        if (sql.startsWith("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?) OR lower(email)=lower(?)")) {
+          return [...db.users.values()].find(user => user.username.toLowerCase() === String(args[0]).toLowerCase() || String(user.email || "").toLowerCase() === String(args[1]).toLowerCase()) || null;
+        }
         if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users")) return db.users.get(args[0]) || null;
         if (sql.startsWith("SELECT id,premium_code FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
         if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
@@ -84,6 +87,20 @@ class AdminD1 {
     return results;
   }
 }
+
+test("Owner Admin can log in using the linked email address", async () => {
+  db = new AdminD1();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("correct-horse-battery"), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
+  const hex = bytes => Array.from(bytes).map(value => value.toString(16).padStart(2, "0")).join("");
+  db.users.get(OWNER_ID).password_hash = hex(salt) + ":" + hex(new Uint8Array(bits));
+  const response = await call("/login", { method: "POST", token: undefined, body: { username: "gayan75000@gmail.com", password: "correct-horse-battery" } });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.username, "owner");
+  assert.ok(payload.token);
+});
 
 let db;
 async function call(path, { method = "GET", token = "owner-token", body } = {}) {
