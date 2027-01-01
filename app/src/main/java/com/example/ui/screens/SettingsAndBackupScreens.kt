@@ -1273,6 +1273,7 @@ fun SettingsScreen(
         )
     }
     }
+    }
 }
 
 @Composable
