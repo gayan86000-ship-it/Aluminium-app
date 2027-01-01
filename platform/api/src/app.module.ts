@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { BusinessesController } from './businesses.controller';
 import { PrismaService } from './prisma.service';
 import { TenantGuard } from './tenant.guard';
+import { JwtUserGuard } from './jwt-user.guard';
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }])],
@@ -15,6 +16,7 @@ import { TenantGuard } from './tenant.guard';
     PrismaService,
     AuthService,
     TenantGuard,
+    JwtUserGuard,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
