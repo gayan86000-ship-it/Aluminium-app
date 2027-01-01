@@ -12,7 +12,7 @@ class AdminTestD1 {
     this.subscriptions = new Map();
     this.payments = new Map([["11111111-1111-1111-1111-111111111111", {
       id:"11111111-1111-1111-1111-111111111111", user_id:"00000000-0000-0000-0000-000000000002",
-      plan:"premium", billing_period:"monthly", amount_lkr:499, currency:"LKR",
+      plan:"premium", billing_period:"monthly", amount_lkr:1000, currency:"LKR",
       payer_name:"Test Customer", transfer_reference:"TRX-1001", payment_date:"2026-12-30",
       status:"pending", review_decision_id:null, created_at_ms:10, updated_at_ms:10
     }]]);
@@ -63,6 +63,12 @@ class AdminTestD1 {
             if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
               const [userId,updatedAt]=args;
               if(!db.subscriptions.has(userId)) db.subscriptions.set(userId,{plan:"free",status:"free",trial_started_at_ms:null,trial_ends_at_ms:null,trial_used:0,premium_until_ms:null,updated_at_ms:updatedAt});
+              return {success:true,meta:{changes:1}};
+            }
+            if (sql.startsWith("INSERT INTO payment_requests")) {
+              const [id,user_id,billing_period,amount_lkr,payer_name,transfer_reference,payment_date,created_at_ms,updated_at_ms]=args;
+              if ([...db.payments.values()].some(p=>p.user_id===user_id&&p.transfer_reference===transfer_reference)) throw new Error("duplicate transfer reference");
+              db.payments.set(id,{id,user_id,plan:"premium",billing_period,amount_lkr,currency:"LKR",payer_name,transfer_reference,payment_date,status:"pending",review_decision_id:null,created_at_ms,updated_at_ms});
               return {success:true,meta:{changes:1}};
             }
             if (sql.startsWith("UPDATE app_users SET premium_code")) {
@@ -193,6 +199,24 @@ test("production admin users exposes verified state and issues a missing Premium
   assert.equal(payload.users[1].email,"customer@example.com");
 });
 
+test("production payment requests enforce all fixed public prices on the server",async()=>{
+  const plans=[["monthly",1000],["two_months",2000],["three_months",3000],["annual",10000]];
+  for (const [plan,expectedAmount] of plans) {
+    db=new AdminTestD1();
+    const response=await call("/payments/request",{method:"POST",token:"customer-token",body:{
+      plan,payerName:"Test Customer",transferReference:"BANK-"+plan.toUpperCase(),paymentDate:"2027-01-01"
+    }});
+    const payload=await response.json();
+    assert.equal(response.status,201,JSON.stringify(payload));
+    assert.equal(payload.request.amountLkr,expectedAmount);
+    assert.equal(payload.request.billingPeriod,plan);
+  }
+  db=new AdminTestD1();
+  const invalid=await call("/payments/request",{method:"POST",token:"customer-token",body:{
+    plan:"weekly",payerName:"Test Customer",transferReference:"BANK-WEEKLY",paymentDate:"2027-01-01"
+  }});
+  assert.equal(invalid.status,400);
+});
 test("production payment approval activates Premium for the paying account",async()=>{
   db=new AdminTestD1();
   const response=await call("/admin/payments/11111111-1111-1111-1111-111111111111/approve",{method:"POST",body:{}});
