@@ -90,6 +90,7 @@ import com.example.documents.ShareHelper
 import com.example.documents.DocumentDesign
 import com.example.documents.DocumentDesignType
 import com.example.ui.components.BusinessLogoAvatar
+import com.example.ui.localization.localizedUiText
 import com.example.ui.theme.TealSecondary
 import com.example.ui.theme.ThemeMode
 import com.example.util.Formatters
@@ -1007,18 +1008,18 @@ fun SettingsScreen(
                             TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") }
                         }
                     } else {
-                        Text("Connected account: " + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
+                        Text(localizedUiText("Connected account: ") + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
                         HorizontalDivider()
-                        Text("Verify account email", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("Verify account email"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Owner Admin access is granted only after verifying one of the two approved owner email addresses.",
+                            localizedUiText("Owner Admin access is granted only after verifying one of the two approved owner email addresses."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = cloudEmail,
                             onValueChange = { cloudEmail = it },
-                            label = { Text("Account email address") },
+                            label = { Text(localizedUiText("Account email address")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1026,11 +1027,11 @@ fun SettingsScreen(
                             onClick = { onRequestEmailVerification(cloudEmail) },
                             enabled = !isCloudBusy && cloudEmail.contains("@"),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Send Email Verification Code") }
+                        ) { Text(localizedUiText("Send Email Verification Code")) }
                         OutlinedTextField(
                             value = cloudEmailCode,
                             onValueChange = { cloudEmailCode = it.filter(Char::isDigit).take(6) },
-                            label = { Text("6-digit email verification code") },
+                            label = { Text(localizedUiText("6-digit email verification code")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1038,18 +1039,18 @@ fun SettingsScreen(
                             onClick = { onVerifyEmail(cloudEmailCode); cloudEmailCode = "" },
                             enabled = !isCloudBusy && cloudEmailCode.length == 6,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Verify Email Address") }
+                        ) { Text(localizedUiText("Verify Email Address")) }
                         OutlinedButton(
                             onClick = onLoadAdminPanel,
                             enabled = !isCloudBusy,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Check Owner Admin Access") }
+                        ) { Text(localizedUiText("Check Owner Admin Access")) }
                         if (isOwnerAdmin) {
                             Button(
                                 onClick = onOpenOwnerAdminDashboard,
                                 enabled = !isCloudBusy,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Open Owner Admin Dashboard") }
+                            ) { Text(localizedUiText("Open Owner Admin Dashboard")) }
                         }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Sync Now — Upload Phone Data")
