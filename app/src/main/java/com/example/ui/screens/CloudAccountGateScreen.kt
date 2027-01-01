@@ -80,8 +80,10 @@ fun CloudAccountGateScreen(
     }
 
     val validUsername = username.trim().matches(Regex("[A-Za-z0-9_.-]{4,32}"))
-    val validPassword = password.length >= 6
-    val canSubmit = !busy && validUsername && if (recovering) {
+    val validEmail = username.trim().matches(Regex("^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")) && username.length <= 254
+    val validLoginIdentifier = validUsername || validEmail
+    val validPassword = password.length >= 12
+    val canSubmit = !busy && (if (registering || recovering) validUsername else validLoginIdentifier) && if (recovering) {
         validPassword && recoveryCode.length == 6
     } else {
         password.isNotEmpty() && (!registering || (validPassword && password == confirmPassword))
@@ -191,12 +193,16 @@ fun CloudAccountGateScreen(
 
                     OutlinedTextField(
                         value = username,
-                        onValueChange = { username = it.take(32) },
+                        onValueChange = { username = it.take(254) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        label = { Text(label("Username", "පරිශීලක නාමය", "பயனர் பெயர்")) },
-                        supportingText = { Text(label("4–32 letters, numbers, dot, dash or underscore", "අකුරු/ඉලක්කම් 4–32ක්", "4–32 எழுத்துகள் அல்லது எண்கள்")) }
+                        label = { Text(if (!registering && !recovering) label("Username or email", "පරිශීලක නාමය හෝ විද්‍යුත් තැපෑල", "பயனர் பெயர் அல்லது மின்னஞ்சல்") else label("Username", "පරිශීලක නාමය", "பயனர் பெயர்")) },
+                        supportingText = {
+                            Text(if (!registering && !recovering)
+                                label("Use your username or verified email address", "ඔබගේ පරිශීලක නාමය හෝ තහවුරු කළ ඊමේල් ලිපිනය භාවිතා කරන්න", "பயனர் பெயர் அல்லது சரிபார்க்கப்பட்ட மின்னஞ்சலைப் பயன்படுத்தவும்")
+                            else label("4–32 letters, numbers, dot, dash or underscore", "අකුරු/ඉලක්කම් 4–32ක්", "4–32 எழுத்துகள் அல்லது எண்கள்"))
+                        }
                     )
                     if (recovering) {
                         OutlinedTextField(
@@ -226,7 +232,7 @@ fun CloudAccountGateScreen(
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        supportingText = { Text(label("At least 6 characters", "අවම වශයෙන් අක්ෂර 6ක්", "குறைந்தது 6 எழுத்துகள்")) }
+                        supportingText = { Text(label("At least 12 characters for new accounts or password reset", "නව ගිණුමක් හෝ මුරපදය නැවත සැකසීමට අවම අක්ෂර 12ක්", "புதிய கணக்கு அல்லது கடவுச்சொல் மீட்டமைப்புக்கு குறைந்தது 12 எழுத்துகள்")) }
                     )
                     if (registering) {
                         OutlinedTextField(
