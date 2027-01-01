@@ -1,7 +1,7 @@
 # BizFlow ERP — Completion Tracker
 
-> Working branch: `feature/multi-business-system`  
-> Safety: do not merge to `main`, deploy, or publish a release without separate explicit approval. Preserve the existing Alawala Aluminium business (ID 1), Room database, and all customer data.
+> Working branch: `feature/bizflow-nextgen-foundation`  
+> Safety: do not merge to `main` or publish an APK/Play release without separate explicit approval. Cloudflare Worker deployments require explicit user authorization; the BizFlow Staging and Production API Workers have now been deployed under prior authorization. Preserve Alawala Aluminium business ID 1, `alawala_aluminium.db`, and all existing customer/business/document data.
 
 ## Status definitions
 - [x] Implemented and verified by repository evidence / tests / CI.
@@ -19,7 +19,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [x] Core account registration/login/session foundations.
 - [x] Multi-business foundation and separation work on the feature branch; full isolation audit and regression verification remain required.
 - [x] Subscription API foundations and bank-transfer payment workflow foundations.
-- [x] Owner Admin email allowlist for gayan86000@gmail.com and gayan75000@gmail.com.
+- [x] Owner Admin allowlist is restricted to the single canonical email `gayan86000@gmail.com` in BizFlow Staging, Production, and Tracker MCP source.
 - [x] Owner Admin email OTP and Premium reference-code generation implementation.
 - [x] Owner Admin APIs and Android settings UI foundations.
 - [x] Owner Admin-related Android build and validation workflows passed for commit 60475043853791de307d67f32c3160e1531920cb.
@@ -45,8 +45,8 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Complete all SAP-style screen layouts, mobile responsive behaviour, and navigation states.
 - [ ] Complete dashboard charts using real business-scoped data (never demo or mixed-tenant data).
 - [x] Add Android Owner-only Development Tracker UI with shared tasks, progress summary, start/resume, note-required verification handoff, one-time MCP token copy, endpoint copy, and token revocation (CI validation pending).
-- [x] Additive shared task/status D1 schema, stable task catalogue, and owner-verified Worker API source committed on the feature branch; staging D1 not migrated/deployed.
-- [x] Add a separate authenticated ChatGPT MCP server source with scoped hashed/revocable token support; not deployed or connected.
+- [x] Additive shared task/status D1 schema and stable task catalogue applied to the isolated Staging and Production D1 databases; owner-verified Tracker MCP Worker deployed. Signed GitHub Actions evidence ingestion and complete app-to-tracker sync remain pending.
+- [x] Add a separate authenticated Tracker MCP server with scoped hashed/revocable token support; the Worker is deployed to Cloudflare Production and bound to the Production D1 database. ChatGPT custom-connector availability remains account-plan dependent.
 - [ ] Add signed server-side GitHub Actions status sync; MCP-submitted evidence is not trusted and cannot complete a task.
 - [!] Connect ChatGPT custom MCP only after confirming an eligible account/workspace. Current OpenAI Help Center lists Business and Enterprise/Edu; this ChatGPT account is on Free and cannot connect this custom server directly.
 - [ ] Add automatic tracker refresh on opening and manual refresh, plus an App-to-ChatGPT task-specific handoff.
@@ -59,10 +59,10 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 ## External blockers
 - [x] Applied migrations 0004-0006 to isolated `bizflow-erp-staging` D1 (the database had zero user accounts, app-data rows, or sessions before migration).
 - [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` as Cloudflare Worker secrets/vars; use a verified sender. Never paste secrets into chat or commit them.
-- [x] Deployed updated `bizflow-erp-staging-api` and separate `bizflow-tracker-mcp` Workers to Cloudflare Staging; Production remains untouched.
+- [x] Deployed `bizflow-erp-staging-api` to the Staging D1 database and `bizflow-erp-production-api` plus `bizflow-tracker-mcp` to the Production D1 database. Original D1 and secret bindings were preserved; post-deployment smoke tests remain pending.
 - [!] Configure `RESEND_API_KEY` and `BIZFLOW_EMAIL_FROM` in the staging API Worker; owner email OTP is unavailable until this is done.
 - [!] Register and verify one of the two owner accounts, then mint a one-time MCP token through the app.
-- [!] Production deployment / release requires separate explicit approval.
+- [x] Cloudflare BizFlow Production API deployment was explicitly authorized and performed. APK release, main-branch merge, and Play Store submission remain separately gated.
 
 ## Subscription rules supplied by the owner
 - 7-day trial with all features.
@@ -88,17 +88,17 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 
 ## 2026-12-31 — Full application audit checklist
 
-- [x] Repository and app-wide source audit started on `feature/multi-business-system` at `bfc8680ec36d9ba4a69b38e423633eadfc0caef3`: reviewed product specifications, Android manifest/build config, Room schema/entities/DAOs, repositories, backup/restore, cloud sync, entitlements, navigation, localization, legal text, key screens and current tests.
+- [x] Repository and app-wide source audit continued on `feature/bizflow-nextgen-foundation` through commit `c2ee88c184b849a62e2c99f61bcc66170c2916d3`: reviewed Android auth/registration policy, owner allowlists, subscription pricing, backup/restore tenant checks, Cloudflare Workers, tests and current CI.
 - [x] Added detailed phased audit checklist in `BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md` and tracking issue [#9](https://github.com/gayan86000-ship-it/Aluminium-app/issues/9).
 - [x] Refresh stale `BIZFLOW_DATA_ISOLATION_AUDIT.md` against current Room entities and repository usage; the refreshed report distinguishes scoped app paths from legacy unscoped DAO APIs reserved/used by backup and restore. Full caller-by-caller isolation tests remain open.
 - [ ] Complete runtime end-to-end tests on real devices; repository review alone is not runtime verification.
 - [ ] Resolve all P0 data-safety, tenant-isolation, migration, backup/restore, cloud authorization and Google Play blockers.
 - [ ] Complete P1 workflows: sales documents, customer/supplier ledgers, finance/banking, inventory/purchasing/barcodes/QR, operations/payroll/assets, reports, settings/localization and subscriptions.
-- [ ] Reconcile stale product docs and pricing; current approved rules remain exactly Sinhala/English/Tamil, USD/LKR/INR, 7-day trial, Free 20 invoices and 20 quotations separately per calendar year, Free PDF-only/no WhatsApp share, Premium LKR 999/month, first 100 at LKR 499/month, LKR 10,000/year.
+- [ ] Finish reconciling stale product docs and pricing. Approved standard prices are LKR 999/month and LKR 10,000/year; the first-100 LKR 499/month offer still needs eligibility, duration, and renewal terms before automatic enforcement.
 
 Audit evidence: current Room schema version 8; existing package/database identifiers remain intact. Most current business-owned entities have `businessId`, but unscoped DAO methods and broad deletes still exist and require caller-by-caller review. Manifest currently lacks CAMERA permission; CameraX dependencies are listed but commented out in app dependencies. Stock barcode data entry is only an initial milestone; camera scanning/labels are pending. Purchases are not a separate PO lifecycle. Bank account UI is not a true multi-account ledger/reconciliation. In-app legal content exists, but public privacy policy/account deletion/Play compliance remain open. CI was still in progress at audit time; no success claimed.
 
-Safety: all work remains on `feature/multi-business-system`; no main-branch change, merge, Production deployment or release was performed.
+Safety: source changes remain on `feature/bizflow-nextgen-foundation`; no `main` change, merge, APK release or Play Store submission was performed. Cloudflare Worker deployments were separately authorized and completed.
 
 
 ## 2026-12-31 — P0 tenant-delete hardening
@@ -111,7 +111,7 @@ Safety: all work remains on `feature/multi-business-system`; no main-branch chan
 - [ ] Continue the broader P0 audit: classify every unscoped DAO API/caller, enforce all parent-child ownership invariants, and add cross-business integration tests.
 - [ ] Continue backup/restore malformed-input, multi-business round-trip and interrupted-restore tests.
 
-Current code commits: `4de13a730c6303b93cbc6c9bf657d83eac3699cd` (scoped DAO deletes), `b43a22cf9be4d0100b0e3f044f636e4ddc82c69e` (repository uses scoped deletes), `9991488b46e2738448f31292add2deade8b07fdd` (refreshed data-isolation audit). Work remains only on `feature/multi-business-system`; no merge, deployment or release.
+Current source revision: `c2ee88c184b849a62e2c99f61bcc66170c2916d3` on `feature/bizflow-nextgen-foundation`. No `main` merge or APK/Play release has occurred.
 
 
 ## 2026-12-31 — P0 DAO and restore validation regression coverage
@@ -202,17 +202,17 @@ No merge, main-branch changes, Production deployment or release.
 
 - [x] Add cloud account sign-up UI with username/password/confirmation validation.
 - [x] Add production Worker registration endpoint source with PBKDF2 password hash, canonical usernames, IP-based throttling, Free subscription and session creation; registration tests added.
-- [x] Keep self-registration gated to staging until production Worker deployment is separately approved.
+- [x] Android registration is enabled only for the exact official BizFlow Staging and Production API hosts; Production Worker registration endpoint is deployed.
 - [x] Keep local offline use available without a cloud account; cloud sync/backup and server QR require a cloud account.
 - [x] Fresh installs now seed a neutral "My Business" profile instead of Alawala Aluminium contact details; existing profiles and Alawala Business ID 1 remain unchanged.
-- [ ] Deploy production registration endpoint only after separate authorization and complete account recovery/deletion paths.
+- [ ] Verify live Production registration, account recovery/deletion and email verification end-to-end; the Worker registration endpoint is deployed, but sender delivery is not yet confirmed.
 - [ ] Public Privacy Policy URL, account deletion, password recovery, public signup review and Google Play Data Safety/Billing compliance remain open.
 
 ## 2026-12-31 — Full-app audit release blockers
 
 - [ ] Confirm separate BizFlow ERP package/application identity. Current application ID remains the legacy Alawala package; do not change it in place because existing install/update identity must be preserved.
 - [ ] Complete remaining tenant isolation, backup/restore, sync conflict, physical-device, accessibility and report calculation audits recorded in BIZFLOW_FULL_APP_AUDIT_CHECKLIST.md.
-- [ ] Do not merge, deploy production, publish a release or submit to Play until exact-head CI, real-device tests and release/legal gates pass and separate authorization is given.
+- [ ] Do not merge to `main`, publish an APK/GitHub release or submit to Play until exact-head CI, real-device tests, privacy/legal gates and separate release authorization pass. Further Production deployments still require explicit authorization.
 
 
 ## 2026-12-31 — Dual-flavor exact-head CI verification
@@ -224,8 +224,8 @@ No merge, main-branch changes, Production deployment or release.
 - [x] Confirmed downloadable CI artifact `BizFlow-APK`, artifact ID `18323520290`, from build run 52947637874. This is a CI artifact, not a Play Store release.
 - [x] Confirmed Gradle product flavors preserve Alawala package `com.aistudio.alawalaaluminium.mzkqrw.migrated` and give BizFlow its own package `com.bizflow.erp`.
 - [ ] Live Android installation, account registration/login/session restore, offline continuation, side-by-side app installation and existing Alawala upgrade/data-preservation tests remain outstanding.
-- [ ] Production BizFlow Worker/D1, privacy policy, account deletion/recovery, full tenant-isolation audit, finance posting integration, physical-device tests and Google Play compliance remain release blockers.
-- [ ] No merge to main, production deployment, GitHub release publication or Play Store submission was performed.
+- [ ] Production BizFlow Worker/D1 are deployed. Remaining release blockers include live email verification, privacy policy, account deletion/recovery smoke tests, full tenant-isolation audit, finance posting integration, physical-device tests and Google Play compliance.
+- [x] No merge to `main`, GitHub/APK release publication or Play Store submission was performed. Cloudflare Worker deployment was separately authorized and completed.
 
 
 ## 2026-12-31 — Manual Finance/Bank workflow and reversible statement matching
@@ -247,4 +247,4 @@ No merge, main-branch changes, Production deployment or release.
 - [x] Production Worker and D1 provisioned separately from staging and Alawala; production database is empty and has no migrated customer data.
 - [ ] Production email sender and live HTTP smoke tests are pending.
 - [ ] Full tenant isolation matrix and real-device tests remain release blockers.
-- [ ] Current source revision: `7f5de8d38eb8f87e3d5c830eecf5dac8e9e0dccf`; exact-head CI pending.
+- [ ] Current source revision: `c2ee88c184b849a62e2c99f61bcc66170c2916d3`; exact-head Android Gradle build/unit tests and post-deployment E2E smoke checks pending.
