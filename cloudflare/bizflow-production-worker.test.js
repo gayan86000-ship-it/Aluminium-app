@@ -19,6 +19,7 @@ class AdminD1 {
       [CUSTOMER_ID, { user_id: CUSTOMER_ID, plan: "premium", status: "expired", trial_used: 1, trial_started_at_ms: 100, trial_ends_at_ms: 200, updated_at_ms: 200 }]
     ]);
     this.audit = [];
+    this.payments = new Map();
     this.accountData = JSON.stringify({
       androidAppBackup: {
         businessProfiles: [
@@ -54,6 +55,14 @@ class AdminD1 {
         throw new Error("Unexpected all SQL: " + sql);
       },
       async run() {
+        if (sql.startsWith("INSERT INTO payment_requests")) {
+          const [id, userId, billingPeriod, amountLkr, payerName, transferReference, paymentDate, createdAt, updatedAt] = args;
+          if ([...db.payments.values()].some(row => row.user_id === userId && row.transfer_reference === transferReference)) {
+            throw new Error("UNIQUE constraint failed");
+          }
+          db.payments.set(id, { id, user_id: userId, billing_period: billingPeriod, amount_lkr: amountLkr, payer_name: payerName, transfer_reference: transferReference, payment_date: paymentDate, status: "pending", created_at_ms: createdAt, updated_at_ms: updatedAt });
+          return { success: true, meta: { changes: 1 } };
+        }
         if (sql.startsWith("INSERT INTO sessions")) {
           const [token, userId] = args;
           db.sessions.set(token, { user_id: userId });
@@ -116,6 +125,53 @@ async function call(path, { method = "GET", token = "owner-token", body } = {}) 
   });
   return worker.fetch(request, { DB: db });
 }
+
+
+test("BizFlow production payment requests use approved prices and reject unapproved periods", async () => {
+  db = new AdminD1();
+  const monthly = await call("/payments/request", {
+    method: "POST",
+    token: "customer-token",
+    body: {
+      plan: "monthly",
+      amountLkr: 1,
+      payerName: "Production Test",
+      transferReference: "PROD-MONTH-999",
+      paymentDate: "2027-01-01"
+    }
+  });
+  assert.equal(monthly.status, 201);
+  const monthlyBody = await monthly.json();
+  assert.equal(monthlyBody.request.amountLkr, 999);
+
+  const annual = await call("/payments/request", {
+    method: "POST",
+    token: "customer-token",
+    body: {
+      plan: "annual",
+      payerName: "Production Test",
+      transferReference: "PROD-ANNUAL-10000",
+      paymentDate: "2027-01-01"
+    }
+  });
+  assert.equal(annual.status, 201);
+  const annualBody = await annual.json();
+  assert.equal(annualBody.request.amountLkr, 10000);
+
+  for (const plan of ["two_months", "three_months"]) {
+    const unsupported = await call("/payments/request", {
+      method: "POST",
+      token: "customer-token",
+      body: {
+        plan,
+        payerName: "Production Test",
+        transferReference: "PROD-" + plan,
+        paymentDate: "2027-01-01"
+      }
+    });
+    assert.equal(unsupported.status, 400);
+  }
+});
 
 test("Owner Admin business listing exposes only business profile fields", async () => {
   db = new AdminD1();
