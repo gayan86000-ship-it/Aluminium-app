@@ -349,7 +349,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "Premium: LKR 999 / month or LKR 10,000 / year",
+                        "Premium: LKR 1,000 / month • LKR 2,000 / 2 months • LKR 3,000 / 3 months • LKR 10,000 / year",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -357,9 +357,15 @@ fun SettingsScreen(
                         HorizontalDivider()
                         Text("Premium bank transfer request", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("Make the bank transfer using the official BizFlow payment instructions, then submit the transfer reference below. Premium activates only after owner verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = paymentBillingPeriod == "monthly", onClick = { paymentBillingPeriod = "monthly" }, label = { Text("Monthly — LKR 999") })
-                            FilterChip(selected = paymentBillingPeriod == "annual", onClick = { paymentBillingPeriod = "annual" }, label = { Text("Annual — LKR 10,000") })
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = paymentBillingPeriod == "monthly", onClick = { paymentBillingPeriod = "monthly" }, label = { Text("1 Month — LKR 1,000") })
+                                FilterChip(selected = paymentBillingPeriod == "two_months", onClick = { paymentBillingPeriod = "two_months" }, label = { Text("2 Months — LKR 2,000") })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = paymentBillingPeriod == "three_months", onClick = { paymentBillingPeriod = "three_months" }, label = { Text("3 Months — LKR 3,000") })
+                                FilterChip(selected = paymentBillingPeriod == "annual", onClick = { paymentBillingPeriod = "annual" }, label = { Text("Annual — LKR 10,000") })
+                            }
                         }
                         OutlinedTextField(
                             value = paymentPayerName, onValueChange = { paymentPayerName = it.take(100) },
