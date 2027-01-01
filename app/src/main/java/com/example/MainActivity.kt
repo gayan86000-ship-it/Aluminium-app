@@ -48,7 +48,6 @@ class MainActivity : ComponentActivity() {
             val cloudSessionReady by mainViewModel.cloudSessionReady.collectAsStateWithLifecycle()
             val cloudBusy by mainViewModel.isCloudBusy.collectAsStateWithLifecycle()
             val statusMessage by mainViewModel.statusMessage.collectAsStateWithLifecycle()
-            var continueOffline by remember { mutableStateOf(false) }
 
             AlawalaTheme(themeMode = preferences.themeMode) {
                 CompositionLocalProvider(LocalAppLanguage provides preferences.appLanguage) {
@@ -59,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         androidx.compose.material3.CircularProgressIndicator()
                     }
-                } else if (BuildConfig.BIZFLOW_EDITION && !cloudConnected && !continueOffline) {
+                } else if (BuildConfig.BIZFLOW_EDITION && !cloudConnected) {
                     CloudAccountGateScreen(
                         language = preferences.appLanguage,
                         busy = cloudBusy,
@@ -68,8 +67,7 @@ class MainActivity : ComponentActivity() {
                         onLogin = mainViewModel::loginCloudAccount,
                         onRegister = mainViewModel::registerStagingCloudAccount,
                         onRequestPasswordRecovery = mainViewModel::requestCloudPasswordRecovery,
-                        onConfirmPasswordRecovery = mainViewModel::confirmCloudPasswordRecovery,
-                        onContinueOffline = { continueOffline = true }
+                        onConfirmPasswordRecovery = mainViewModel::confirmCloudPasswordRecovery
                     )
                 } else if (preferences.pinEnabled && !isUnlocked) {
                     PinLockScreen(
