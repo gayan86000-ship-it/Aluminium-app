@@ -179,6 +179,7 @@ fun SettingsScreen(
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showDeleteCloudAccountDialog by remember { mutableStateOf(false) }
+    var showLogoutCloudDialog by remember { mutableStateOf(false) }
     var deleteCloudPassword by remember { mutableStateOf("") }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
     var newBusinessName by remember { mutableStateOf("") }
@@ -231,6 +232,23 @@ fun SettingsScreen(
         )
     }
 
+
+    if (showLogoutCloudDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!isCloudBusy) showLogoutCloudDialog = false },
+            title = { Text(localizedUiText("Log out of BizFlow?")) },
+            text = { Text(localizedUiText("This will end your cloud account session on this phone. Your local business records and cloud account will not be deleted.")) },
+            confirmButton = {
+                Button(onClick = {
+                    onCloudLogout()
+                    cloudPassword = ""
+                    cloudConfirmPassword = ""
+                    showLogoutCloudDialog = false
+                }, enabled = !isCloudBusy) { Text(localizedUiText("Log out")) }
+            },
+            dismissButton = { TextButton(onClick = { showLogoutCloudDialog = false }, enabled = !isCloudBusy) { Text(localizedUiText("Cancel")) } }
+        )
+    }
 
     // Zero-permission Android Photo Picker (compliant with Google Play policy)
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -1061,7 +1079,7 @@ fun SettingsScreen(
                         OutlinedButton(onClick = onCloudEmailBackup, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Email Saved Cloud Copy")
                         }
-                        TextButton(onClick = onCloudLogout, enabled = !isCloudBusy) { Text("Disconnect Cloud Account") }
+                        if (cloudConnected) {
                         if (preferences.backendBaseUrl.contains("bizflow-erp", ignoreCase = true)) {
                             TextButton(
                                 onClick = { showDeleteCloudAccountDialog = true },
