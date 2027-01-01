@@ -124,6 +124,20 @@ private val sinhala = mapOf(
     "Check Owner Admin Access" to "Owner Admin ප්‍රවේශය පරීක්ෂා කරන්න",
     "Open Owner Admin Dashboard" to "Owner Admin පුවරුව විවෘත කරන්න",
     "Business" to "ව්‍යාපාරය", "Preferences" to "මනාප", "Security" to "ආරක්ෂාව", "Cloud & Admin" to "Cloud සහ පරිපාලනය",
+
+    "Premium Codes" to "Premium කේත",
+    "Audit History" to "විගණන ඉතිහාසය",
+    "Premium Activation Codes" to "Premium සක්‍රිය කිරීමේ කේත",
+    "Each customer account has one unique code. Regenerating a code immediately invalidates the previous code." to "සෑම පාරිභෝගික ගිණුමකටම අනන්‍ය කේතයක් ඇත. නැවත කේතයක් සෑදූ විට පැරණි කේතය වහාම අවලංගු වේ.",
+    "Regenerate Code" to "කේතය නැවත සාදන්න",
+    "Generate / Replace Code" to "කේතය සාදන්න / මාරු කරන්න",
+    "Owner verification" to "හිමිකරු තහවුරු කිරීම",
+    "Only verified approved owner accounts can open this console. Every administrative write is checked by the server." to "තහවුරු කළ අනුමත හිමිකරු ගිණුම්වලට පමණක් මෙම පුවරුව විවෘත කළ හැක. සෑම පරිපාලන වෙනස්කමක්ම සේවාදායකය පරීක්ෂා කරයි.",
+    "Admin language" to "පරිපාලන භාෂාව",
+    "This console follows the app language: Sinhala, English or Tamil. Change the language in Settings → Preferences." to "මෙම පුවරුව යෙදුමේ භාෂාව වන සිංහල, ඉංග්‍රීසි හෝ දෙමළ භාවිත කරයි. සැකසුම් → කැමැත්තන් තුළ භාෂාව වෙනස් කරන්න.",
+    "Data protection" to "දත්ත ආරක්ෂාව",
+    "Customer business records are read-only in this console. Premium, trial and payment changes are recorded in Admin Audit History." to "මෙම පුවරුවේ පාරිභෝගික ව්‍යාපාර දත්ත බැලීම පමණි. Premium, අත්හදා බැලීම් සහ ගෙවීම් වෙනස්කම් විගණන ඉතිහාසයේ සටහන් වේ.",
+
 )
 private val tamil = mapOf(
     "Dashboard" to "முகப்புப் பலகை", "Docs" to "ஆவணங்கள்", "Documents" to "ஆவணங்கள்", "Clients" to "வாடிக்கையாளர்கள்",
@@ -244,6 +258,20 @@ private val tamil = mapOf(
     "Check Owner Admin Access" to "Owner Admin அணுகலைச் சரிபார்",
     "Open Owner Admin Dashboard" to "Owner Admin பலகையைத் திற",
     "Business" to "வணிகம்", "Preferences" to "விருப்பங்கள்", "Security" to "பாதுகாப்பு", "Cloud & Admin" to "Cloud மற்றும் நிர்வாகம்",
+
+    "Premium Codes" to "Premium குறியீடுகள்",
+    "Audit History" to "தணிக்கை வரலாறு",
+    "Premium Activation Codes" to "Premium செயல்படுத்தும் குறியீடுகள்",
+    "Each customer account has one unique code. Regenerating a code immediately invalidates the previous code." to "ஒவ்வொரு வாடிக்கையாளர் கணக்கிற்கும் தனித்துவமான குறியீடு உள்ளது. புதிய குறியீட்டை உருவாக்கினால் பழைய குறியீடு உடனடியாக செல்லாததாகும்.",
+    "Regenerate Code" to "குறியீட்டை மீண்டும் உருவாக்கு",
+    "Generate / Replace Code" to "குறியீட்டை உருவாக்கு / மாற்று",
+    "Owner verification" to "உரிமையாளர் சரிபார்ப்பு",
+    "Only verified approved owner accounts can open this console. Every administrative write is checked by the server." to "சரிபார்க்கப்பட்ட அங்கீகரிக்கப்பட்ட உரிமையாளர் கணக்குகள் மட்டுமே இந்தப் பலகையைத் திறக்க முடியும். ஒவ்வொரு நிர்வாக மாற்றமும் சேவையகத்தால் சரிபார்க்கப்படும்.",
+    "Admin language" to "நிர்வாக மொழி",
+    "This console follows the app language: Sinhala, English or Tamil. Change the language in Settings → Preferences." to "இந்தப் பலகை செயலியின் சிங்களம், ஆங்கிலம் அல்லது தமிழ் மொழியைப் பின்பற்றும். அமைப்புகள் → விருப்பங்களில் மொழியை மாற்றவும்.",
+    "Data protection" to "தரவு பாதுகாப்பு",
+    "Customer business records are read-only in this console. Premium, trial and payment changes are recorded in Admin Audit History." to "இந்தப் பலகையில் வாடிக்கையாளர் வணிகப் பதிவுகளைப் பார்க்க மட்டுமே முடியும். Premium, சோதனை மற்றும் கட்டண மாற்றங்கள் தணிக்கை வரலாற்றில் பதிவு செய்யப்படும்.",
+
 )
 
 private val sinhalaExtended = mapOf(
