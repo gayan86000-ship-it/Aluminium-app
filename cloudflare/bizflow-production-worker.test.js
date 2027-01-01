@@ -8,7 +8,7 @@ const CUSTOMER_ID = "00000000-0000-0000-0000-000000000002";
 class AdminD1 {
   constructor() {
     this.users = new Map([
-      [OWNER_ID, { id: OWNER_ID, username: "owner", email: "gayan75000@gmail.com", email_verified_at_ms: 100 }],
+      [OWNER_ID, { id: OWNER_ID, username: "owner", email: "gayan86000@gmail.com", email_verified_at_ms: 100 }],
       [CUSTOMER_ID, { id: CUSTOMER_ID, username: "customer", email: "customer@example.com", email_verified_at_ms: null }]
     ]);
     this.sessions = new Map([
@@ -100,7 +100,7 @@ test("Owner Admin can log in using the linked email address", async () => {
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
   const hex = bytes => Array.from(bytes).map(value => value.toString(16).padStart(2, "0")).join("");
   db.users.get(OWNER_ID).password_hash = hex(salt) + ":" + hex(new Uint8Array(bits));
-  const response = await call("/login", { method: "POST", token: undefined, body: { username: "gayan75000@gmail.com", password: "correct-horse-battery" } });
+  const response = await call("/login", { method: "POST", token: undefined, body: { username: "gayan86000@gmail.com", password: "correct-horse-battery" } });
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.equal(payload.username, "owner");
