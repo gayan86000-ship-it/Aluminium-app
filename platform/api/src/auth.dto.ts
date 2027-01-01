@@ -24,7 +24,7 @@ export class VerifyEmailOtpDto {
   @IsString()
   @MinLength(6)
   @MaxLength(6)
-  @Matches(/^\\d{6}$/)
+  @Matches(/^\d{6}$/)
   code!: string;
 }
 
@@ -49,6 +49,7 @@ export class MfaCodeDto {
   @IsString()
   @MinLength(6)
   @MaxLength(6)
+  @Matches(/^\d{6}$/)
   code!: string;
 }
 
