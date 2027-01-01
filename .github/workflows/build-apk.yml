@@ -76,7 +76,7 @@ jobs:
           retention-days: 14
 
       - name: Publish update release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/feature/multi-business-system' && contains(github.event.head_commit.message, '[publish-release]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-v${{ github.run_number }}
