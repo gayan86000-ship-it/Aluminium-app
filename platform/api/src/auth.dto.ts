@@ -37,3 +37,9 @@ export class LoginDto {
   @MaxLength(128)
   password!: string;
 }
+
+export class RequestEmailOtpDto {
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+}
