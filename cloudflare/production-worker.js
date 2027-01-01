@@ -287,8 +287,8 @@ export default {
       if (path === "/payments/request" && request.method === "POST") {
         const body = await request.json();
         const plan = String(body.plan || "");
-        const billingPeriod = plan === "monthly" ? "monthly" : plan === "annual" ? "annual" : "";
-        if (!billingPeriod) return json({ ok: false, error: "Choose monthly or annual billing." }, 400);
+        const billingPeriod = ["monthly", "two_months", "three_months", "annual"].includes(plan) ? plan : "";
+        if (!billingPeriod) return json({ ok: false, error: "Choose a valid Premium billing period." }, 400);
         const transferReference = String(body.transferReference || "").trim();
         const payerName = String(body.payerName || "").trim();
         const paymentDate = String(body.paymentDate || "").trim();
@@ -300,15 +300,8 @@ export default {
             !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
           return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
         }
-        // The first 100 registered cloud accounts keep the early-customer monthly rate.
-        // Registration order is stable in SQLite rowid; annual billing has one fixed price.
-        const customerRank = await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM app_users WHERE rowid <= (SELECT rowid FROM app_users WHERE id=?)"
-        ).bind(session.user_id).first();
-        const isEarlyCustomer = Number(customerRank?.n || 0) <= 100;
-        const amountLkr = billingPeriod === "annual"
-          ? 10000
-          : isEarlyCustomer ? 499 : 999;
+        // Public pricing is fixed by the server; no early-customer discounts.
+        const amountLkr = ({ monthly: 1000, two_months: 2000, three_months: 3000, annual: 10000 })[billingPeriod];
         const id = crypto.randomUUID();
         try {
           await env.DB.prepare(
@@ -350,7 +343,13 @@ export default {
           if (payment.status !== "pending") return json({ ok: false, error: "This request has already been reviewed." }, 409);
           const currentSubscription = await subscriptionRow(env.DB, payment.user_id, now);
           const currentExpiry = currentSubscription?.premium_until_ms == null ? now : Math.max(now, Number(currentSubscription.premium_until_ms));
-          const durationMs = payment.billing_period === "annual" ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+          const durationMs = ({
+            monthly: 30 * 24 * 60 * 60 * 1000,
+            two_months: 60 * 24 * 60 * 60 * 1000,
+            three_months: 90 * 24 * 60 * 60 * 1000,
+            annual: 365 * 24 * 60 * 60 * 1000
+          })[payment.billing_period];
+          if (!durationMs) return json({ ok: false, error: "Unsupported billing period on payment record." }, 409);
           const premiumUntil = currentExpiry + durationMs;
           const decisionId = crypto.randomUUID();
           await env.DB.batch([
