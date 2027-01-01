@@ -53,7 +53,14 @@ data class AdminOverview(val totalAccounts: Int, val pendingPayments: Int, val a
 data class AdminUser(
     val id: String, val username: String, val email: String?,
     val emailVerified: Boolean, val premiumCode: String?,
-    val plan: String, val status: String
+    val plan: String, val status: String,
+    val trialUsed: Boolean = false, val trialStartedAtMillis: Long? = null,
+    val trialEndsAtMillis: Long? = null, val premiumUntilMillis: Long? = null
+)
+data class AdminBusiness(
+    val ownerUserId: String, val ownerUsername: String,
+    val businessId: String, val businessName: String,
+    val phone: String, val email: String, val currencyCode: String
 )
 data class AdminPayment(
     val id: String, val userId: String, val billingPeriod: String,
@@ -412,10 +419,42 @@ class CloudflareSyncGateway {
                         email = row.optString("email").takeIf { it.isNotBlank() },
                         emailVerified = row.optLong("email_verified_at_ms") > 0L,
                         premiumCode = row.optString("premium_code").takeIf { it.isNotBlank() },
-                        plan = row.optString("plan", "free"), status = row.optString("status", "free")
+                        plan = row.optString("plan", "free"), status = row.optString("status", "free"),
+                        trialUsed = row.optInt("trial_used", 0) == 1,
+                        trialStartedAtMillis = row.optLong("trial_started_at_ms").takeIf { it > 0L },
+                        trialEndsAtMillis = row.optLong("trial_ends_at_ms").takeIf { it > 0L },
+                        premiumUntilMillis = row.optLong("premium_until_ms").takeIf { it > 0L }
                     )
                 }
             }
+        }
+
+    suspend fun fetchAdminBusinesses(baseUrl: String, token: String): List<AdminBusiness> =
+        withContext(Dispatchers.IO) {
+            val rows = request(baseUrl, "/admin/businesses", "GET", token = token)
+                .optJSONArray("businesses") ?: org.json.JSONArray()
+            (0 until rows.length()).flatMap { index ->
+                val row = rows.optJSONObject(index) ?: return@flatMap emptyList()
+                val ownerId = row.optString("owner_user_id")
+                val ownerName = row.optString("owner_username")
+                val profiles = row.optJSONArray("businesses") ?: org.json.JSONArray()
+                (0 until profiles.length()).mapNotNull { profileIndex ->
+                    profiles.optJSONObject(profileIndex)?.let { profile ->
+                        AdminBusiness(
+                            ownerUserId = ownerId, ownerUsername = ownerName,
+                            businessId = profile.optString("id", profile.optString("businessId", "1")),
+                            businessName = profile.optString("businessName", "Unnamed business"),
+                            phone = profile.optString("phone"), email = profile.optString("email"),
+                            currencyCode = profile.optString("currencyCode", "LKR")
+                        )
+                    }
+                }
+            }
+        }
+
+    suspend fun resetAdminTrial(baseUrl: String, token: String, userId: String) =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/admin/users/" + userId + "/trial/reset", "POST", JSONObject(), token)
         }
 
     suspend fun fetchAdminAuditEvents(baseUrl: String, token: String): List<AdminAuditEvent> =
