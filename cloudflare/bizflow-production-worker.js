@@ -808,8 +808,8 @@ export default {
       if (path === "/payments/request" && request.method === "POST") {
         const body = await request.json();
         const plan = String(body.plan || "");
-        const billingPeriod = ["monthly", "annual"].includes(plan) ? plan : "";
-        if (!billingPeriod) return json({ ok: false, error: "Choose a valid Premium billing period." }, 400);
+        const billingPeriod = ["monthly", "two_months", "three_months", "annual"].includes(plan) ? plan : "";
+        if (!billingPeriod) return json({ ok: false, error: "Choose monthly, 2-month, 3-month, or annual Premium billing." }, 400);
         const transferReference = String(body.transferReference || "").trim();
         const payerName = String(body.payerName || "").trim();
         const paymentDate = String(body.paymentDate || "").trim();
@@ -821,9 +821,8 @@ export default {
             !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)) {
           return json({ ok: false, error: "Enter the payer name and payment date." }, 400);
         }
-        // Standard list prices are fixed by the server. The first-100 promotion
-        // remains owner-confirmed until its eligibility and renewal terms are finalized.
-        const amountLkr = ({ monthly: 999, annual: 10000 })[billingPeriod];
+        // Final owner-approved list prices. No first-100-customer promotion applies.
+        const amountLkr = ({ monthly: 1000, two_months: 2000, three_months: 3000, annual: 10000 })[billingPeriod];
         const id = crypto.randomUUID();
         try {
           await env.DB.prepare(
@@ -868,7 +867,7 @@ export default {
               .bind(session.user_id, note, now, requestId),
             env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
               .bind(now, requestId),
-            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=COALESCE(MAX(premium_until_ms,?),?)+CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=COALESCE(MAX(premium_until_ms,?),?)+CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 WHEN 'three_months' THEN 7776000000 WHEN 'two_months' THEN 5184000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
               .bind(now, now, requestId, now, requestId),
             env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) SELECT ?,?,'payment_approved',user_id,id,?,? FROM payment_requests WHERE id=? AND status='approved'")
               .bind(crypto.randomUUID(), session.user_id, JSON.stringify({billingPeriod:payment.billing_period,amountLkr:payment.amount_lkr}), now, requestId)
