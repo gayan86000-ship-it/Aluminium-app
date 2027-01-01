@@ -12,7 +12,7 @@ process.env.JWT_SECRET = 'ci-only-jwt-secret-with-more-than-32-characters';
 process.env.MFA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 let app, prisma, auth;
-let userA, userB, businessA, businessB;
+let userA, userB, businessA, businessB, createdBusiness;
 
 test('HTTP business route enforces bearer auth and tenant membership', async () => {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -60,6 +60,33 @@ test('HTTP business route enforces bearer auth and tenant membership', async () 
     .set('x-business-id', businessA.id)
     .expect(401);
 
+  const created = await request(app.getHttpServer())
+    .post('/api/v1/business')
+    .set('Authorization', `Bearer ${tokenA}`)
+    .set('x-business-id', businessA.id)
+    .send({ name: 'New isolated business', currency: 'INR', locale: 'ta' })
+    .expect(201);
+  createdBusiness = created.body.business;
+  assert.equal(created.body.role, 'OWNER');
+  assert.equal(createdBusiness.currency, 'INR');
+  assert.equal(createdBusiness.locale, 'ta');
+  const createdMembership = await prisma.membership.findUnique({
+    where: { businessId_userId: { businessId: createdBusiness.id, userId: userA.id } },
+  });
+  assert.equal(createdMembership.role, 'OWNER');
+  assert.equal(await prisma.membership.count({ where: { businessId: createdBusiness.id } }), 1);
+
+  await prisma.membership.create({
+    data: { userId: userB.id, businessId: businessA.id, role: 'STAFF' },
+  });
+  const tokenB = auth.issueToken({ id: userB.id, email: userB.email });
+  await request(app.getHttpServer())
+    .post('/api/v1/business')
+    .set('Authorization', `Bearer ${tokenB}`)
+    .set('x-business-id', businessA.id)
+    .send({ name: 'Not allowed', currency: 'LKR', locale: 'en' })
+    .expect(403);
+
   const initialSession = await auth.issueSession({
     id: userA.id,
     email: userA.email,
@@ -89,7 +116,7 @@ test('HTTP business route enforces bearer auth and tenant membership', async () 
 });
 
 test.after(async () => {
-  if (businessA) await prisma.business.deleteMany({ where: { id: businessA.id } });
+  if (createdBusiness) await prisma.business.deleteMany({ where: { id: createdBusiness.id } });\n  if (businessA) await prisma.business.deleteMany({ where: { id: businessA.id } });
   if (businessB) await prisma.business.deleteMany({ where: { id: businessB.id } });
   if (userA) await prisma.user.deleteMany({ where: { id: userA.id } });
   if (userB) await prisma.user.deleteMany({ where: { id: userB.id } });
