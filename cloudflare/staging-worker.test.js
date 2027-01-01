@@ -240,7 +240,7 @@ test("account usernames are case-insensitive at registration and login", async (
   assert.ok(login.body.token);
 });
 
-test("six-character passwords are accepted for new accounts and recovery", async () => {
+test("six-character passwords are accepted for registration and login", async () => {
   const db = new FakeD1();
   const created = await send(db, "/register", "POST", { username: "sixcharuser", password: "abc123" });
   assert.equal(created.status, 200);
