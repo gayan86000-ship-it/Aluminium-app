@@ -145,7 +145,7 @@ function snapshot(row, now) {
   const trialActive = row.status === "trial" && row.plan === "premium" &&
     Number.isFinite(Number(row.trial_ends_at_ms)) && now < Number(row.trial_ends_at_ms);
   const paidUntil = row.premium_until_ms == null ? null : Number(row.premium_until_ms);
-  const paidActive = row.status === "active" && row.plan === "premium" && Number.isFinite(paidUntil) && now < paidUntil;
+  const paidActive = row.status === "active" && row.plan === "premium" && (paidUntil == null || (Number.isFinite(paidUntil) && now < paidUntil));
   const paidExpired = row.status === "active" && row.plan === "premium" && paidUntil != null && now >= paidUntil;
   const expired = (row.status === "trial" && !trialActive) || paidExpired;
   return {
