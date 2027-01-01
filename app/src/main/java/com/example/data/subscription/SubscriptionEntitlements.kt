@@ -142,7 +142,7 @@ object SubscriptionEntitlements {
 /** Customer-facing launch prices. Premium bank-transfer requests are server-priced and require owner approval. */
 object BizFlowPricing {
     const val FREE_PRICE_LKR = 0
-    const val PREMIUM_MONTHLY_PRICE_LKR = 1_000
+    const val PREMIUM_MONTHLY_PRICE_LKR = 999
     const val PREMIUM_TWO_MONTH_PRICE_LKR = 2_000
     const val PREMIUM_THREE_MONTH_PRICE_LKR = 3_000
     const val PREMIUM_ANNUAL_PRICE_LKR = 10_000
