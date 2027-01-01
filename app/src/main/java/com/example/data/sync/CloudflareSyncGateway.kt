@@ -452,6 +452,14 @@ class CloudflareSyncGateway {
             }
         }
 
+    suspend fun regenerateAdminPremiumCode(baseUrl: String, token: String, userId: String): String =
+        withContext(Dispatchers.IO) {
+            request(baseUrl, "/admin/users/" + userId + "/premium-code/regenerate", "POST", JSONObject(), token)
+                .optString("premiumCode").also { code ->
+                    if (code.isBlank()) throw IllegalStateException("Server did not return a Premium code.")
+                }
+        }
+
     suspend fun resetAdminTrial(baseUrl: String, token: String, userId: String) =
         withContext(Dispatchers.IO) {
             request(baseUrl, "/admin/users/" + userId + "/trial/reset", "POST", JSONObject(), token)
