@@ -88,6 +88,29 @@ class CloudSyncSessionStore(context: Context) {
         preferences.edit().remove("document_qr_" + key).apply()
     }
 
+
+    fun saveRefreshToken(token: String) {
+        require(token.isNotBlank()) { "Refresh token is empty." }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val combined = cipher.iv + encrypted
+        preferences.edit().putString("encrypted_refresh_token", Base64.encodeToString(combined, Base64.NO_WRAP)).apply()
+    }
+
+    fun readRefreshToken(): String? = runCatching {
+        val stored = preferences.getString("encrypted_refresh_token", null) ?: return null
+        val combined = Base64.decode(stored, Base64.NO_WRAP)
+        require(combined.size > IV_LENGTH) { "Stored refresh token is invalid." }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, combined.copyOfRange(0, IV_LENGTH)))
+        String(cipher.doFinal(combined.copyOfRange(IV_LENGTH, combined.size)), Charsets.UTF_8)
+    }.getOrNull()
+
+    fun clearRefreshToken() {
+        preferences.edit().remove("encrypted_refresh_token").apply()
+    }
+
     fun clearToken() {
         preferences.edit().remove(TOKEN_KEY).apply()
     }
