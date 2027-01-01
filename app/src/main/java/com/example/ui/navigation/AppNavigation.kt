@@ -705,6 +705,8 @@ fun AppNavigation(
                                 auditEvents = adminAuditEvents,
                                 onRefresh = mainViewModel::loadOwnerAdminPanel,
                                 onBackToSettings = { if (!navController.popBackStack()) navController.navigate(Routes.SETTINGS) },
+                                onReviewPayment = mainViewModel::reviewCustomerPayment,
+                                onSetCustomerPremium = mainViewModel::setCustomerPremium,
                                 onResetTrial = mainViewModel::resetCustomerTrial
                             )
                         }
