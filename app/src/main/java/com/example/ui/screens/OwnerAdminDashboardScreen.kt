@@ -221,20 +221,7 @@ fun OwnerAdminDashboardScreen(
                 if (auditEvents.isEmpty()) Text(localizedUiText("No admin actions recorded yet."))
             }
             "Admin Settings" -> {
-                Text(localizedUiText("Admin Audit History"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                auditEvents.forEach { event ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(localizedUiText(event.action.replace('_', ' ').replaceFirstChar { it.uppercase() }), fontWeight = FontWeight.Bold)
-                            Text("${localizedUiText("By")}: ${event.actorUsername ?: "Owner"} • ${formatAdminDate(event.createdAtMillis)}", style = MaterialTheme.typography.bodySmall)
-                            event.targetUserId?.let { Text("${localizedUiText("Customer ID")}: $it", style = MaterialTheme.typography.bodySmall) }
-                            event.targetPaymentId?.let { Text("${localizedUiText("Payment ID")}: $it", style = MaterialTheme.typography.bodySmall) }
-                            event.detailsJson?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3) }
-                        }
-                    }
-                }
-                if (auditEvents.isEmpty()) Text(localizedUiText("No admin actions recorded yet."))
-                HorizontalDivider()
+                Text(localizedUiText("Admin Settings"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 AdminInfoCard("Premium pricing", "Monthly LKR 1,000 • 2 months LKR 2,000 • 3 months LKR 3,000 • Annual LKR 10,000")
                 AdminInfoCard("Free trial", "7 days • one trial per account unless the Owner Admin explicitly resets eligibility.")
                 AdminInfoCard("Approved Owner Admin emails", "gayan75000@gmail.com • gayan86000@gmail.com")
