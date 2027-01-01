@@ -294,7 +294,7 @@ export class AuthService {
   }
 
   private verifyTotp(secret: string, code: string): boolean {
-    if (!/^\\d{6}$/.test(code)) return false;
+    if (!/^\d{6}$/.test(code)) return false;
     const counter = Math.floor(Date.now() / 30_000);
     for (const drift of [-1, 0, 1]) {
       const expected = Buffer.from(this.totp(secret, counter + drift));
