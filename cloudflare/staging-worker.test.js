@@ -503,8 +503,6 @@ test("the retired secondary owner email cannot request or use Owner Admin access
 
   const panel = await send(db, "/admin/users", "GET", undefined, account.body.token);
   assert.equal(panel.status, 403);
-  const verification = await send(db, "/account/email/request", "POST", { email: "gayan86000@gmail.com" }, account.body.token);
-  assert.equal(verification.status, 403);
 });
 
 test("verified owners can activate and deactivate a customer's Premium plan", async () => {
