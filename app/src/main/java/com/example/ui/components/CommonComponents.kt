@@ -92,14 +92,14 @@ fun BusinessLogoAvatar(
         if (logoFile != null) {
             AsyncImage(
                 model = logoFile,
-                contentDescription = "Alawala Aluminium Logo",
+                contentDescription = "Business logo",
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Crop
             )
         } else {
             Image(
-                painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
-                contentDescription = "Alawala Aluminium Emblem",
+                painter = painterResource(id = R.drawable.bizflow_logo),
+                contentDescription = "BizFlow ERP brand mark",
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Crop
             )
