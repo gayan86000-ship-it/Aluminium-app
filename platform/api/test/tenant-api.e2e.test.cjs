@@ -24,7 +24,7 @@ test('HTTP business route enforces bearer auth and tenant membership', async () 
   auth = moduleRef.get(AuthService);
 
   const suffix = randomUUID();
-  userA = await prisma.user.create({ data: { email: `api-a-${suffix}@example.test`, passwordHash: 'test-only' } });
+  userA = await prisma.user.create({ data: { email: `api-a-${suffix}@example.test`, passwordHash: 'test-only', emailVerifiedAt: new Date() } });
   userB = await prisma.user.create({ data: { email: `api-b-${suffix}@example.test`, passwordHash: 'test-only' } });
   businessA = await prisma.business.create({ data: { name: `API Tenant A ${suffix}` } });
   businessB = await prisma.business.create({ data: { name: `API Tenant B ${suffix}` } });
@@ -58,6 +58,33 @@ test('HTTP business route enforces bearer auth and tenant membership', async () 
   await request(app.getHttpServer())
     .get('/api/v1/business/profile')
     .set('x-business-id', businessA.id)
+    .expect(401);
+
+  const initialSession = await auth.issueSession({
+    id: userA.id,
+    email: userA.email,
+    memberships: [{ role: 'OWNER', business: { id: businessA.id, name: businessA.name, currency: 'LKR' } }],
+  });
+  const rotated = await request(app.getHttpServer())
+    .post('/api/v1/auth/refresh')
+    .send({ refreshToken: initialSession.refreshToken })
+    .expect(201);
+  assert.ok(rotated.body.refreshToken);
+  assert.notEqual(rotated.body.refreshToken, initialSession.refreshToken);
+
+  await request(app.getHttpServer())
+    .post('/api/v1/auth/refresh')
+    .send({ refreshToken: initialSession.refreshToken })
+    .expect(401);
+
+  await request(app.getHttpServer())
+    .post('/api/v1/auth/logout')
+    .send({ refreshToken: rotated.body.refreshToken })
+    .expect(201);
+
+  await request(app.getHttpServer())
+    .post('/api/v1/auth/refresh')
+    .send({ refreshToken: rotated.body.refreshToken })
     .expect(401);
 });
 
