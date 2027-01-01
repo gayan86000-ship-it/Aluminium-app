@@ -62,9 +62,7 @@ class FakeD1 {
               } else if (sql.includes("premium_until_ms")) {
                 const payment = db.paymentRequests.get(requestId);
                 const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
-                const duration = payment?.billing_period === "annual" ? 365 * 86400000 :
-                  payment?.billing_period === "three_months" ? 90 * 86400000 :
-                  payment?.billing_period === "two_months" ? 60 * 86400000 : 30 * 86400000;
+                const duration = payment?.billing_period === "annual" ? 365 * 86400000 : 30 * 86400000;
                 if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: updated_at_ms + duration, updated_at_ms: approvalUpdatedAt });
               } else if (sql.includes("WHERE user_id=?")) {
                 const row = db.subscriptions.get(secondArg);
@@ -343,7 +341,7 @@ test("payment requests are authenticated, priced by the server, and remain pendi
     plan: "monthly", payerName: "Test Payer", transferReference: "BANK-REF-1001", paymentDate: "2026-12-29"
   }, account.body.token);
   assert.equal(request.status, 201);
-  assert.equal(request.body.request.amountLkr, 1000);
+  assert.equal(request.body.request.amountLkr, 999);
   assert.equal(request.body.request.status, "pending");
   const annual = await send(db, "/payments/request", "POST", {
     plan: "annual", payerName: "Test Payer", transferReference: "BANK-REF-1002", paymentDate: "2026-12-29"
@@ -369,19 +367,15 @@ test("annual payment requests use the server-defined annual price", async () => 
   assert.equal(request.body.request.amountLkr, 10000);
 });
 
-test("two-month and three-month plans use the fixed server prices", async () => {
+test("unsupported multi-month billing periods are rejected", async () => {
   const db = new FakeD1();
   const account = await send(db, "/register", "POST", { username: "multimonthuser", password: "correct-horse-battery" });
-  const twoMonths = await send(db, "/payments/request", "POST", {
-    plan: "two_months", payerName: "Two Month Payer", transferReference: "BANK-REF-2M", paymentDate: "2026-12-30"
-  }, account.body.token);
-  const threeMonths = await send(db, "/payments/request", "POST", {
-    plan: "three_months", payerName: "Three Month Payer", transferReference: "BANK-REF-3M", paymentDate: "2026-12-30"
-  }, account.body.token);
-  assert.equal(twoMonths.status, 201);
-  assert.equal(twoMonths.body.request.amountLkr, 2000);
-  assert.equal(threeMonths.status, 201);
-  assert.equal(threeMonths.body.request.amountLkr, 3000);
+  for (const plan of ["two_months", "three_months"]) {
+    const response = await send(db, "/payments/request", "POST", {
+      plan, payerName: "Test Payer", transferReference: "BANK-" + plan, paymentDate: "2026-12-30"
+    }, account.body.token);
+    assert.equal(response.status, 400);
+  }
 });
 
 test("only configured admins can review payments; approval activates Premium", async () => {
@@ -413,25 +407,7 @@ test("only configured admins can review payments; approval activates Premium", a
   assert.equal(repeated.status, 409);
 });
 
-test("approved 2-month and 3-month plans receive matching Premium expiry dates", async () => {
-  for (const [plan, days, suffix] of [["two_months", 60, "2M"], ["three_months", 90, "3M"]]) {
-    const db = new FakeD1();
-    const admin = await send(db, "/setup", "POST", { username: "admin" + suffix, password: "correct-horse-battery" });
-    const adminId = db.sessions.get(admin.body.token).user_id;
-    Object.assign(db.users.get(adminId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
-    const customer = await send(db, "/register", "POST", { username: "customer" + suffix, password: "correct-horse-battery" });
-    const payment = await send(db, "/payments/request", "POST", {
-      plan, payerName: "Customer", transferReference: "REF-" + suffix, paymentDate: "2026-12-30"
-    }, customer.body.token);
-    assert.equal(payment.status, 201);
-    const approvedAt = Date.now();
-    const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", {}, admin.body.token);
-    assert.equal(approved.status, 200);
-    const subscription = db.subscriptions.get(db.sessions.get(customer.body.token).user_id);
-    assert.ok(subscription.premium_until_ms >= approvedAt + days * 86400000);
-    assert.ok(subscription.premium_until_ms <= Date.now() + days * 86400000);
-  }
-});
+
 
 test("rejecting a payment request does not activate Premium", async () => {
   const db = new FakeD1();
@@ -449,23 +425,15 @@ test("rejecting a payment request does not activate Premium", async () => {
 });
 
 
-test("all registered accounts receive the same fixed monthly price", async () => {
+test("monthly price is fixed server-side and ignores client-supplied amount", async () => {
   const db = new FakeD1();
-  for (let i = 0; i < 99; i++) {
-    const id = "seed-user-" + i;
-    db.users.set(id, { id, username: "seed" + i, password_hash: "unused" });
-  }
-  const hundredth = await send(db, "/register", "POST", { username: "customer100", password: "correct-horse-battery" });
-  const hundredthPayment = await send(db, "/payments/request", "POST", {
-    plan: "monthly", payerName: "Customer 100", transferReference: "BANK-100", paymentDate: "2026-12-30"
-  }, hundredth.body.token);
-  assert.equal(hundredthPayment.body.request.amountLkr, 1000);
-
-  const hundredFirst = await send(db, "/register", "POST", { username: "customer101", password: "correct-horse-battery" });
-  const regularPayment = await send(db, "/payments/request", "POST", {
-    plan: "monthly", payerName: "Customer 101", transferReference: "BANK-101", paymentDate: "2026-12-30"
-  }, hundredFirst.body.token);
-  assert.equal(regularPayment.body.request.amountLkr, 1000);
+  const account = await send(db, "/register", "POST", { username: "standardpayer", password: "correct-horse-battery" });
+  const response = await send(db, "/payments/request", "POST", {
+    plan: "monthly", amountLkr: 1, payerName: "Standard Payer",
+    transferReference: "BANK-STANDARD-999", paymentDate: "2026-12-30"
+  }, account.body.token);
+  assert.equal(response.status, 201);
+  assert.equal(response.body.request.amountLkr, 999);
 });
 
 
