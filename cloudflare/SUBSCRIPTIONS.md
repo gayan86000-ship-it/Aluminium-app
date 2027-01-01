@@ -29,7 +29,7 @@
 - Staging D1 database: `bizflow-erp-staging`
 - The staging Worker has its own empty D1 database. It is not bound to the existing Alawala production database.
 - To test from the Android development build, set the Cloud API URL in Settings to the staging Worker URL and save it. The app then shows **Create Staging Test Account**; use a new test username and a password of at least 12 characters.
-- Staging account registration is enabled only for this staging hostname in the Android app. It does not change or create accounts on the production API.
+- Account registration is enabled only when the Android app is connected to one of the exact official BizFlow staging or production API hostnames. Each environment uses its own database; use staging for test accounts and production for live accounts.
 - The staging Worker is a separate deployment and does not change the existing `alawala-aluminium-api` Worker.
 
 ## API contract
@@ -37,7 +37,7 @@
 After the existing Worker validates its bearer token:
 
 - `GET /subscription` — returns the authoritative subscription snapshot and server timestamp.
-- `POST /register` — creates an isolated staging test account and starts a cloud session. Username must be 4–32 safe characters and password at least 12 characters.
+- `POST /register` — creates an account in the selected BizFlow environment and starts a cloud session. Username must be 4–32 safe characters and password at least 12 characters.
 - `POST /trial/start` — atomically starts the unused 7-day trial. Repeated requests do not extend the end date. Returns HTTP 409 if the trial was already used.
 - A Free account keeps its Free features after trial expiry. An expired trial is not restarted.
 
@@ -46,11 +46,11 @@ The implementation module is `subscription-api.js`; the additive D1 migration is
 
 ## Owner Admin Panel and verified email access
 
-- Only these exact, verified email addresses can access owner administration: `gayan86000@gmail.com` and `gayan75000@gmail.com`.
+- Only this exact, verified email address can access owner administration: `gayan86000@gmail.com`.
 - Owner access is checked by the Worker against the authenticated session's database user record and its verified email timestamp. A username, client-side flag, or legacy `BIZFLOW_ADMIN_USER_IDS` value is not sufficient.
 - Customers cannot query the admin users list, Premium codes, account controls, or payment queue. These endpoints return HTTP 403 unless the server confirms one of the two verified owner emails.
 - Every newly registered cloud account receives a unique `BFP-<16 hex characters>` Premium reference code. It is returned only by the owner-only admin users endpoint. It is not a login credential or a customer-facing password.
-- Owners can review bank-transfer requests, approve/reject payments, and activate/deactivate Premium for a selected account from Settings → Cloud Backup & Sync → BizFlow Owner Admin Control.
+- The verified owner can review bank-transfer requests, approve/reject payments, and activate/deactivate Premium for a selected account from Settings → Owner Admin.
 - An owner must connect their cloud account, request a verification email, enter the six-digit code, and then check Owner Admin access.
 
 ### Staging setup still required
