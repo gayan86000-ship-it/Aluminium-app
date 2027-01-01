@@ -495,6 +495,18 @@ test("new accounts receive unique Premium codes and only verified owner emails c
 });
 
 
+test("the retired secondary owner email cannot request or use Owner Admin access", async () => {
+  const db = new FakeD1();
+  const account = await send(db, "/register", "POST", { username: "retiredowner", password: "correct-horse-battery" });
+  const userId = db.sessions.get(account.body.token).user_id;
+  Object.assign(db.users.get(userId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+
+  const panel = await send(db, "/admin/users", "GET", undefined, account.body.token);
+  assert.equal(panel.status, 403);
+  const verification = await send(db, "/account/email/request", "POST", { email: "gayan86000@gmail.com" }, account.body.token);
+  assert.equal(verification.status, 403);
+});
+
 test("verified owners can activate and deactivate a customer's Premium plan", async () => {
   const db = new FakeD1();
   const owner = await send(db, "/setup", "POST", { username: "ownercontrol", password: "correct-horse-battery" });
