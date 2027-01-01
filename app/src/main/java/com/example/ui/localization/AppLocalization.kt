@@ -116,6 +116,13 @@ private val sinhala = mapOf(
     "Payment approved" to "ගෙවීම අනුමත කළා", "Payment rejected" to "ගෙවීම ප්‍රතික්ෂේප කළා",
     "Premium activated" to "Premium සක්‍රිය කළා", "Premium deactivated" to "Premium අක්‍රිය කළා",
     "Trial eligibility reset" to "අත්හදා බැලීමේ සුදුසුකම නැවත සකස් කළා",
+    "Verify account email" to "ගිණුමේ විද්‍යුත් තැපෑල තහවුරු කරන්න",
+    "Account email address" to "ගිණුමේ විද්‍යුත් තැපැල් ලිපිනය",
+    "Send Email Verification Code" to "විද්‍යුත් තැපැල් තහවුරු කිරීමේ කේතය යවන්න",
+    "6-digit email verification code" to "ඉලක්කම් 6ක තහවුරු කිරීමේ කේතය",
+    "Verify Email Address" to "විද්‍යුත් තැපැල් ලිපිනය තහවුරු කරන්න",
+    "Check Owner Admin Access" to "Owner Admin ප්‍රවේශය පරීක්ෂා කරන්න",
+    "Open Owner Admin Dashboard" to "Owner Admin පුවරුව විවෘත කරන්න",
 )
 private val tamil = mapOf(
     "Dashboard" to "முகப்புப் பலகை", "Docs" to "ஆவணங்கள்", "Documents" to "ஆவணங்கள்", "Clients" to "வாடிக்கையாளர்கள்",
@@ -228,6 +235,13 @@ private val tamil = mapOf(
     "Payment approved" to "கொடுப்பனவு அங்கீகரிக்கப்பட்டது", "Payment rejected" to "கொடுப்பனவு நிராகரிக்கப்பட்டது",
     "Premium activated" to "Premium செயல்படுத்தப்பட்டது", "Premium deactivated" to "Premium செயலிழக்கப்பட்டது",
     "Trial eligibility reset" to "சோதனைத் தகுதி மீட்டமைக்கப்பட்டது",
+    "Verify account email" to "கணக்கு மின்னஞ்சலைச் சரிபார்",
+    "Account email address" to "கணக்கு மின்னஞ்சல் முகவரி",
+    "Send Email Verification Code" to "மின்னஞ்சல் சரிபார்ப்புக் குறியீட்டை அனுப்பு",
+    "6-digit email verification code" to "6 இலக்க மின்னஞ்சல் சரிபார்ப்புக் குறியீடு",
+    "Verify Email Address" to "மின்னஞ்சல் முகவரியைச் சரிபார்",
+    "Check Owner Admin Access" to "Owner Admin அணுகலைச் சரிபார்",
+    "Open Owner Admin Dashboard" to "Owner Admin பலகையைத் திற",
 )
 
 private val sinhalaExtended = mapOf(
