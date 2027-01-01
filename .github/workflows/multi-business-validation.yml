@@ -149,7 +149,7 @@ jobs:
           assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowProductionSmoke");
 
           const tracker = await fetch(base + "/owner/tracker/tasks", {headers:auth});
-          assert.equal(tracker.status, 404, "development tracker routes must be disabled in production");
+          assert.equal(tracker.status, 403, "production tracker routes must reject non-owner accounts");
 
           const deleted = await fetch(base + "/account/delete", {
             method:"POST", headers:auth, body:JSON.stringify({password})
