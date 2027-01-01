@@ -864,16 +864,21 @@ export default {
             env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
               .bind(now, requestId),
             env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=? + CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 WHEN 'three_months' THEN 7776000000 WHEN 'two_months' THEN 5184000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
-              .bind(now, requestId, now, requestId)
+              .bind(now, requestId, now, requestId),
+            env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) SELECT ?,?,'payment_approved',user_id,id,?,? FROM payment_requests WHERE id=? AND status='approved'")
+              .bind(crypto.randomUUID(), session.user_id, JSON.stringify({billingPeriod:payment.billing_period,amountLkr:payment.amount_lkr}), now, requestId)
           ]);
           const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
           if (reviewed?.status !== "approved") return json({ ok: false, error: "Payment approval could not be completed." }, 409);
           return json({ ok: true, status: "approved" });
         }
-        const result = await env.DB.prepare(
-          "UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'"
-        ).bind(session.user_id, note, now, requestId).run();
-        if (!result.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
+        const result = await env.DB.batch([
+          env.DB.prepare("UPDATE payment_requests SET status='rejected',reviewer_user_id=?,decision_note=?,updated_at_ms=? WHERE id=? AND status='pending'")
+            .bind(session.user_id, note, now, requestId),
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) SELECT ?,?,'payment_rejected',user_id,id,?,? FROM payment_requests WHERE id=? AND status='rejected'")
+            .bind(crypto.randomUUID(), session.user_id, JSON.stringify({note}), now, requestId)
+        ]);
+        if (!result[0]?.meta?.changes) return json({ ok: false, error: "Request not found or already reviewed." }, 409);
         return json({ ok: true, status: "rejected" });
       }
 
