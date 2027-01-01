@@ -72,12 +72,13 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFEE2E2)
 )
 
+// Shared BizFlow Fiori-inspired geometry: rounded inputs, cards, menus and dialogs.
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(10.dp),
-    extraLarge = RoundedCornerShape(14.dp)
+    extraSmall = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 enum class ThemeMode {
