@@ -17,10 +17,10 @@ class SubscriptionEntitlementsTest {
     @Test
     fun `BizFlow launch pricing matches approved customer offer`() {
         assertEquals(0, BizFlowPricing.FREE_PRICE_LKR)
-        assertEquals(999, BizFlowPricing.PREMIUM_MONTHLY_PRICE_LKR)
+        assertEquals(1_000, BizFlowPricing.PREMIUM_MONTHLY_PRICE_LKR)
+        assertEquals(2_000, BizFlowPricing.PREMIUM_TWO_MONTH_PRICE_LKR)
+        assertEquals(3_000, BizFlowPricing.PREMIUM_THREE_MONTH_PRICE_LKR)
         assertEquals(10_000, BizFlowPricing.PREMIUM_ANNUAL_PRICE_LKR)
-        assertEquals(499, BizFlowPricing.EARLY_CUSTOMER_MONTHLY_PRICE_LKR)
-        assertEquals(100, BizFlowPricing.EARLY_CUSTOMER_LIMIT)
     }
 
     @Test
