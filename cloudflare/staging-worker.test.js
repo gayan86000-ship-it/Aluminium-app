@@ -56,7 +56,10 @@ class FakeD1 {
             }
             if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active'")) {
               const [updated_at_ms, secondArg, approvalUpdatedAt, requestId] = args.length === 4 ? args : [args[0], args[1], args[0], args[1]];
-              if (sql.includes("premium_until_ms")) {
+              if (sql.includes("premium_until_ms=NULL") && sql.includes("WHERE user_id=?")) {
+                const row = db.subscriptions.get(secondArg);
+                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: null, updated_at_ms });
+              } else if (sql.includes("premium_until_ms")) {
                 const payment = db.paymentRequests.get(requestId);
                 const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
                 const duration = payment?.billing_period === "annual" ? 365 * 86400000 :
@@ -542,6 +545,7 @@ test("Owner Admin can reset an expired trial and the action appears in audit his
   db.users.set(ownerId, { id: ownerId, username: "owner", email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
   db.users.set(customerId, { id: customerId, username: "customer", email: "customer@example.com", email_verified_at_ms: null });
   db.sessions.set("owner-token", { user_id: ownerId });
+  db.sessions.set("customer-token", { user_id: customerId });
   db.subscriptions.set(customerId, { plan: "free", status: "expired", trial_used: 1, trial_started_at_ms: 100, trial_ends_at_ms: 200, premium_until_ms: null, updated_at_ms: 200 });
   const result = await send(db, "/admin/users/" + customerId + "/trial/reset", "POST", {}, "owner-token");
   assert.equal(result.status, 200);
