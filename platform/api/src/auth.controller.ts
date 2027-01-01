@@ -1,7 +1,8 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto, RequestEmailOtpDto, VerifyEmailOtpDto } from './auth.dto';
+import { LoginDto, MfaChallengeDto, MfaCodeDto, RegisterDto, RequestEmailOtpDto, VerifyEmailOtpDto } from './auth.dto';
+import { JwtUserGuard, UserRequest } from './jwt-user.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -29,5 +30,29 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Post('verify-mfa')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  verifyMfa(@Body() dto: MfaChallengeDto) {
+    return this.auth.verifyMfaChallenge(dto.mfaToken, dto.code);
+  }
+
+  @Post('mfa/setup')
+  @UseGuards(JwtUserGuard)
+  setupMfa(@Req() request: UserRequest) {
+    return this.auth.setupMfa(request.user!.id);
+  }
+
+  @Post('mfa/confirm')
+  @UseGuards(JwtUserGuard)
+  confirmMfa(@Req() request: UserRequest, @Body() dto: MfaCodeDto) {
+    return this.auth.confirmMfa(request.user!.id, dto.code);
+  }
+
+  @Post('mfa/disable')
+  @UseGuards(JwtUserGuard)
+  disableMfa(@Req() request: UserRequest, @Body() dto: MfaCodeDto) {
+    return this.auth.disableMfa(request.user!.id, dto.code);
   }
 }
