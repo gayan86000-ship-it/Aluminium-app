@@ -69,7 +69,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - Free plan: 20 invoices per calendar year and 20 quotations per calendar year, counted separately.
 - Free reports: PDF only; no JPG export and no WhatsApp Share.
 - Reset annual document limits on January 1; never delete existing documents or business data.
-- Premium: LKR 999 monthly; first 100 customers LKR 499 monthly; LKR 10,000 annually.
+- **Final Premium prices (owner instruction 2027-01-02):** LKR 1,000 monthly; LKR 2,000 for two months; LKR 3,000 for three months; LKR 10,000 annually. First-100 LKR 499 promotion withdrawn. Do not change without a new explicit owner instruction.
 - Bank transfer followed by manual Admin approval; no PayHere or automatic charge.
 
 ## Automation and manual update rules
@@ -94,7 +94,7 @@ A feature is not marked complete merely because code exists. Build, relevant tes
 - [ ] Complete runtime end-to-end tests on real devices; repository review alone is not runtime verification.
 - [ ] Resolve all P0 data-safety, tenant-isolation, migration, backup/restore, cloud authorization and Google Play blockers.
 - [ ] Complete P1 workflows: sales documents, customer/supplier ledgers, finance/banking, inventory/purchasing/barcodes/QR, operations/payroll/assets, reports, settings/localization and subscriptions.
-- [ ] Finish reconciling stale product docs and pricing. Approved standard prices are LKR 999/month and LKR 10,000/year; the first-100 LKR 499/month offer still needs eligibility, duration, and renewal terms before automatic enforcement.
+- [x] Final Premium pricing decision recorded consistently: LKR 1,000/month, LKR 2,000/2 months, LKR 3,000/3 months, LKR 10,000/year; first-100 LKR 499 promotion removed. Android and Worker pricing tests updated; CI verification pending.
 
 Audit evidence: current Room schema version 8; existing package/database identifiers remain intact. Most current business-owned entities have `businessId`, but unscoped DAO methods and broad deletes still exist and require caller-by-caller review. Manifest currently lacks CAMERA permission; CameraX dependencies are listed but commented out in app dependencies. Stock barcode data entry is only an initial milestone; camera scanning/labels are pending. Purchases are not a separate PO lifecycle. Bank account UI is not a true multi-account ledger/reconciliation. In-app legal content exists, but public privacy policy/account deletion/Play compliance remain open. CI was still in progress at audit time; no success claimed.
 
