@@ -40,7 +40,7 @@ test('TOTP accepts current six-digit code and rejects invalid codes', () => {
   const secret = 'JBSWY3DPEHPK3PXP';
   const counter = Math.floor(Date.now() / 30000);
   const current = service.totp(secret, counter);
-  assert.match(current, /^\\d{6}$/);
+  assert.match(current, /^\d{6}$/);
   assert.equal(service.verifyTotp(secret, current), true);
   assert.equal(service.verifyTotp(secret, 'abcdef'), false);
   assert.equal(service.verifyTotp(secret, '000000'), current === '000000');
