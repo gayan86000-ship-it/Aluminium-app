@@ -1030,7 +1030,7 @@ fun SettingsScreen(
                         HorizontalDivider()
                         Text(localizedUiText("Verify account email"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            localizedUiText("Owner Admin access is granted only after verifying one of the two approved owner email addresses."),
+                            localizedUiText("Owner Admin access is granted only after verifying gayan86000@gmail.com."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
