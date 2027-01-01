@@ -46,8 +46,7 @@ fun CloudAccountGateScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String) -> Unit,
     onRequestPasswordRecovery: (String) -> Unit,
-    onConfirmPasswordRecovery: (String, String, String) -> Unit,
-    onContinueOffline: () -> Unit
+    onConfirmPasswordRecovery: (String, String, String) -> Unit
 ) {
     var registering by remember { mutableStateOf(true) }
     var recovering by remember { mutableStateOf(false) }
@@ -63,7 +62,7 @@ fun CloudAccountGateScreen(
     }
 
     val validUsername = username.trim().matches(Regex("[A-Za-z0-9_.-]{4,32}"))
-    val validPassword = password.length >= 12
+    val validPassword = password.length >= 6
     val canSubmit = !busy && validUsername && if (recovering) {
         validPassword && recoveryCode.length == 6
     } else {
@@ -154,7 +153,7 @@ fun CloudAccountGateScreen(
                         label = { Text(if (recovering) label("New password", "නව මුරපදය", "புதிய கடவுச்சொல்") else label("Password", "මුරපදය", "கடவுச்சொல்")) },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        supportingText = { Text(label("At least 12 characters", "අවම වශයෙන් අක්ෂර 12ක්", "குறைந்தது 12 எழுத்துகள்")) }
+                        supportingText = { Text(label("At least 6 characters", "අවම වශයෙන් අක්ෂර 6ක්", "குறைந்தது 6 எழுத்துகள்")) }
                     )
                     if (registering) {
                         OutlinedTextField(
@@ -227,19 +226,11 @@ fun CloudAccountGateScreen(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            OutlinedButton(
-                onClick = onContinueOffline,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !busy
-            ) {
-                Text(label("Continue without a cloud account", "Cloud ගිණුමක් නොමැතිව ඉදිරියට යන්න", "Cloud கணக்கு இல்லாமல் தொடரவும்"))
-            }
-            Spacer(Modifier.height(8.dp))
             Text(
                 label(
-                    "You can create an account above to sign in automatically, or continue without a cloud account. Local data stays on this device; cloud backup and QR verification need an account.",
-                    "ඉහතදී අලුත් ගිණුමක් සාදා ස්වයංක්‍රීයව පිවිසිය හැකියි, නැතිනම් Cloud ගිණුමක් නොමැතිව ඉදිරියට යා හැකියි. දත්ත මෙම දුරකථනයේ පවතී; Cloud backup සහ QR තහවුරු කිරීමට ගිණුමක් අවශ්‍යයි.",
-                    "மேலே புதிய கணக்கை உருவாக்கி தானாக உள்நுழையலாம் அல்லது Cloud கணக்கு இல்லாமல் தொடரலாம். உள்ளூர் தரவு இந்த சாதனத்தில் இருக்கும்; Cloud backup மற்றும் QR சரிபார்ப்புக்கு கணக்கு தேவை."
+                    "Sign in or create an account to use BizFlow. Your account is required.",
+                    "BizFlow භාවිතා කිරීමට පිවිසෙන්න හෝ නව ගිණුමක් සාදන්න. ගිණුමක් අනිවාර්යයි.",
+                    "BizFlow பயன்படுத்த உள்நுழையவும் அல்லது புதிய கணக்கை உருவாக்கவும். கணக்கு கட்டாயம்."
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
