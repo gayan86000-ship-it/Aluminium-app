@@ -1,5 +1,5 @@
 const TRIAL_MS = 7 * 24 * 60 * 60 * 1000;
-const OWNER_EMAILS = new Set(["gayan86000@gmail.com", "gayan75000@gmail.com"]);
+const OWNER_EMAILS = new Set(["gayan75000@gmail.com"]);
 const normalizeEmail = value => String(value || "").trim().toLowerCase();
 const randomPremiumCode = () => "BFP-" + Array.from(crypto.getRandomValues(new Uint8Array(8)))
   .map(value => value.toString(16).padStart(2, "0")).join("").toUpperCase();
