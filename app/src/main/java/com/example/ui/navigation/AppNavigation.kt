@@ -93,6 +93,7 @@ import com.example.ui.screens.QuotationPreviewScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.Text
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.OwnerAdminDashboardScreen
 import com.example.ui.localization.localizedUiText
 import com.example.ui.viewmodel.DocumentsViewModel
 import com.example.ui.viewmodel.MainViewModel
@@ -112,6 +113,7 @@ object Routes {
     const val ACCOUNT_CATEGORY = "account_category/{category}"
     fun accountCategory(category: String) = "account_category/$category"
     const val SETTINGS = "settings"
+    const val OWNER_ADMIN = "owner_admin"
 
     const val INVOICE_EDITOR = "invoice_editor?invoiceId={invoiceId}&duplicateFromId={duplicateFromId}&fromQuoteId={fromQuoteId}&customerId={customerId}"
     const val QUOTATION_EDITOR = "quotation_editor?quoteId={quoteId}&duplicateFromId={duplicateFromId}&customerId={customerId}"
@@ -200,6 +202,7 @@ fun AppNavigation(
     val isOwnerAdmin by mainViewModel.isOwnerAdmin.collectAsStateWithLifecycle()
     val adminOverview by mainViewModel.adminOverview.collectAsStateWithLifecycle()
     val adminUsers by mainViewModel.adminUsers.collectAsStateWithLifecycle()
+    val adminBusinesses by mainViewModel.adminBusinesses.collectAsStateWithLifecycle()
     val adminPayments by mainViewModel.adminPayments.collectAsStateWithLifecycle()
     val adminAuditEvents by mainViewModel.adminAuditEvents.collectAsStateWithLifecycle()
     val customerPaymentRequests by mainViewModel.customerPaymentRequests.collectAsStateWithLifecycle()
@@ -688,6 +691,23 @@ fun AppNavigation(
                                 onSave = peopleFinanceViewModel::saveFinancialPositionItem,
                                 onDelete = peopleFinanceViewModel::deleteFinancialPositionItem,
                                 onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(Routes.OWNER_ADMIN) {
+                            OwnerAdminDashboardScreen(
+                                isOwnerAdmin = isOwnerAdmin,
+                                isBusy = isCloudBusy,
+                                overview = adminOverview,
+                                users = adminUsers,
+                                businesses = adminBusinesses,
+                                payments = adminPayments,
+                                auditEvents = adminAuditEvents,
+                                onRefresh = mainViewModel::loadOwnerAdminPanel,
+                                onBackToSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                                onReviewPayment = mainViewModel::reviewCustomerPayment,
+                                onSetCustomerPremium = mainViewModel::setCustomerPremium,
+                                onResetTrial = mainViewModel::resetCustomerTrial
                             )
                         }
 
