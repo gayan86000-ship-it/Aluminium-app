@@ -116,7 +116,8 @@ test('HTTP business route enforces bearer auth and tenant membership', async () 
 });
 
 test.after(async () => {
-  if (createdBusiness) await prisma.business.deleteMany({ where: { id: createdBusiness.id } });\n  if (businessA) await prisma.business.deleteMany({ where: { id: businessA.id } });
+  if (createdBusiness) await prisma.business.deleteMany({ where: { id: createdBusiness.id } });
+  if (businessA) await prisma.business.deleteMany({ where: { id: businessA.id } });
   if (businessB) await prisma.business.deleteMany({ where: { id: businessB.id } });
   if (userA) await prisma.user.deleteMany({ where: { id: userA.id } });
   if (userB) await prisma.user.deleteMany({ where: { id: userB.id } });
