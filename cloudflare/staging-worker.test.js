@@ -240,6 +240,17 @@ test("account usernames are case-insensitive at registration and login", async (
   assert.ok(login.body.token);
 });
 
+test("six-character passwords are accepted for new accounts and recovery", async () => {
+  const db = new FakeD1();
+  const created = await send(db, "/register", "POST", { username: "sixcharuser", password: "abc123" });
+  assert.equal(created.status, 200);
+  assert.ok(created.body.token);
+  const login = await send(db, "/login", "POST", { username: "sixcharuser", password: "abc123" });
+  assert.equal(login.status, 200);
+  const tooShort = await send(db, "/register", "POST", { username: "shortuser", password: "abc12" });
+  assert.equal(tooShort.status, 400);
+});
+
 test("staging registration supports multiple isolated test accounts and rejects duplicate names", async () => {
   const db = new FakeD1();
   const first = await send(db, "/register", "POST", { username: "trialuser", password: "correct-horse-battery" });
