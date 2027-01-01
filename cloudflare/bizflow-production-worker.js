@@ -438,8 +438,8 @@ export default {
         const body = await request.json();
         const username = String(body.username || "").trim();
         const password = String(body.password || "");
-        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?)")
-          .bind(username).first();
+        const user = await env.DB.prepare("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?) OR lower(email)=lower(?)")
+          .bind(username, normalizeEmail(username)).first();
         if (!user) return json({ ok: false, error: "Invalid username or password." }, 401);
         const [saltHex, storedHash] = user.password_hash.split(":");
         const computed = await passwordHash(password, fromHex(saltHex));
