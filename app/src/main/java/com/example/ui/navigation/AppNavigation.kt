@@ -705,8 +705,6 @@ fun AppNavigation(
                                 auditEvents = adminAuditEvents,
                                 onRefresh = mainViewModel::loadOwnerAdminPanel,
                                 onBackToSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                                onReviewPayment = mainViewModel::reviewCustomerPayment,
-                                onSetCustomerPremium = mainViewModel::setCustomerPremium,
                                 onResetTrial = mainViewModel::resetCustomerTrial
                             )
                         }
@@ -724,10 +722,6 @@ fun AppNavigation(
                                 cloudConnected = cloudConnected,
                                 isCloudBusy = isCloudBusy,
                                 isOwnerAdmin = isOwnerAdmin,
-                                adminOverview = adminOverview,
-                                adminUsers = adminUsers,
-                                adminPayments = adminPayments,
-                                adminAuditEvents = adminAuditEvents,
                                 customerPaymentRequests = customerPaymentRequests,
                                 onRefreshCustomerPaymentRequests = mainViewModel::refreshCustomerPaymentRequests,
                                 onSubmitPremiumPaymentRequest = mainViewModel::submitPremiumPaymentRequest,
