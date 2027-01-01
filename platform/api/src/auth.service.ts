@@ -53,6 +53,32 @@ export class AuthService {
     return `${unsigned}.${signature}`;
   }
 
+  verifyToken(token: string): TokenClaims {
+    const parts = token.split('.');
+    if (parts.length !== 3) throw new UnauthorizedException('Invalid access token.');
+    try {
+      const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as { alg?: string; typ?: string };
+      if (header.alg !== 'HS256' || header.typ !== 'JWT') throw new Error('algorithm');
+    } catch {
+      throw new UnauthorizedException('Invalid access token.');
+    }
+    const unsigned = `${parts[0]}.${parts[1]}`;
+    const expected = createHmac('sha256', this.secret()).update(unsigned).digest();
+    const actual = Buffer.from(parts[2], 'base64url');
+    if (actual.length !== expected.length || !timingSafeEqual(expected, actual)) {
+      throw new UnauthorizedException('Invalid access token.');
+    }
+    try {
+      const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as TokenClaims;
+      if (!claims.sub || !claims.email || !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000) {
+        throw new Error('expired');
+      }
+      return claims;
+    } catch {
+      throw new UnauthorizedException('Access token is invalid or expired.');
+    }
+  }
+
   private otpHash(userId: string, code: string): string {
     return createHmac('sha256', this.secret()).update(`email-otp:${userId}:${code}`).digest('hex');
   }
