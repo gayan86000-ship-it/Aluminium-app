@@ -127,7 +127,7 @@ async function call(path, { method = "GET", token = "owner-token", body } = {}) 
 }
 
 
-test("BizFlow production payment requests use approved prices and reject unapproved periods", async () => {
+test("BizFlow production payment requests use all final approved prices", async () => {
   db = new AdminD1();
   const monthly = await call("/payments/request", {
     method: "POST",
@@ -136,13 +136,13 @@ test("BizFlow production payment requests use approved prices and reject unappro
       plan: "monthly",
       amountLkr: 1,
       payerName: "Production Test",
-      transferReference: "PROD-MONTH-999",
+      transferReference: "PROD-MONTH-1000",
       paymentDate: "2027-01-01"
     }
   });
   assert.equal(monthly.status, 201);
   const monthlyBody = await monthly.json();
-  assert.equal(monthlyBody.request.amountLkr, 999);
+  assert.equal(monthlyBody.request.amountLkr, 1000);
 
   const annual = await call("/payments/request", {
     method: "POST",
@@ -158,18 +158,15 @@ test("BizFlow production payment requests use approved prices and reject unappro
   const annualBody = await annual.json();
   assert.equal(annualBody.request.amountLkr, 10000);
 
-  for (const plan of ["two_months", "three_months"]) {
-    const unsupported = await call("/payments/request", {
-      method: "POST",
-      token: "customer-token",
-      body: {
-        plan,
-        payerName: "Production Test",
-        transferReference: "PROD-" + plan,
-        paymentDate: "2027-01-01"
-      }
+  for (const [plan, amountLkr] of [["two_months", 2000], ["three_months", 3000]]) {
+    const response = await call("/payments/request", {
+      method: "POST", token: "customer-token",
+      body: { plan, payerName: "Production Test", transferReference: "PROD-" + plan, paymentDate: "2027-01-01" }
     });
-    assert.equal(unsupported.status, 400);
+    assert.equal(response.status, 201);
+    const payload = await response.json();
+    assert.equal(payload.request.amountLkr, amountLkr);
+    assert.equal(payload.request.billingPeriod, plan);
   }
 });
 
