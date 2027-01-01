@@ -66,7 +66,7 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 
 - Use manual bank transfer followed by authenticated owner/admin verification.
 - Do not integrate PayHere, WEBXPAY, card checkout, automatic recurring billing or another payment gateway unless the owner makes a separate decision.
-- The customer initiates each monthly or annual billing period; there is no automatic renewal or automatic charge.
+- The customer initiates each selected billing period (monthly, two months, three months, or annual); there is no automatic renewal or automatic charge.
 - Payment proof and transfer references are evidence for review only. Premium activates only after the server records an authorized admin approval and the actual bank credit has been independently checked.
 - Payment instructions must come from owner-configured BizFlow subscription settlement settings. Never assume the Alawala Aluminium operating account is the BizFlow settlement account, and never commit real bank details to source control.
 
@@ -75,15 +75,15 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 - 7-day free trial with access to all app features; no card required and no automatic renewal.
 - After trial expiry, access returns to Free without deleting, hiding or overwriting existing records.
 - Free plan: up to 20 invoices per calendar year and 20 quotations per calendar year, counted separately; free reports are PDF only; WhatsApp Share is unavailable.
-- Premium monthly standard price: LKR 999.
-- First 100 eligible customers: LKR 499 per month. Promotion duration and renewal terms have not been specified; do not invent them.
-- Premium annual price: LKR 10,000.
+- Final Premium prices: monthly LKR 1,000; two months LKR 2,000; three months LKR 3,000; annual LKR 10,000.
+- The first-100-customer introductory promotion is withdrawn and must not be offered or displayed.
+- Do not change these prices without a new explicit owner instruction.
 - Annual invoice and quotation limits reset on January 1. Existing records remain available when limits are reached or a trial/subscription expires.
 - Show billing period, amount, approval status and manual renewal requirement clearly before the customer submits a request.
 
 ### Safe payment request flow
 
-1. Customer chooses monthly or annual Premium and sees the correct owner-approved price.
+1. Customer chooses monthly, two-month, three-month, or annual Premium and sees the correct final owner-approved price.
 2. App displays owner-configured bank transfer instructions only after they have been saved and verified by the owner.
 3. Customer submits payer name, transfer reference, payment date and private proof-of-transfer attachment. Warn against uploading card details, PINs, passwords or unrelated bank statements.
 4. Submission remains pending. Uploaded proof is not proof that funds have settled.
@@ -124,7 +124,7 @@ BizFlow should feel like a simple business assistant, not a complicated ERP. Kee
 Decision: use manual bank transfer with owner/admin verification as the initial BizFlow Premium payment method. Do not require a PayHere or other payment-gateway merchant account for the initial launch.
 
 ### Customer flow
-1. Customer chooses monthly or annual Premium and sees the exact amount, billing period, and any eligible early-customer price before proceeding.
+1. Customer chooses one of the four final Premium billing periods and sees the exact amount and period before proceeding.
 2. App displays bank transfer instructions from owner-configured payment settings. Do not hard-code or assume the Alawala Aluminium operating account is the subscription settlement account.
 3. Customer submits a payment reference and proof-of-transfer attachment, plus payer name and payment date. Warn customers not to upload card details, PINs, passwords, or unrelated bank statements.
 4. Submission is recorded as pending. A receipt image is evidence only; it is not proof that funds have settled.
