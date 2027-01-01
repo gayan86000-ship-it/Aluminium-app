@@ -5,7 +5,7 @@ const CORS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store"
 };
-const OWNER_EMAILS = new Set(["gayan86000@gmail.com", "gayan75000@gmail.com"]);
+const OWNER_EMAILS = new Set(["gayan75000@gmail.com"]);
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: CORS });
 const sha256 = async value => {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
