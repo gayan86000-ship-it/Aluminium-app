@@ -36,7 +36,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val adminSections = listOf("Overview", "Users", "Businesses", "Payments", "Subscriptions", "Audit & Settings")
+private val adminSections = listOf("Overview", "Users", "Businesses", "Payments", "Premium Codes", "Subscriptions", "Audit History", "Admin Settings")
 
 @Composable
 fun OwnerAdminDashboardScreen(
@@ -51,7 +51,8 @@ fun OwnerAdminDashboardScreen(
     onBackToSettings: () -> Unit,
     onReviewPayment: (String, Boolean) -> Unit,
     onSetCustomerPremium: (String, Boolean) -> Unit,
-    onResetTrial: (String) -> Unit
+    onResetTrial: (String) -> Unit,
+    onRegeneratePremiumCode: (String) -> Unit
 ) {
     var selectedSection by remember { mutableStateOf("Overview") }
     var search by remember { mutableStateOf("") }
@@ -121,6 +122,7 @@ fun OwnerAdminDashboardScreen(
                             Text("${localizedUiText("Premium Code")}: ${account.premiumCode ?: localizedUiText("Not generated")}", fontWeight = FontWeight.SemiBold)
                             Text("${localizedUiText("Plan")}: ${account.plan.uppercase()} • ${localizedUiText(account.status.replaceFirstChar { it.uppercase() })}")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onRegeneratePremiumCode(account.id) }, enabled = !isBusy) { Text(localizedUiText("Regenerate Code")) }
                                 Button(onClick = { onSetCustomerPremium(account.id, true) }, enabled = !isBusy && account.status != "active") { Text(localizedUiText("Activate Premium")) }
                                 OutlinedButton(onClick = { onSetCustomerPremium(account.id, false) }, enabled = !isBusy && account.status != "free") { Text(localizedUiText("Set Free")) }
                             }
@@ -186,7 +188,39 @@ fun OwnerAdminDashboardScreen(
                     }
                 }
             }
-            "Audit & Settings" -> {
+            "Premium Codes" -> {
+                Text(localizedUiText("Premium Activation Codes"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(localizedUiText("Each customer account has one unique code. Regenerating a code immediately invalidates the previous code."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                filteredUsers.forEach { account ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(account.username, fontWeight = FontWeight.Bold)
+                            Text(account.email ?: localizedUiText("Email not added"))
+                            Text(account.premiumCode ?: localizedUiText("Not generated"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            OutlinedButton(onClick = { onRegeneratePremiumCode(account.id) }, enabled = !isBusy) {
+                                Text(localizedUiText("Generate / Replace Code"))
+                            }
+                        }
+                    }
+                }
+                if (filteredUsers.isEmpty()) Text(localizedUiText("No matching accounts."))
+            }
+            "Audit History" -> {
+                Text(localizedUiText("Admin Audit History"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                auditEvents.forEach { event ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(localizedUiText(event.action.replace('_', ' ').replaceFirstChar { it.uppercase() }), fontWeight = FontWeight.Bold)
+                            Text("${localizedUiText("By")}: ${event.actorUsername ?: "Owner"} • ${formatAdminDate(event.createdAtMillis)}", style = MaterialTheme.typography.bodySmall)
+                            event.targetUserId?.let { Text("${localizedUiText("Customer ID")}: $it", style = MaterialTheme.typography.bodySmall) }
+                            event.targetPaymentId?.let { Text("${localizedUiText("Payment ID")}: $it", style = MaterialTheme.typography.bodySmall) }
+                            event.detailsJson?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3) }
+                        }
+                    }
+                }
+                if (auditEvents.isEmpty()) Text(localizedUiText("No admin actions recorded yet."))
+            }
+            "Admin Settings" -> {
                 Text(localizedUiText("Admin Audit History"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 auditEvents.forEach { event ->
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -201,11 +235,12 @@ fun OwnerAdminDashboardScreen(
                 }
                 if (auditEvents.isEmpty()) Text(localizedUiText("No admin actions recorded yet."))
                 HorizontalDivider()
-                Text(localizedUiText("Admin Settings"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 AdminInfoCard("Premium pricing", "Monthly LKR 1,000 • 2 months LKR 2,000 • 3 months LKR 3,000 • Annual LKR 10,000")
                 AdminInfoCard("Free trial", "7 days • one trial per account unless the Owner Admin explicitly resets eligibility.")
                 AdminInfoCard("Approved Owner Admin emails", "gayan75000@gmail.com • gayan86000@gmail.com")
-                AdminInfoCard("Language", "This console follows the app language: Sinhala, English or Tamil. Server-side authorization remains language-independent.")
+                AdminInfoCard("Owner verification", "Only verified approved owner accounts can open this console. Every administrative write is checked by the server.")
+                AdminInfoCard("Admin language", "This console follows the app language: Sinhala, English or Tamil. Change the language in Settings → Preferences.")
+                AdminInfoCard("Data protection", "Customer business records are read-only in this console. Premium, trial and payment changes are recorded in Admin Audit History.")
             }
         }
     }
