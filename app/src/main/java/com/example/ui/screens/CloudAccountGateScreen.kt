@@ -309,7 +309,7 @@ fun CloudAccountGateScreen(
                         ) {
                             Text(
                                 if (registering) label("I already have an account", "මට දැනටමත් ගිණුමක් ඇත", "எனக்கு ஏற்கனவே கணக்கு உள்ளது")
-                                else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිං்சி செய்யவும்", "புதியவரா? பதிவு செய்யவும்")
+                                else label("New here? Sign up", "අලුත් පරිශීලකයෙක්ද? ලියාපදිංචි වන්න", "புதியவரா? பதிவு செய்யவும்")
                             )
                         }
                     }
