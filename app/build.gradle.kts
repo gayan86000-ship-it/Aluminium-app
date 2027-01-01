@@ -35,7 +35,7 @@ android {
     create("bizflow") {
       dimension = "edition"
       applicationId = "com.bizflow.erp"
-      buildConfigField("String", "DEFAULT_BACKEND_URL", "\"https://bizflow-erp-production-api.gayan86000.workers.dev\"")
+      buildConfigField("String", "DEFAULT_BACKEND_URL", "\"https://bizflow-erp-staging-api.gayan86000.workers.dev\"")
       buildConfigField("boolean", "BIZFLOW_EDITION", "true")
     }
   }
