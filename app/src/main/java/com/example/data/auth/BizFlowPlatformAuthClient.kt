@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 data class PlatformAuthResult(
     val accessToken: String? = null,
+    val refreshToken: String? = null,
     val mfaToken: String? = null,
     val verificationRequired: Boolean = false,
     val mfaRequired: Boolean = false,
@@ -83,6 +84,7 @@ class BizFlowPlatformAuthClient(
             )
             PlatformAuthResult(
                 accessToken = response.optString("accessToken").takeIf { it.isNotBlank() },
+                refreshToken = response.optString("refreshToken").takeIf { it.isNotBlank() },
                 message = response.optString("message").takeIf { it.isNotBlank() }
             )
         }
@@ -100,6 +102,7 @@ class BizFlowPlatformAuthClient(
             )
             PlatformAuthResult(
                 accessToken = response.optString("accessToken").takeIf { it.isNotBlank() },
+                refreshToken = response.optString("refreshToken").takeIf { it.isNotBlank() },
                 mfaToken = response.optString("mfaToken").takeIf { it.isNotBlank() },
                 mfaRequired = response.optBoolean("mfaRequired"),
                 message = response.optString("message").takeIf { it.isNotBlank() }
@@ -114,9 +117,22 @@ class BizFlowPlatformAuthClient(
             )
             PlatformAuthResult(
                 accessToken = response.optString("accessToken").takeIf { it.isNotBlank() },
+                refreshToken = response.optString("refreshToken").takeIf { it.isNotBlank() },
                 message = response.optString("message").takeIf { it.isNotBlank() }
             )
         }
+
+    suspend fun refresh(refreshToken: String): PlatformAuthResult = withContext(Dispatchers.IO) {
+        val response = request("/auth/refresh", JSONObject().put("refreshToken", refreshToken))
+        PlatformAuthResult(
+            accessToken = response.optString("accessToken").takeIf { it.isNotBlank() },
+            refreshToken = response.optString("refreshToken").takeIf { it.isNotBlank() }
+        )
+    }
+
+    suspend fun logout(refreshToken: String) = withContext(Dispatchers.IO) {
+        request("/auth/logout", JSONObject().put("refreshToken", refreshToken))
+    }
 
     suspend fun setupMfa(accessToken: String): JSONObject = withContext(Dispatchers.IO) {
         request("/auth/mfa/setup", JSONObject(), accessToken)
