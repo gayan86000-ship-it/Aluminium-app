@@ -175,7 +175,7 @@ class CloudflareSyncGateway {
     suspend fun register(baseUrl: String, username: String, password: String): CloudflareLoginResult =
         withContext(Dispatchers.IO) {
             require(username.isNotBlank()) { "Enter a username for the new cloud account." }
-            require(password.length >= 12) { "Use a password with at least 12 characters." }
+            require(password.length >= 6) { "Use a password with at least 6 characters." }
             val response = request(
                 baseUrl,
                 "/register",
@@ -211,7 +211,7 @@ class CloudflareSyncGateway {
     suspend fun confirmPasswordRecovery(
         baseUrl: String, username: String, code: String, newPassword: String
     ): CloudflareLoginResult = withContext(Dispatchers.IO) {
-        require(newPassword.length >= 12) { "Use a password with at least 12 characters." }
+        require(newPassword.length >= 6) { "Use a password with at least 6 characters." }
         val response = request(
             baseUrl, "/account/recovery/confirm", "POST",
             JSONObject().put("username", username.trim()).put("code", code.trim()).put("newPassword", newPassword)
