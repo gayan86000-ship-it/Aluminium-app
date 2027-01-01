@@ -9,6 +9,7 @@ class FakeD1 {
     this.subscriptions = new Map();
     this.data = new Map();
     this.paymentRequests = new Map();
+    this.audit = [];
   }
   async batch(statements) {
     const results = [];
@@ -82,17 +83,36 @@ class FakeD1 {
               Object.assign(db.users.get(id), { email_verified_at_ms, email_verification_code_hash: null, email_verification_expires_at_ms: null });
               return { success: true };
             }
-            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")) {
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")) {
               const [updated_at_ms, user_id] = args;
               const row = db.subscriptions.get(user_id);
-              if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+              if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: null, updated_at_ms });
               return { success: true };
             }
-            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")) {
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?")) {
               const [updated_at_ms, user_id] = args;
               const row = db.subscriptions.get(user_id);
-              if (row) Object.assign(row, { plan: "free", status: "free", updated_at_ms });
+              if (row) Object.assign(row, { plan: "free", status: "free", premium_until_ms: null, updated_at_ms });
               return { success: true };
+            }
+            if (sql.startsWith("UPDATE app_subscriptions SET plan='free',status='free',trial_used=0")) {
+              const [updated_at_ms, user_id] = args;
+              const row = db.subscriptions.get(user_id);
+              if (row) Object.assign(row, { plan: "free", status: "free", trial_used: 0, trial_started_at_ms: null, trial_ends_at_ms: null, updated_at_ms });
+              return { success: true, meta: { changes: row ? 1 : 0 } };
+            }
+            if (sql.startsWith("INSERT INTO admin_action_audit")) {
+              if (sql.includes(" SELECT ?,?")) {
+                const paymentId = args[4];
+                const payment = db.paymentRequests.get(paymentId);
+                if (payment && (sql.includes("'payment_approved'") ? payment.status === "approved" : payment.status === "rejected")) {
+                  db.audit.push({ id: args[0], actor_user_id: args[1], action: sql.includes("'payment_approved'") ? "payment_approved" : "payment_rejected", target_user_id: payment.user_id, target_payment_id: paymentId, details_json: args[2], created_at_ms: args[3] });
+                }
+              } else {
+                const [id, actor_user_id, action, target_user_id, target_payment_id, details_json, created_at_ms] = args;
+                db.audit.push({ id, actor_user_id, action, target_user_id, target_payment_id, details_json, created_at_ms });
+              }
+              return { success: true, meta: { changes: 1 } };
             }
             if (sql.startsWith("DELETE FROM sessions")) {
               db.sessions.delete(args[0]);
@@ -139,7 +159,9 @@ class FakeD1 {
             throw new Error("Unexpected SQL run: " + sql);
           },
           async all() {
-            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results: [...db.users.values()].map(user => ({ ...user, plan: db.subscriptions.get(user.id)?.plan || "free", status: db.subscriptions.get(user.id)?.status || "free" })) };
+            if (sql.startsWith("SELECT u.id,u.username,u.email")) return { results: [...db.users.values()].map(user => ({ ...user, plan: db.subscriptions.get(user.id)?.plan || "free", status: db.subscriptions.get(user.id)?.status || "free", trial_used: db.subscriptions.get(user.id)?.trial_used || 0, trial_started_at_ms: db.subscriptions.get(user.id)?.trial_started_at_ms, trial_ends_at_ms: db.subscriptions.get(user.id)?.trial_ends_at_ms, premium_until_ms: db.subscriptions.get(user.id)?.premium_until_ms })) };
+            if (sql.startsWith("SELECT u.id AS owner_user_id,u.username AS owner_username,d.data_json")) return { results: [...db.users.values()].map(user => ({ owner_user_id: user.id, owner_username: user.username, data_json: db.data.get(user.id)?.data_json || null })) };
+            if (sql.startsWith("SELECT a.id,a.action,a.target_user_id")) return { results: db.audit.slice().reverse() };
             if (sql.startsWith("SELECT id,plan,billing_period")) return { results: [...db.paymentRequests.values()].filter(row => row.user_id === args[0]).sort((a,b) => b.created_at_ms-a.created_at_ms).slice(0,30).map(row => ({...row})) };
             if (sql.startsWith("SELECT id,user_id,plan,billing_period")) return { results: [...db.paymentRequests.values()].sort((a,b) => a.created_at_ms-b.created_at_ms).slice(0,100).map(row => ({...row})) };
             throw new Error("Unexpected SQL all: " + sql);
@@ -147,6 +169,7 @@ class FakeD1 {
           async first() {
             if (sql.startsWith("SELECT 1 AS ok")) return { ok: 1 };
             if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(user => user.premium_code === args[0]) || null;
+            if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
             if (sql.startsWith("SELECT email,email_verified_at_ms FROM app_users WHERE id=?")) {
               const user = db.users.get(args[0]);
               return user ? { email: user.email, email_verified_at_ms: user.email_verified_at_ms } : null;
