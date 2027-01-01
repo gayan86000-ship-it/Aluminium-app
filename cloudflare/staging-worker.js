@@ -392,8 +392,8 @@ export default {
         const body = await request.json();
         const username = String(body.username || "").trim();
         const password = String(body.password || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 12) {
-          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || password.length < 6) {
+          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 6 characters." }, 400);
         }
         const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM app_users").first();
         if (Number(count?.n || 0) > 0) return json({ ok: false, error: "Setup already completed. Please login." }, 403);
@@ -411,8 +411,8 @@ export default {
         const body = await request.json();
         const requestedUsername = String(body.username || "").trim();
         const password = String(body.password || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername) || password.length < 12) {
-          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 12 characters." }, 400);
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(requestedUsername) || password.length < 6) {
+          return json({ ok: false, error: "Username must be 4-32 characters; password must be at least 6 characters." }, 400);
         }
         // Store new usernames in a canonical form so case variants cannot create
         // separate accounts (for example, BizFlowUser and bizflowuser).
@@ -504,8 +504,8 @@ export default {
         const username = String(body.username || "").trim();
         const code = String(body.code || "").trim();
         const newPassword = String(body.newPassword || "");
-        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || !/^\d{6}$/.test(code) || newPassword.length < 12) {
-          return json({ ok: false, error: "Enter your username, six-digit code, and a password of at least 12 characters." }, 400);
+        if (!/^[A-Za-z0-9_.-]{4,32}$/.test(username) || !/^\d{6}$/.test(code) || newPassword.length < 6) {
+          return json({ ok: false, error: "Enter your username, six-digit code, and a password of at least 6 characters." }, 400);
         }
         const account = await env.DB.prepare(
           "SELECT u.id,u.username,u.email_verified_at_ms,r.code_hash,r.expires_at_ms,r.attempts " +
