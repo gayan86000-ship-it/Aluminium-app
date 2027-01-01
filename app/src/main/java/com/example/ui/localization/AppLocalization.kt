@@ -111,6 +111,11 @@ private val sinhala = mapOf(
     "Use the sections above to manage customer accounts, businesses, payment approvals, Premium access, trials and audit records." to "ඉහත කොටස් භාවිතයෙන් පාරිභෝගික ගිණුම්, ව්‍යාපාර, ගෙවීම් අනුමැතිය, Premium ප්‍රවේශය, අත්හදා බැලීම් සහ විගණන වාර්තා පාලනය කරන්න.",
     "Access security" to "ප්‍රවේශ ආරක්ෂාව",
     "Only a logged-in account with a verified approved owner email can load or change administrative data. All write actions are checked again by the server." to "තහවුරු කළ අනුමත හිමිකරු විද්‍යුත් තැපෑලක් සහිතව පිවිසි ගිණුමකට පමණක් පරිපාලන දත්ත බැලීමට හෝ වෙනස් කිරීමට හැක. සියලු වෙනස්කම් සේවාදායකය නැවත පරීක්ෂා කරයි.",
+    "Active" to "සක්‍රිය", "Free" to "නොමිලේ", "Trial" to "අත්හදා බැලීම", "Expired" to "කල් ඉකුත් වී ඇත",
+    "Approved" to "අනුමතයි", "Rejected" to "ප්‍රතික්ෂේපිත",
+    "Payment approved" to "ගෙවීම අනුමත කළා", "Payment rejected" to "ගෙවීම ප්‍රතික්ෂේප කළා",
+    "Premium activated" to "Premium සක්‍රිය කළා", "Premium deactivated" to "Premium අක්‍රිය කළා",
+    "Trial eligibility reset" to "අත්හදා බැලීමේ සුදුසුකම නැවත සකස් කළා",
 )
 private val tamil = mapOf(
     "Dashboard" to "முகப்புப் பலகை", "Docs" to "ஆவணங்கள்", "Documents" to "ஆவணங்கள்", "Clients" to "வாடிக்கையாளர்கள்",
@@ -218,6 +223,11 @@ private val tamil = mapOf(
     "Use the sections above to manage customer accounts, businesses, payment approvals, Premium access, trials and audit records." to "மேலுள்ள பகுதிகள் மூலம் வாடிக்கையாளர் கணக்குகள், வணிகங்கள், கொடுப்பனவு ஒப்புதல், Premium அணுகல், சோதனைகள் மற்றும் தணிக்கைப் பதிவுகளை நிர்வகிக்கவும்.",
     "Access security" to "அணுகல் பாதுகாப்பு",
     "Only a logged-in account with a verified approved owner email can load or change administrative data. All write actions are checked again by the server." to "சரிபார்க்கப்பட்ட அங்கீகரிக்கப்பட்ட உரிமையாளர் மின்னஞ்சலுடன் உள்நுழைந்த கணக்கே நிர்வாகத் தரவைப் பார்க்கவும் மாற்றவும் முடியும். அனைத்து மாற்றங்களையும் சேவையகம் மீண்டும் சரிபார்க்கும்.",
+    "Active" to "செயலில்", "Free" to "இலவசம்", "Trial" to "சோதனை", "Expired" to "காலாவதியானது",
+    "Approved" to "அங்கீகரிக்கப்பட்டது", "Rejected" to "நிராகரிக்கப்பட்டது",
+    "Payment approved" to "கொடுப்பனவு அங்கீகரிக்கப்பட்டது", "Payment rejected" to "கொடுப்பனவு நிராகரிக்கப்பட்டது",
+    "Premium activated" to "Premium செயல்படுத்தப்பட்டது", "Premium deactivated" to "Premium செயலிழக்கப்பட்டது",
+    "Trial eligibility reset" to "சோதனைத் தகுதி மீட்டமைக்கப்பட்டது",
 )
 
 private val sinhalaExtended = mapOf(
