@@ -446,7 +446,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isCloudBusy.value = true
             runCatching {
-                if (BuildConfig.BIZFLOW_EDITION) require(preferences.value.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)) {
+                if (BuildConfig.BIZFLOW_EDITION) require(preferences.value.backendBaseUrl.contains("bizflow-erp-production-api.gayan86000.workers.dev", ignoreCase = true)) {
                     "BizFlow login is not connected to its isolated API."
                 }
                 val result = container.syncGateway.login(preferences.value.backendBaseUrl, username, password)
