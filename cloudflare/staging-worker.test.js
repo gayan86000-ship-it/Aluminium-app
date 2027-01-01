@@ -343,6 +343,21 @@ test("annual payment requests use the server-defined annual price", async () => 
   assert.equal(request.body.request.amountLkr, 10000);
 });
 
+test("two-month and three-month plans use the fixed server prices", async () => {
+  const db = new FakeD1();
+  const account = await send(db, "/register", "POST", { username: "multimonthuser", password: "correct-horse-battery" });
+  const twoMonths = await send(db, "/payments/request", "POST", {
+    plan: "two_months", payerName: "Two Month Payer", transferReference: "BANK-REF-2M", paymentDate: "2026-12-30"
+  }, account.body.token);
+  const threeMonths = await send(db, "/payments/request", "POST", {
+    plan: "three_months", payerName: "Three Month Payer", transferReference: "BANK-REF-3M", paymentDate: "2026-12-30"
+  }, account.body.token);
+  assert.equal(twoMonths.status, 201);
+  assert.equal(twoMonths.body.request.amountLkr, 2000);
+  assert.equal(threeMonths.status, 201);
+  assert.equal(threeMonths.body.request.amountLkr, 3000);
+});
+
 test("only configured admins can review payments; approval activates Premium", async () => {
   const db = new FakeD1();
   const admin = await send(db, "/setup", "POST", { username: "adminuser", password: "correct-horse-battery" });
