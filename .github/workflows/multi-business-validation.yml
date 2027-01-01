@@ -2,7 +2,7 @@ name: Multi-business branch validation
 
 on:
   push:
-    branches: [feature/multi-business-system]
+    branches: [feature/multi-business-system, feature/bizflow-nextgen-foundation]
   workflow_dispatch:
 
 concurrency:
