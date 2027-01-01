@@ -324,7 +324,8 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
-        id: true, email: true, passwordHash: true, isActive: true, emailVerifiedAt: true,\n        mfaEnabledAt: true,
+        id: true, email: true, passwordHash: true, isActive: true, emailVerifiedAt: true,
+        mfaEnabledAt: true,
         memberships: {
           select: { role: true, business: { select: { id: true, name: true, currency: true } } },
         },
@@ -335,6 +336,14 @@ export class AuthService {
     }
     if (!user.emailVerifiedAt) {
       throw new UnauthorizedException('Verify your email address before signing in.');
+    }
+    if (user.mfaEnabledAt) {
+      return {
+        ok: true,
+        mfaRequired: true,
+        mfaToken: this.issueToken(user, 'mfa'),
+        expiresIn: TOKEN_TTL_SECONDS,
+      };
     }
     return {
       ok: true,
