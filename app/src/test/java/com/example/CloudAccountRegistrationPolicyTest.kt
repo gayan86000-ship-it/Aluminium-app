@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.ui.screens.canRegisterBizFlowCloudAccount
+import com.example.data.sync.canRegisterBizFlowCloudAccount
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
