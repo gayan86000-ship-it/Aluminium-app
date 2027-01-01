@@ -149,7 +149,7 @@ export class AuthService {
   async resendEmailOtp(emailInput: string) {
     const email = emailInput.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
-      where: { email }, select: { id: true, email: true, emailVerifiedAt: true },
+      where: { email }, select: { id: true, email: true, emailVerifiedAt: true, memberships: { select: { role: true, business: { select: { id: true, name: true, currency: true } } } } },
     });
     if (user && !user.emailVerifiedAt) await this.sendEmailOtp(user.email, user.id);
     return { ok: true, message: 'If the account needs verification, a code will be sent.' };
@@ -187,6 +187,7 @@ export class AuthService {
     return {
       ok: true,
       user: { id: user.id, email: user.email },
+      businesses: user.memberships.map((membership) => ({ ...membership.business, role: membership.role })),
       accessToken: this.issueToken(user),
       tokenType: 'Bearer',
       expiresIn: TOKEN_TTL_SECONDS,
@@ -330,7 +331,7 @@ export class AuthService {
     if (claims.purpose !== 'mfa') throw new UnauthorizedException('Invalid MFA challenge.');
     const user = await this.prisma.user.findUnique({
       where: { id: claims.sub },
-      select: { id: true, email: true, isActive: true, mfaSecretEncrypted: true, emailVerifiedAt: true },
+      select: { id: true, email: true, isActive: true, mfaSecretEncrypted: true, emailVerifiedAt: true, memberships: { select: { role: true, business: { select: { id: true, name: true, currency: true } } } } },
     });
     if (!user?.isActive || !user.emailVerifiedAt || !user.mfaSecretEncrypted ||
         !this.verifyTotp(this.decryptMfaSecret(user.mfaSecretEncrypted), code)) {
@@ -339,6 +340,7 @@ export class AuthService {
     return {
       ok: true,
       user: { id: user.id, email: user.email },
+      businesses: user.memberships.map((membership) => ({ ...membership.business, role: membership.role })),
       accessToken: this.issueToken(user),
       tokenType: 'Bearer',
       expiresIn: TOKEN_TTL_SECONDS,
