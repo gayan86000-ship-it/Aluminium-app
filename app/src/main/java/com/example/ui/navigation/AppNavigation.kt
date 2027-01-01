@@ -37,6 +37,8 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -295,47 +297,31 @@ fun AppNavigation(
 
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
+            topBar = {
                 if (isWorkspaceRoute && !useNavigationRail && !useDesktopNavigation) {
                     Column {
-                        NavigationBar(
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            mobileTabs.forEach { tab ->
-                                val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { showMobileMenu = false; navigateToTab(tab.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    modifier = Modifier.testTag(tab.tag)
-                                )
+                        TopAppBar(
+                            title = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.bizflow_logo),
+                                        contentDescription = "BizFlow ERP logo",
+                                        modifier = Modifier.width(34.dp).height(34.dp)
+                                    )
+                                    Text(
+                                        text = "BizFlow ERP",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(start = 10.dp)
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = { showMobileMenu = true }) {
+                                    Icon(Icons.Filled.Menu, contentDescription = "Open workspace modules")
+                                }
                             }
-                            val moreSelected = showMobileMenu || mobileMoreTabs.any { tab ->
-                                currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            }
-                            NavigationBarItem(
-                                selected = moreSelected,
-                                onClick = { showMobileMenu = true },
-                                icon = { Icon(Icons.Filled.Menu, contentDescription = "More modules") },
-                                label = { Text("More", fontSize = 11.sp, maxLines = 1) },
-                                modifier = Modifier.testTag("nav_more")
-                            )
-                        }
+                        )
                         if (showMobileMenu) {
                             ModalBottomSheet(onDismissRequest = { showMobileMenu = false }) {
                                 Column(
@@ -347,7 +333,7 @@ fun AppNavigation(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
                                     )
-                                    mobileMoreTabs.forEach { tab ->
+                                    (mainTabs + mobileMoreTabs.filter { it.route != Routes.SETTINGS }).forEach { tab ->
                                         val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
                                         NavigationDrawerItem(
                                             selected = selected,
