@@ -682,25 +682,81 @@ export default {
       if (path === "/admin/users" && request.method === "GET") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const rows = await env.DB.prepare(
-          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,s.plan,s.status FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
+          "SELECT u.id,u.username,u.email,u.email_verified_at_ms,u.premium_code,s.plan,s.status,s.trial_used,s.trial_started_at_ms,s.trial_ends_at_ms,s.premium_until_ms FROM app_users u LEFT JOIN app_subscriptions s ON s.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
         ).all();
         return json({ ok: true, users: rows.results || [] });
+      }
+
+      if (path === "/admin/businesses" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT u.id AS owner_user_id,u.username AS owner_username,d.data_json FROM app_users u LEFT JOIN app_data d ON d.user_id=u.id ORDER BY u.rowid ASC LIMIT 500"
+        ).all();
+        const businesses = (rows.results || []).map(row => {
+          let profiles = [];
+          try {
+            const backupJson = row.data_json ? extractAndroidBackupJson(row.data_json) : null;
+            const backup = backupJson ? JSON.parse(backupJson) : {};
+            if (Array.isArray(backup.businessProfiles)) profiles = backup.businessProfiles;
+            else if (backup.businessProfile && typeof backup.businessProfile === "object") profiles = [backup.businessProfile];
+          } catch { profiles = []; }
+          return {
+            owner_user_id: row.owner_user_id,
+            owner_username: row.owner_username,
+            businesses: profiles.map(profile => ({
+              id: String(profile.id ?? profile.businessId ?? "1"),
+              businessName: String(profile.businessName || "Unnamed business"),
+              phone: String(profile.phone || ""),
+              email: String(profile.email || ""),
+              currencyCode: String(profile.currencyCode || "LKR")
+            }))
+          };
+        });
+        return json({ ok: true, businesses });
+      }
+
+      if (path === "/admin/audit" && request.method === "GET") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const rows = await env.DB.prepare(
+          "SELECT a.id,a.action,a.target_user_id,a.target_payment_id,a.details_json,a.created_at_ms,u.username AS actor_username FROM admin_action_audit a LEFT JOIN app_users u ON u.id=a.actor_user_id ORDER BY a.created_at_ms DESC LIMIT 200"
+        ).all();
+        return json({ ok: true, events: rows.results || [] });
       }
 
       const premiumMatch = path.match(/^\/admin\/users\/([0-9a-f-]+)\/premium\/(activate|deactivate)$/i);
       if (premiumMatch && request.method === "POST") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
         const [, targetUserId, action] = premiumMatch;
+        const target = await env.DB.prepare("SELECT id FROM app_users WHERE id=?").bind(targetUserId).first();
+        if (!target) return json({ ok: false, error: "Customer account not found." }, 404);
         const now = Date.now();
         await subscriptionRow(env.DB, targetUserId, now);
-        if (action === "activate") {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=?")
-            .bind(now, targetUserId).run();
-        } else {
-          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',updated_at_ms=? WHERE user_id=?")
-            .bind(now, targetUserId).run();
-        }
-        return json({ ok: true, status: action === "activate" ? "active" : "free" });
+        const nextStatus = action === "activate" ? "active" : "free";
+        const update = action === "activate"
+          ? env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?").bind(now, targetUserId)
+          : env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',premium_until_ms=NULL,updated_at_ms=? WHERE user_id=?").bind(now, targetUserId);
+        await env.DB.batch([
+          update,
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) VALUES(?,?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), session.user_id, action === "activate" ? "premium_activated" : "premium_deactivated", targetUserId, null, JSON.stringify({status:nextStatus}), now)
+        ]);
+        return json({ ok: true, status: nextStatus });
+      }
+
+      const trialResetMatch = path.match(/^\/admin\/users\/([0-9a-f-]+)\/trial\/reset$/i);
+      if (trialResetMatch && request.method === "POST") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const targetUserId = trialResetMatch[1];
+        const target = await env.DB.prepare("SELECT id FROM app_users WHERE id=?").bind(targetUserId).first();
+        if (!target) return json({ ok: false, error: "Customer account not found." }, 404);
+        const now = Date.now();
+        await subscriptionRow(env.DB, targetUserId, now);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='free',trial_used=0,trial_started_at_ms=NULL,trial_ends_at_ms=NULL,updated_at_ms=? WHERE user_id=?").bind(now, targetUserId),
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) VALUES(?,?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), session.user_id, "trial_eligibility_reset", targetUserId, null, JSON.stringify({trialUsed:false}), now)
+        ]);
+        return json({ ok: true, status: "free", trialAvailable: true });
       }
 
       if (path === "/admin/payments" && request.method === "GET") {
