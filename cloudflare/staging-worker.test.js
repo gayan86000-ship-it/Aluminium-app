@@ -37,7 +37,7 @@ class FakeD1 {
               if (!db.subscriptions.has(user_id)) {
                 db.subscriptions.set(user_id, {
                   plan: "free", status: "free", trial_started_at_ms: null,
-                  trial_ends_at_ms: null, trial_used: 0, updated_at_ms
+                  trial_ends_at_ms: null, trial_used: 0, premium_until_ms: null, updated_at_ms
                 });
               }
               return { success: true };
@@ -54,8 +54,15 @@ class FakeD1 {
               return { success: true };
             }
             if (sql.startsWith("UPDATE app_subscriptions SET plan='premium',status='active'")) {
-              const [updated_at_ms, secondArg] = args;
-              if (sql.includes("WHERE user_id=?")) {
+              const [updated_at_ms, secondArg, approvalUpdatedAt, requestId] = args.length === 4 ? args : [args[0], args[1], args[0], args[1]];
+              if (sql.includes("premium_until_ms")) {
+                const payment = db.paymentRequests.get(requestId);
+                const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
+                const duration = payment?.billing_period === "annual" ? 365 * 86400000 :
+                  payment?.billing_period === "three_months" ? 90 * 86400000 :
+                  payment?.billing_period === "two_months" ? 60 * 86400000 : 30 * 86400000;
+                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: updated_at_ms + duration, updated_at_ms: approvalUpdatedAt });
+              } else if (sql.includes("WHERE user_id=?")) {
                 const row = db.subscriptions.get(secondArg);
                 if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
               } else {
@@ -310,7 +317,7 @@ test("payment requests are authenticated, priced by the server, and remain pendi
     plan: "monthly", payerName: "Test Payer", transferReference: "BANK-REF-1001", paymentDate: "2026-12-29"
   }, account.body.token);
   assert.equal(request.status, 201);
-  assert.equal(request.body.request.amountLkr, 499);
+  assert.equal(request.body.request.amountLkr, 1000);
   assert.equal(request.body.request.status, "pending");
   const annual = await send(db, "/payments/request", "POST", {
     plan: "annual", payerName: "Test Payer", transferReference: "BANK-REF-1002", paymentDate: "2026-12-29"
@@ -377,7 +384,7 @@ test("rejecting a payment request does not activate Premium", async () => {
 });
 
 
-test("only the first 100 registered accounts receive the early monthly rate", async () => {
+test("all registered accounts receive the same fixed monthly price", async () => {
   const db = new FakeD1();
   for (let i = 0; i < 99; i++) {
     const id = "seed-user-" + i;
@@ -387,13 +394,13 @@ test("only the first 100 registered accounts receive the early monthly rate", as
   const hundredthPayment = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Customer 100", transferReference: "BANK-100", paymentDate: "2026-12-30"
   }, hundredth.body.token);
-  assert.equal(hundredthPayment.body.request.amountLkr, 499);
+  assert.equal(hundredthPayment.body.request.amountLkr, 1000);
 
   const hundredFirst = await send(db, "/register", "POST", { username: "customer101", password: "correct-horse-battery" });
   const regularPayment = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Customer 101", transferReference: "BANK-101", paymentDate: "2026-12-30"
   }, hundredFirst.body.token);
-  assert.equal(regularPayment.body.request.amountLkr, 999);
+  assert.equal(regularPayment.body.request.amountLkr, 1000);
 });
 
 
