@@ -1,7 +1,7 @@
 import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { LoginDto, MfaChallengeDto, MfaCodeDto, RegisterDto, RequestEmailOtpDto, VerifyEmailOtpDto } from './auth.dto';
+import { LoginDto, MfaChallengeDto, MfaCodeDto, RefreshTokenDto, RegisterDto, RequestEmailOtpDto, VerifyEmailOtpDto } from './auth.dto';
 import { JwtUserGuard, UserRequest } from './jwt-user.guard';
 
 @Controller('auth')
@@ -30,6 +30,18 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Post('refresh')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  refresh(@Body() dto: RefreshTokenDto) {
+    return this.auth.refreshSession(dto.refreshToken);
+  }
+
+  @Post('logout')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  logout(@Body() dto: RefreshTokenDto) {
+    return this.auth.logout(dto.refreshToken);
   }
 
   @Post('verify-mfa')
