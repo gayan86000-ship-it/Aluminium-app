@@ -44,6 +44,7 @@ fun BizFlowReportChart(
         MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
         MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
     )
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -65,7 +66,7 @@ fun BizFlowReportChart(
                             val slot = size.width / points.size
                             val barWidth = slot * 0.56f
                             val baseline = if (style == BizFlowChartStyle.WATERFALL && points.any { it.value < 0 }) size.height * 0.48f else size.height - 8.dp.toPx()
-                            drawLine(MaterialTheme.colorScheme.outlineVariant, Offset(0f, baseline), Offset(size.width, baseline), 1.dp.toPx())
+                            drawLine(outlineColor, Offset(0f, baseline), Offset(size.width, baseline), 1.dp.toPx())
                             points.forEachIndexed { index, point ->
                                 val h = (kotlin.math.abs(point.value) / positiveMax * (size.height * 0.78f)).toFloat()
                                 val x = slot * index + (slot - barWidth) / 2f
