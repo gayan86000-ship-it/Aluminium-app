@@ -11,6 +11,7 @@ class PaymentD1 {
     ]);
     this.payments = new Map();
     this.subscriptions = new Map();
+    this.audit = [];
     this.users = new Map([
       ["customer-1", { id: "customer-1", email: "customer@example.com", email_verified_at_ms: null }],
       ["customer-2", { id: "customer-2", email: "other@example.com", email_verified_at_ms: null }],
@@ -73,6 +74,15 @@ class PaymentD1 {
           const [updated_at_ms, id] = args;
           const payment = db.payments.get(id);
           if (payment?.status === "approved") db.subscriptions.set(payment.user_id, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
+          return { success: true };
+        }
+        if (sql.startsWith("INSERT INTO admin_action_audit")) {
+          const paymentId = args[4];
+          const payment = db.payments.get(paymentId);
+          const action = sql.includes("'payment_approved'") ? "payment_approved" : "payment_rejected";
+          if (payment && payment.status === (action === "payment_approved" ? "approved" : "rejected")) {
+            db.audit.push({ id: args[0], actor_user_id: args[1], action, target_user_id: payment.user_id, target_payment_id: paymentId, details_json: args[2], created_at_ms: args[3] });
+          }
           return { success: true };
         }
         if (sql.startsWith("UPDATE payment_requests SET status='rejected'")) {
