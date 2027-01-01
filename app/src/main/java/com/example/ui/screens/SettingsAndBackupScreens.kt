@@ -172,7 +172,7 @@ fun SettingsScreen(
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
     var selectedSettingsTab by remember { mutableStateOf(0) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
-    val canRegisterCloudAccount = preferences.backendBaseUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)
+    val canRegisterCloudAccount = canRegisterBizFlowCloudAccount(preferences.backendBaseUrl)
 
     LaunchedEffect(cloudConnected, subscriptionSnapshot?.serverVerified) { if (cloudConnected && subscriptionSnapshot?.serverVerified == true) onRefreshCustomerPaymentRequests() }
 
@@ -1000,7 +1000,7 @@ fun SettingsScreen(
                             Text("Use a username with 4-32 letters or numbers. Keep your password safe; it protects your cloud backup.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (!canRegisterCloudAccount) {
                                 Text(
-                                    "Online sign-up is prepared but is not enabled on the production server yet. You can use BizFlow offline now or connect an existing cloud account.",
+                                    "Online sign-up requires the official BizFlow API. Check the server URL in Settings or connect an existing cloud account.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
