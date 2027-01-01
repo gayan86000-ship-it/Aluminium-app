@@ -179,7 +179,7 @@ fun OwnerAdminDashboardScreen(
                             account.trialEndsAtMillis?.let { Text("${localizedUiText("Trial ends")}: ${formatAdminDate(it)}") }
                             account.premiumUntilMillis?.let { Text("${localizedUiText("Premium until")}: ${formatAdminDate(it)}") }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onResetTrial(account.id) }, enabled = !isBusy && account.trialUsed && account.status != "active") { Text(localizedUiText("Reset Trial Eligibility")) }
+                                Button(onClick = { onResetTrial(account.id) }, enabled = !isBusy && account.trialUsed && account.status != "active" && account.status != "trial") { Text(localizedUiText("Reset Trial Eligibility")) }
                                 OutlinedButton(onClick = { onSetCustomerPremium(account.id, false) }, enabled = !isBusy && account.plan == "premium" && account.status == "active") { Text(localizedUiText("End Premium")) }
                             }
                         }
