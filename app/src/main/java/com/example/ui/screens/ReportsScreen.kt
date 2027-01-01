@@ -51,6 +51,9 @@ import com.example.data.local.PaymentStatus
 import com.example.data.local.QuotationWithDetails
 import com.example.documents.ReportPdfSection
 import com.example.documents.ShareHelper
+import com.example.ui.components.BizFlowChartPoint
+import com.example.ui.components.BizFlowChartStyle
+import com.example.ui.components.BizFlowReportChart
 import com.example.ui.components.AppDatePickerField
 import com.example.ui.components.EmptyStateCard
 import com.example.util.Formatters
@@ -243,6 +246,106 @@ fun ReportsScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                val periodStart = minOf(startDateMillis, endDateMillis)
+                val periodEnd = maxOf(startDateMillis, endDateMillis) + 86_399_999L
+                val chartSpec = when (selectedType) {
+                    ReportType.DAILY_INCOME, ReportType.MONTHLY_INCOME -> {
+                        val points = financeTransactions
+                            .filter { it.type == FinanceType.INCOME && it.transactionDateMillis in periodStart..periodEnd }
+                            .groupBy { Formatters.formatDate(it.transactionDateMillis) }
+                            .entries.sortedBy { it.key }
+                            .takeLast(7)
+                            .map { (label, entries) -> BizFlowChartPoint(label, entries.sumOf { it.amount }) }
+                        Triple("Income Trend", points, BizFlowChartStyle.LINE)
+                    }
+                    ReportType.MONTHLY_EXPENSES -> {
+                        val points = financeTransactions
+                            .filter { it.type == FinanceType.EXPENSE && it.transactionDateMillis in periodStart..periodEnd }
+                            .groupBy { it.category.ifBlank { "Uncategorised" } }
+                            .entries.sortedByDescending { it.value.sumOf { tx -> tx.amount } }
+                            .take(7)
+                            .map { (label, entries) -> BizFlowChartPoint(label, entries.sumOf { it.amount }) }
+                        Triple("Expenses by Category", points, BizFlowChartStyle.DONUT)
+                    }
+                    ReportType.PROFIT_LOSS -> {
+                        val summary = calculateProfitLossSummary(financeTransactions, periodStart, periodEnd)
+                        Triple(
+                            "Profit & Loss Overview",
+                            listOf(
+                                BizFlowChartPoint("Income", summary.totalIncome),
+                                BizFlowChartPoint("Expenses", summary.totalExpenses),
+                                BizFlowChartPoint("Net", summary.netProfit)
+                            ),
+                            BizFlowChartStyle.WATERFALL
+                        )
+                    }
+                    ReportType.OUTSTANDING_PAYMENTS -> {
+                        val points = invoices.filter { it.invoice.remainingBalance > 0.01 }
+                            .sortedByDescending { it.invoice.remainingBalance }
+                            .take(7)
+                            .map { BizFlowChartPoint(it.invoice.customerName.ifBlank { it.invoice.invoiceNumber }, it.invoice.remainingBalance) }
+                        Triple("Outstanding by Customer", points, BizFlowChartStyle.BAR)
+                    }
+                    ReportType.ATTENDANCE_REPORTS -> {
+                        val period = attendance.filter { it.workDateMillis in periodStart..periodEnd }
+                        Triple(
+                            "Attendance Breakdown",
+                            listOf(
+                                BizFlowChartPoint("Full day", period.count { it.status == AttendanceStatus.FULL_DAY }.toDouble()),
+                                BizFlowChartPoint("Half day", period.count { it.status == AttendanceStatus.HALF_DAY }.toDouble()),
+                                BizFlowChartPoint("Absent", period.count { it.status == AttendanceStatus.ABSENT }.toDouble())
+                            ),
+                            BizFlowChartStyle.PIE
+                        )
+                    }
+                    ReportType.EMPLOYEE_PAYROLL -> {
+                        val period = attendance.filter { it.workDateMillis in periodStart..periodEnd }
+                        Triple(
+                            "Payroll Summary",
+                            listOf(
+                                BizFlowChartPoint("Gross earned", period.sumOf { it.grossEarnings }),
+                                BizFlowChartPoint("Advances", period.sumOf { it.advanceAmount }),
+                                BizFlowChartPoint("Balance due", period.sumOf { it.remainingBalance })
+                            ),
+                            BizFlowChartStyle.COLUMN
+                        )
+                    }
+                    ReportType.INVOICE_REPORTS -> {
+                        val period = invoices.filter { it.invoice.invoiceDateMillis in periodStart..periodEnd }
+                        Triple(
+                            "Invoice Value & Outstanding",
+                            listOf(
+                                BizFlowChartPoint("Invoice value", period.sumOf { it.invoice.netTotal }),
+                                BizFlowChartPoint("Outstanding", period.sumOf { it.invoice.remainingBalance })
+                            ),
+                            BizFlowChartStyle.COLUMN
+                        )
+                    }
+                    ReportType.QUOTATION_REPORTS -> {
+                        val period = quotations.filter { it.quotation.quotationDateMillis in periodStart..periodEnd }
+                        Triple(
+                            "Quotation Values",
+                            period.sortedByDescending { it.quotation.grandTotal }.take(7)
+                                .map { BizFlowChartPoint(it.quotation.quotationNumber, it.quotation.grandTotal) },
+                            BizFlowChartStyle.BAR
+                        )
+                    }
+                    ReportType.ADVANCE_REPORTS -> {
+                        val period = attendance.filter { it.workDateMillis in periodStart..periodEnd && it.advanceAmount > 0.0 }
+                        Triple(
+                            "Employee Advances",
+                            period.groupBy { it.employeeNameSnapshot }
+                                .entries.sortedByDescending { it.value.sumOf { row -> row.advanceAmount } }
+                                .take(7)
+                                .map { (name, rows) -> BizFlowChartPoint(name, rows.sumOf { it.advanceAmount }) },
+                            BizFlowChartStyle.BAR
+                        )
+                    }
+                }
+                BizFlowReportChart(title = chartSpec.first, points = chartSpec.second, style = chartSpec.third)
             }
 
             item {
