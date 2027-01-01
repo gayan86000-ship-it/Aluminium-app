@@ -723,6 +723,23 @@ export default {
         return json({ ok: true, events: rows.results || [] });
       }
 
+      const premiumCodeMatch = path.match(/^\/admin\/users\/([0-9a-f-]+)\/premium-code\/regenerate$/i);
+      if (premiumCodeMatch && request.method === "POST") {
+        if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
+        const targetUserId = premiumCodeMatch[1];
+        const target = await env.DB.prepare("SELECT id,premium_code FROM app_users WHERE id=?").bind(targetUserId).first();
+        if (!target) return json({ ok: false, error: "Customer account not found." }, 404);
+        const code = await createPremiumCode(env.DB);
+        const now = Date.now();
+        await env.DB.batch([
+          env.DB.prepare("UPDATE app_users SET premium_code=? WHERE id=?").bind(code, targetUserId),
+          env.DB.prepare("INSERT INTO admin_action_audit(id,actor_user_id,action,target_user_id,target_payment_id,details_json,created_at_ms) VALUES(?,?,?,?,?,?,?)")
+            .bind(crypto.randomUUID(), session.user_id, "premium_code_regenerated", targetUserId, null,
+              JSON.stringify({previousCodeExists: !!target.premium_code}), now)
+        ]);
+        return json({ ok: true, premiumCode: code });
+      }
+
       const premiumMatch = path.match(/^\/admin\/users\/([0-9a-f-]+)\/premium\/(activate|deactivate)$/i);
       if (premiumMatch && request.method === "POST") {
         if (!(await ownerAdmin(session, env))) return json({ ok: false, error: "Verified owner administrator access required." }, 403);
