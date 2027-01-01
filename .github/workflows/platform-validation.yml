@@ -18,17 +18,20 @@ permissions:
 
 jobs:
   api:
-    name: NestJS API build and typecheck
+    name: NestJS API build, schema validation and typecheck
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: platform/api
+    env:
+      DATABASE_URL: postgresql://bizflow:ci-only-password@localhost:5432/bizflow?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - run: npm run db:validate
       - run: npm run typecheck
       - run: npm run build
 
