@@ -15,7 +15,7 @@ class PaymentD1 {
     this.users = new Map([
       ["customer-1", { id: "customer-1", email: "customer@example.com", email_verified_at_ms: null }],
       ["customer-2", { id: "customer-2", email: "other@example.com", email_verified_at_ms: null }],
-      ["admin-1", { id: "admin-1", email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() }]
+      ["admin-1", { id: "admin-1", email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() }]
     ]);
   }
 
