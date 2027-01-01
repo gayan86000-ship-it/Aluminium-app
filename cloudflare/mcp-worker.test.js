@@ -9,7 +9,7 @@ const token = "bft_test_tracker_token";
 const tokenHash = createHash("sha256").update(token).digest("hex");
 
 class FakeD1 {
-  constructor(ownerEmail = "gayan75000@gmail.com", revoked = false) {
+  constructor(ownerEmail = "gayan86000@gmail.com", revoked = false) {
     this.ownerEmail = ownerEmail;
     this.revoked = revoked;
     this.tasks = [{ id: "invoice-quotation", title: "Invoices & Quotations", description: "Test task", category: "Sales", status: "pending", updated_at_ms: 1 }];
@@ -58,7 +58,7 @@ test("MCP rejects missing or revoked bearer credentials", async () => {
 });
 
 test("MCP rejects tokens issued to non-owner email addresses", async () => {
-  const db = new FakeD1("gayan86000@gmail.com");
+  const db = new FakeD1("gayan75000@gmail.com");
   const response = await worker.fetch(makeRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }), { DB: db });
   assert.equal(response.status, 401);
 });
