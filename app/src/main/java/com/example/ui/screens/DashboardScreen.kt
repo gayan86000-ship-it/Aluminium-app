@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +47,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.local.BusinessProfileEntity
 import com.example.ui.components.BusinessLogoAvatar
 import com.example.ui.components.EmptyStateCard
@@ -123,7 +126,12 @@ fun DashboardScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                BusinessLogoAvatar(logoPath = profile.logoPath, size = 54.dp)
+                                Image(
+                                    painter = painterResource(id = R.drawable.bizflow_logo),
+                                    contentDescription = "BizFlow ERP",
+                                    modifier = Modifier.size(48.dp)
+                                )
+                                BusinessLogoAvatar(logoPath = profile.logoPath, size = 48.dp)
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("BUSINESS WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
                                     Text(profile.businessName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
