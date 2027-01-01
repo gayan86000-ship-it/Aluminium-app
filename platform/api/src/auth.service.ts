@@ -79,6 +79,37 @@ export class AuthService {
     }
   }
 
+  private refreshTokenHash(token: string): string {
+    return createHmac('sha256', this.secret()).update(`refresh-token:${token}`).digest('hex');
+  }
+
+  private async issueSession(user: {
+    id: string;
+    email: string;
+    memberships?: Array<{ role: string; business: { id: string; name: string; currency: string } }>;
+  }) {
+    const refreshToken = randomBytes(48).toString('base64url');
+    await this.prisma.refreshSession.create({
+      data: {
+        userId: user.id,
+        tokenHash: this.refreshTokenHash(refreshToken),
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+    return {
+      ok: true,
+      user: { id: user.id, email: user.email },
+      businesses: (user.memberships ?? []).map((membership) => ({
+        ...membership.business, role: membership.role,
+      })),
+      accessToken: this.issueToken(user),
+      refreshToken,
+      tokenType: 'Bearer',
+      expiresIn: TOKEN_TTL_SECONDS,
+      refreshExpiresIn: 30 * 24 * 60 * 60,
+    };
+  }
+
   private otpHash(userId: string, code: string): string {
     return createHmac('sha256', this.secret()).update(`email-otp:${userId}:${code}`).digest('hex');
   }
@@ -161,7 +192,7 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, emailVerifiedAt: true },
+      select: { id: true, email: true, emailVerifiedAt: true, memberships: { select: { role: true, business: { select: { id: true, name: true, currency: true } } } } },
     });
     if (!user) throw new UnauthorizedException('Invalid verification code.');
     if (user.emailVerifiedAt) {
@@ -186,14 +217,7 @@ export class AuthService {
       }),
       this.prisma.emailOtp.delete({ where: { userId: user.id } }),
     ]);
-    return {
-      ok: true,
-      user: { id: user.id, email: user.email },
-      businesses: user.memberships.map((membership) => ({ ...membership.business, role: membership.role })),
-      accessToken: this.issueToken(user),
-      tokenType: 'Bearer',
-      expiresIn: TOKEN_TTL_SECONDS,
-    };
+    return this.issueSession(user);
   }
 
 
@@ -339,14 +363,7 @@ export class AuthService {
         !this.verifyTotp(this.decryptMfaSecret(user.mfaSecretEncrypted), code)) {
       throw new UnauthorizedException('Authenticator code is invalid.');
     }
-    return {
-      ok: true,
-      user: { id: user.id, email: user.email },
-      businesses: user.memberships.map((membership) => ({ ...membership.business, role: membership.role })),
-      accessToken: this.issueToken(user),
-      tokenType: 'Bearer',
-      expiresIn: TOKEN_TTL_SECONDS,
-    };
+    return this.issueSession(user);
   }
 
   async login(dto: LoginDto) {
@@ -375,15 +392,67 @@ export class AuthService {
         expiresIn: TOKEN_TTL_SECONDS,
       };
     }
+    return this.issueSession(user);
+  }
+
+  async refreshSession(refreshToken: string) {
+    const token = refreshToken.trim();
+    if (token.length < 32 || token.length > 256) throw new UnauthorizedException('Invalid refresh token.');
+    const tokenHash = this.refreshTokenHash(token);
+    const session = await this.prisma.refreshSession.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true, expiresAt: true, revokedAt: true,
+        user: {
+          select: {
+            id: true, email: true, isActive: true, emailVerifiedAt: true,
+            memberships: { select: { role: true, business: { select: { id: true, name: true, currency: true } } } },
+          },
+        },
+      },
+    });
+    const now = new Date();
+    if (!session || session.revokedAt || session.expiresAt <= now ||
+        !session.user.isActive || !session.user.emailVerifiedAt) {
+      throw new UnauthorizedException('Refresh session is invalid or expired. Sign in again.');
+    }
+    const nextRefreshToken = randomBytes(48).toString('base64url');
+    await this.prisma.$transaction(async (tx) => {
+      const revoked = await tx.refreshSession.updateMany({
+        where: { id: session.id, revokedAt: null, expiresAt: { gt: now } },
+        data: { revokedAt: now },
+      });
+      if (revoked.count !== 1) throw new UnauthorizedException('Refresh session has already been used.');
+      await tx.refreshSession.create({
+        data: {
+          userId: session.user.id,
+          tokenHash: this.refreshTokenHash(nextRefreshToken),
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        },
+      });
+    });
     return {
       ok: true,
-      user: { id: user.id, email: user.email },
-      businesses: user.memberships.map((membership) => ({
+      user: { id: session.user.id, email: session.user.email },
+      businesses: session.user.memberships.map((membership) => ({
         ...membership.business, role: membership.role,
       })),
-      accessToken: this.issueToken(user),
+      accessToken: this.issueToken(session.user),
+      refreshToken: nextRefreshToken,
       tokenType: 'Bearer',
       expiresIn: TOKEN_TTL_SECONDS,
+      refreshExpiresIn: 30 * 24 * 60 * 60,
     };
+  }
+
+  async logout(refreshToken: string) {
+    const token = refreshToken.trim();
+    if (token.length >= 32 && token.length <= 256) {
+      await this.prisma.refreshSession.updateMany({
+        where: { tokenHash: this.refreshTokenHash(token), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    return { ok: true };
   }
 }
