@@ -60,10 +60,11 @@ class FakeD1 {
                 const row = db.subscriptions.get(secondArg);
                 if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: null, updated_at_ms });
               } else if (sql.includes("premium_until_ms")) {
+                const requestId = args[2];
                 const payment = db.paymentRequests.get(requestId);
                 const row = payment?.status === "approved" ? db.subscriptions.get(payment.user_id) : null;
-                const duration = payment?.billing_period === "annual" ? 365 * 86400000 : 30 * 86400000;
-                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: updated_at_ms + duration, updated_at_ms: approvalUpdatedAt });
+                const duration = ({ monthly: 30, two_months: 60, three_months: 90, annual: 365 }[payment?.billing_period] || 0) * 86400000;
+                if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, premium_until_ms: Math.max(row.premium_until_ms || args[0], args[0]) + duration, updated_at_ms: args[3] });
               } else if (sql.includes("WHERE user_id=?")) {
                 const row = db.subscriptions.get(secondArg);
                 if (row) Object.assign(row, { plan: "premium", status: "active", trial_used: 1, updated_at_ms });
@@ -360,7 +361,7 @@ test("payment requests are authenticated, priced by the server, and remain pendi
   }, account.body.token);
   assert.equal(duplicate.status, 409);
   const own = await send(db, "/payments/requests", "GET", undefined, account.body.token);
-  assert.equal(own.body.requests.length, 2);
+  assert.equal(own.body.requests.length, 4);
 });
 
 test("annual payment requests use the server-defined annual price", async () => {
