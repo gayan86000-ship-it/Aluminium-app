@@ -1574,6 +1574,8 @@ class AlawalaBusinessLogicTest {
             businessName = "Bank Test Business",
             phone = "0711112222"
         )
+        // createBusiness activates the new tenant; create the original account under business 1.
+        management.switchBusiness(1)
 
         val accountId = repository.saveBankAccount(
             BankAccountEntity(
