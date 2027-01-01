@@ -20,6 +20,20 @@ jobs:
   api:
     name: NestJS API build, schema validation and typecheck
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: bizflow
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: bizflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bizflow -d bizflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: platform/api
@@ -36,7 +50,9 @@ jobs:
       - run: npm run db:validate
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run db:migrate
       - run: npm run test:security
+      - run: node --test test/tenant-isolation.test.cjs
 
   web:
     name: Next.js Web build and typecheck
