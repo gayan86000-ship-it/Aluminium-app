@@ -388,7 +388,7 @@ test("only configured admins can review payments; approval activates Premium", a
   const db = new FakeD1();
   const admin = await send(db, "/setup", "POST", { username: "adminuser", password: "correct-horse-battery" });
   const adminId = db.sessions.get(admin.body.token).user_id;
-  Object.assign(db.users.get(adminId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  Object.assign(db.users.get(adminId), { email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
   const customer = await send(db, "/register", "POST", { username: "customer1", password: "correct-horse-battery" });
   const payment = await send(db, "/payments/request", "POST", {
     plan: "monthly", payerName: "Customer One", transferReference: "BANK-REF-3001", paymentDate: "2026-12-29"
@@ -418,7 +418,7 @@ test("approved 2-month and 3-month plans receive matching Premium expiry dates",
     const db = new FakeD1();
     const admin = await send(db, "/setup", "POST", { username: "admin" + suffix, password: "correct-horse-battery" });
     const adminId = db.sessions.get(admin.body.token).user_id;
-    Object.assign(db.users.get(adminId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+    Object.assign(db.users.get(adminId), { email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
     const customer = await send(db, "/register", "POST", { username: "customer" + suffix, password: "correct-horse-battery" });
     const payment = await send(db, "/payments/request", "POST", {
       plan, payerName: "Customer", transferReference: "REF-" + suffix, paymentDate: "2026-12-30"
@@ -482,7 +482,7 @@ test("new accounts receive unique Premium codes and only verified owner emails c
 
   const unverified = await send(db, "/admin/users", "GET", undefined, owner.body.token);
   assert.equal(unverified.status, 403);
-  Object.assign(db.users.get(ownerId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  Object.assign(db.users.get(ownerId), { email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
   const admin = await send(db, "/admin/users", "GET", undefined, owner.body.token);
   assert.equal(admin.status, 200);
   assert.equal(admin.body.users.length, 2);
@@ -499,7 +499,7 @@ test("verified owners can activate and deactivate a customer's Premium plan", as
   const db = new FakeD1();
   const owner = await send(db, "/setup", "POST", { username: "ownercontrol", password: "correct-horse-battery" });
   const ownerId = db.sessions.get(owner.body.token).user_id;
-  Object.assign(db.users.get(ownerId), { email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  Object.assign(db.users.get(ownerId), { email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
   const customer = await send(db, "/register", "POST", { username: "managedcustomer", password: "correct-horse-battery" });
   const customerId = db.sessions.get(customer.body.token).user_id;
 
@@ -542,7 +542,7 @@ test("Owner Admin can reset an expired trial and the action appears in audit his
   const db = new FakeD1();
   const ownerId = "00000000-0000-0000-0000-000000000001";
   const customerId = "00000000-0000-0000-0000-000000000002";
-  db.users.set(ownerId, { id: ownerId, username: "owner", email: "gayan86000@gmail.com", email_verified_at_ms: Date.now() });
+  db.users.set(ownerId, { id: ownerId, username: "owner", email: "gayan75000@gmail.com", email_verified_at_ms: Date.now() });
   db.users.set(customerId, { id: customerId, username: "customer", email: "customer@example.com", email_verified_at_ms: null });
   db.sessions.set("owner-token", { user_id: ownerId });
   db.sessions.set("customer-token", { user_id: customerId });
