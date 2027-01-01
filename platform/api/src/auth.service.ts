@@ -3,7 +3,7 @@ import {
   InternalServerErrorException, ServiceUnavailableException,
 } from '@nestjs/common';
 import {
-  createHmac, randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual,
+  createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual,
 } from 'node:crypto';
 import { promisify } from 'node:util';
 import { PrismaService } from './prisma.service';
@@ -14,7 +14,7 @@ const TOKEN_TTL_SECONDS = 15 * 60;
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 
-type TokenClaims = { sub: string; email: string; iat: number; exp: number };
+type TokenClaims = { sub: string; email: string; iat: number; exp: number; purpose?: string };
 
 @Injectable()
 export class AuthService {
@@ -42,11 +42,11 @@ export class AuthService {
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   }
 
-  private issueToken(user: { id: string; email: string }): string {
+  private issueToken(user: { id: string; email: string }, purpose?: string): string {
     const now = Math.floor(Date.now() / 1000);
     const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
     const payload = Buffer.from(JSON.stringify({
-      sub: user.id, email: user.email, iat: now, exp: now + TOKEN_TTL_SECONDS,
+      sub: user.id, email: user.email, iat: now, exp: now + TOKEN_TTL_SECONDS, ...(purpose ? { purpose } : {}),
     } satisfies TokenClaims)).toString('base64url');
     const unsigned = `${header}.${payload}`;
     const signature = createHmac('sha256', this.secret()).update(unsigned).digest('base64url');
@@ -167,12 +167,164 @@ export class AuthService {
     };
   }
 
+
+  private mfaKey(): Buffer {
+    const configured = process.env.MFA_ENCRYPTION_KEY;
+    if (!configured) throw new InternalServerErrorException('MFA encryption is not configured.');
+    const key = /^[a-f0-9]{64}$/i.test(configured)
+      ? Buffer.from(configured, 'hex')
+      : Buffer.from(configured, 'base64');
+    if (key.length !== 32) throw new InternalServerErrorException('MFA encryption key must decode to 32 bytes.');
+    return key;
+  }
+
+  private encryptMfaSecret(secret: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.mfaKey(), iv);
+    const encrypted = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
+    return [iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), encrypted.toString('base64url')].join('.');
+  }
+
+  private decryptMfaSecret(value: string): string {
+    try {
+      const [iv, tag, encrypted] = value.split('.');
+      const decipher = createDecipheriv('aes-256-gcm', this.mfaKey(), Buffer.from(iv, 'base64url'));
+      decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+      return Buffer.concat([decipher.update(Buffer.from(encrypted, 'base64url')), decipher.final()]).toString('utf8');
+    } catch {
+      throw new InternalServerErrorException('Stored MFA secret cannot be decrypted.');
+    }
+  }
+
+  private base32Encode(input: Buffer): string {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let bits = 0, value = 0, output = '';
+    for (const byte of input) {
+      value = (value << 8) | byte;
+      bits += 8;
+      while (bits >= 5) {
+        output += alphabet[(value >>> (bits - 5)) & 31];
+        bits -= 5;
+      }
+    }
+    if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
+    return output;
+  }
+
+  private base32Decode(input: string): Buffer {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    let bits = 0, value = 0;
+    const output: number[] = [];
+    for (const char of input.replace(/=+$/g, '').toUpperCase()) {
+      const index = alphabet.indexOf(char);
+      if (index < 0) throw new UnauthorizedException('Invalid authenticator secret.');
+      value = (value << 5) | index;
+      bits += 5;
+      if (bits >= 8) {
+        output.push((value >>> (bits - 8)) & 255);
+        bits -= 8;
+      }
+    }
+    return Buffer.from(output);
+  }
+
+  private totp(secret: string, counter: number): string {
+    const message = Buffer.alloc(8);
+    message.writeBigUInt64BE(BigInt(counter));
+    const digest = createHmac('sha1', this.base32Decode(secret)).update(message).digest();
+    const offset = digest[digest.length - 1] & 0x0f;
+    const binary = ((digest[offset] & 0x7f) << 24) |
+      ((digest[offset + 1] & 0xff) << 16) |
+      ((digest[offset + 2] & 0xff) << 8) |
+      (digest[offset + 3] & 0xff);
+    return (binary % 1_000_000).toString().padStart(6, '0');
+  }
+
+  private verifyTotp(secret: string, code: string): boolean {
+    if (!/^\\d{6}$/.test(code)) return false;
+    const counter = Math.floor(Date.now() / 30_000);
+    for (const drift of [-1, 0, 1]) {
+      const expected = Buffer.from(this.totp(secret, counter + drift));
+      const actual = Buffer.from(code);
+      if (timingSafeEqual(expected, actual)) return true;
+    }
+    return false;
+  }
+
+  async setupMfa(userId: string) {
+    const secret = this.base32Encode(randomBytes(20));
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { mfaPendingSecretEncrypted: this.encryptMfaSecret(secret) },
+    });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId }, select: { email: true },
+    });
+    const label = encodeURIComponent(`BizFlow:${user?.email ?? userId}`);
+    const issuer = encodeURIComponent('BizFlow');
+    const uri = `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+    return { ok: true, secret, provisioningUri: uri, message: 'Add this account to an authenticator app, then confirm with its six-digit code.' };
+  }
+
+  async confirmMfa(userId: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { mfaPendingSecretEncrypted: true },
+    });
+    if (!user?.mfaPendingSecretEncrypted) throw new UnauthorizedException('Start MFA setup first.');
+    const secret = this.decryptMfaSecret(user.mfaPendingSecretEncrypted);
+    if (!this.verifyTotp(secret, code)) throw new UnauthorizedException('Authenticator code is invalid.');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        mfaSecretEncrypted: user.mfaPendingSecretEncrypted,
+        mfaPendingSecretEncrypted: null,
+        mfaEnabledAt: new Date(),
+      },
+    });
+    return { ok: true, mfaEnabled: true };
+  }
+
+  async disableMfa(userId: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId }, select: { mfaSecretEncrypted: true },
+    });
+    if (!user?.mfaSecretEncrypted || !this.verifyTotp(this.decryptMfaSecret(user.mfaSecretEncrypted), code)) {
+      throw new UnauthorizedException('Authenticator code is invalid.');
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { mfaSecretEncrypted: null, mfaPendingSecretEncrypted: null, mfaEnabledAt: null },
+    });
+    return { ok: true, mfaEnabled: false };
+  }
+
+  async verifyMfaChallenge(token: string, code: string) {
+    const claims = this.verifyToken(token);
+    if (claims.purpose !== 'mfa') throw new UnauthorizedException('Invalid MFA challenge.');
+    const user = await this.prisma.user.findUnique({
+      where: { id: claims.sub },
+      select: { id: true, email: true, isActive: true, mfaSecretEncrypted: true, emailVerifiedAt: true },
+    });
+    if (!user?.isActive || !user.emailVerifiedAt || !user.mfaSecretEncrypted ||
+        !this.verifyTotp(this.decryptMfaSecret(user.mfaSecretEncrypted), code)) {
+      throw new UnauthorizedException('Authenticator code is invalid.');
+    }
+    return {
+      ok: true,
+      user: { id: user.id, email: user.email },
+      accessToken: this.issueToken(user),
+      tokenType: 'Bearer',
+      expiresIn: TOKEN_TTL_SECONDS,
+    };
+  }
+
   async login(dto: LoginDto) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
       select: {
-        id: true, email: true, passwordHash: true, isActive: true, emailVerifiedAt: true,
+        id: true, email: true, passwordHash: true, isActive: true, emailVerifiedAt: true,\n        mfaEnabledAt: true,
         memberships: {
           select: { role: true, business: { select: { id: true, name: true, currency: true } } },
         },
