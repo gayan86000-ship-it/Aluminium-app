@@ -58,7 +58,7 @@ test("MCP rejects missing or revoked bearer credentials", async () => {
 });
 
 test("MCP rejects tokens issued to non-owner email addresses", async () => {
-  const db = new FakeD1("not-an-owner@example.com");
+  const db = new FakeD1("gayan86000@gmail.com");
   const response = await worker.fetch(makeRequest({ jsonrpc: "2.0", id: 1, method: "initialize" }), { DB: db });
   assert.equal(response.status, 401);
 });
