@@ -385,7 +385,7 @@ export default {
     try {
       if (path === "/health" && request.method === "GET") {
         await env.DB.prepare("SELECT 1 AS ok").first();
-        return json({ ok: true, service: "BizFlow ERP staging API" });
+        return json({ ok: true, service: "BizFlow ERP production API" });
       }
 
       if (path === "/setup" && request.method === "POST") {
