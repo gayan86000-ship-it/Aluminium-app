@@ -54,6 +54,11 @@ class AdminD1 {
         throw new Error("Unexpected all SQL: " + sql);
       },
       async run() {
+        if (sql.startsWith("INSERT INTO sessions")) {
+          const [token, userId] = args;
+          db.sessions.set(token, { user_id: userId });
+          return { success: true, meta: { changes: 1 } };
+        }
         if (sql.startsWith("INSERT OR IGNORE INTO app_subscriptions")) {
           const [userId, updatedAt] = args;
           if (!db.subscriptions.has(userId)) db.subscriptions.set(userId, { user_id: userId, plan: "free", status: "free", trial_used: 0, trial_started_at_ms: null, trial_ends_at_ms: null, updated_at_ms: updatedAt });
