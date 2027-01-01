@@ -374,8 +374,12 @@ test("only configured admins can review payments; approval activates Premium", a
   const queue = await send(db, "/admin/payments", "GET", undefined, admin.body.token);
   assert.equal(queue.status, 200);
   assert.equal(queue.body.requests.length, 1);
+  const approvedAt = Date.now();
   const approved = await send(db, "/admin/payments/" + payment.body.request.id + "/approve", "POST", { note: "Bank credit verified" }, admin.body.token);
   assert.equal(approved.status, 200);
+  const storedSubscription = db.subscriptions.get(db.sessions.get(customer.body.token).user_id);
+  assert.ok(storedSubscription.premium_until_ms >= approvedAt + 30 * 86400000);
+  assert.ok(storedSubscription.premium_until_ms <= Date.now() + 30 * 86400000);
   const subscription = await send(db, "/subscription", "GET", undefined, customer.body.token);
   assert.equal(subscription.body.subscription.plan, "premium");
   assert.equal(subscription.body.subscription.status, "active");
