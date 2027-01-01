@@ -775,16 +775,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val overview = container.syncGateway.fetchAdminOverview(baseUrl, token)
                 val users = container.syncGateway.fetchAdminUsers(baseUrl, token)
                 val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
-                val tasks = container.syncGateway.fetchTrackerTasks(baseUrl, token)
-                val summary = container.syncGateway.fetchTrackerSummary(baseUrl, token)
-                val audit = runCatching { container.syncGateway.fetchAdminAuditEvents(baseUrl, token) }.getOrDefault(emptyList())
+                // Tracker and audit panels are optional extensions. Their endpoint or
+                // migration failures must never block the core Owner Admin dashboard.
+                val tasks = runCatching { container.syncGateway.fetchTrackerTasks(baseUrl, token) }
+                    .getOrDefault(emptyList())
+                val summary = runCatching { container.syncGateway.fetchTrackerSummary(baseUrl, token) }
+                    .getOrNull()
+                val audit = runCatching { container.syncGateway.fetchAdminAuditEvents(baseUrl, token) }
+                    .getOrDefault(emptyList())
                 listOf(overview, users, payments, tasks, summary, audit)
             }.onSuccess {
                 _adminOverview.value = it[0] as AdminOverview
                 _adminUsers.value = it[1] as List<AdminUser>
                 _adminPayments.value = it[2] as List<AdminPayment>
                 _trackerTasks.value = it[3] as List<TrackerTask>
-                _trackerSummary.value = it[4] as TrackerSummary
+                _trackerSummary.value = it[4] as? TrackerSummary
                 _adminAuditEvents.value = it[5] as List<AdminAuditEvent>
                 _isOwnerAdmin.value = true
                 _statusMessage.value = "Owner Admin Panel loaded securely."
