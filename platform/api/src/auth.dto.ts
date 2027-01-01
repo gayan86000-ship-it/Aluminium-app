@@ -43,3 +43,17 @@ export class RequestEmailOtpDto {
   @MaxLength(254)
   email!: string;
 }
+
+export class MfaCodeDto {
+  @IsString()
+  @MinLength(6)
+  @MaxLength(6)
+  code!: string;
+}
+
+export class MfaChallengeDto extends MfaCodeDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(4096)
+  mfaToken!: string;
+}
