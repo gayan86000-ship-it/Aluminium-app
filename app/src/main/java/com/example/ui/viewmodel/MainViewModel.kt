@@ -16,6 +16,7 @@ import com.example.documents.DocumentDesignType
 import com.example.data.sync.SyncStatusReport
 import com.example.data.sync.AdminOverview
 import com.example.data.sync.AdminUser
+import com.example.data.sync.AdminBusiness
 import com.example.data.sync.AdminPayment
 import com.example.data.sync.AdminAuditEvent
 import com.example.data.sync.CustomerPaymentRequest
@@ -132,6 +133,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val adminOverview: StateFlow<AdminOverview?> = _adminOverview.asStateFlow()
     private val _adminUsers = MutableStateFlow<List<AdminUser>>(emptyList())
     val adminUsers: StateFlow<List<AdminUser>> = _adminUsers.asStateFlow()
+    private val _adminBusinesses = MutableStateFlow<List<AdminBusiness>>(emptyList())
+    val adminBusinesses: StateFlow<List<AdminBusiness>> = _adminBusinesses.asStateFlow()
     private val _adminPayments = MutableStateFlow<List<AdminPayment>>(emptyList())
     val adminPayments: StateFlow<List<AdminPayment>> = _adminPayments.asStateFlow()
     private val _adminAuditEvents = MutableStateFlow<List<AdminAuditEvent>>(emptyList())
@@ -430,6 +433,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _isOwnerAdmin.value = false
         _adminOverview.value = null
         _adminUsers.value = emptyList()
+        _adminBusinesses.value = emptyList()
         _adminPayments.value = emptyList()
         _adminAuditEvents.value = emptyList()
         _trackerTasks.value = emptyList()
@@ -774,6 +778,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 val baseUrl = preferences.value.backendBaseUrl
                 val overview = container.syncGateway.fetchAdminOverview(baseUrl, token)
                 val users = container.syncGateway.fetchAdminUsers(baseUrl, token)
+                val businesses = runCatching { container.syncGateway.fetchAdminBusinesses(baseUrl, token) }.getOrDefault(emptyList())
                 val payments = container.syncGateway.fetchAdminPayments(baseUrl, token)
                 // Tracker and audit panels are optional extensions. Their endpoint or
                 // migration failures must never block the core Owner Admin dashboard.
@@ -783,19 +788,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                     .getOrNull()
                 val audit = runCatching { container.syncGateway.fetchAdminAuditEvents(baseUrl, token) }
                     .getOrDefault(emptyList())
-                listOf(overview, users, payments, tasks, summary, audit)
+                listOf(overview, users, businesses, payments, tasks, summary, audit)
             }.onSuccess {
                 _adminOverview.value = it[0] as AdminOverview
                 _adminUsers.value = it[1] as List<AdminUser>
-                _adminPayments.value = it[2] as List<AdminPayment>
-                _trackerTasks.value = it[3] as List<TrackerTask>
-                _trackerSummary.value = it[4] as? TrackerSummary
-                _adminAuditEvents.value = it[5] as List<AdminAuditEvent>
+                _adminBusinesses.value = it[2] as List<AdminBusiness>
+                _adminPayments.value = it[3] as List<AdminPayment>
+                _trackerTasks.value = it[4] as List<TrackerTask>
+                _trackerSummary.value = it[5] as? TrackerSummary
+                _adminAuditEvents.value = it[6] as List<AdminAuditEvent>
                 _isOwnerAdmin.value = true
                 _statusMessage.value = "Owner Admin Panel loaded securely."
             }.onFailure {
                 _adminOverview.value = null
                 _adminUsers.value = emptyList()
+                _adminBusinesses.value = emptyList()
                 _adminPayments.value = emptyList()
                 _adminAuditEvents.value = emptyList()
                 _trackerTasks.value = emptyList()
@@ -899,6 +906,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             runCatching { container.syncGateway.setAdminPremium(preferences.value.backendBaseUrl, token, userId, active) }
                 .onSuccess { _statusMessage.value = if (active) "Premium activated for selected account." else "Premium deactivated for selected account."; loadOwnerAdminPanel() }
                 .onFailure { _statusMessage.value = "Could not update Premium: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
+    fun resetCustomerTrial(userId: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.resetAdminTrial(preferences.value.backendBaseUrl, token, userId) }
+                .onSuccess { _statusMessage.value = "Trial eligibility reset for selected account."; loadOwnerAdminPanel() }
+                .onFailure { _statusMessage.value = "Could not reset trial: " + (it.message ?: "Please try again.") }
             _isCloudBusy.value = false
         }
     }
