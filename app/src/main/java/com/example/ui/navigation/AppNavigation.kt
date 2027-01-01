@@ -707,7 +707,8 @@ fun AppNavigation(
                                 onBackToSettings = { if (!navController.popBackStack()) navController.navigate(Routes.SETTINGS) },
                                 onReviewPayment = mainViewModel::reviewCustomerPayment,
                                 onSetCustomerPremium = mainViewModel::setCustomerPremium,
-                                onResetTrial = mainViewModel::resetCustomerTrial
+                                onResetTrial = mainViewModel::resetCustomerTrial,
+                                onRegeneratePremiumCode = mainViewModel::regenerateCustomerPremiumCode
                             )
                         }
 
