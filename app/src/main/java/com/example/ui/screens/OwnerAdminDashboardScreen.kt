@@ -224,7 +224,7 @@ fun OwnerAdminDashboardScreen(
                 Text(localizedUiText("Admin Settings"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 AdminInfoCard("Premium pricing", "Monthly LKR 1,000 • 2 months LKR 2,000 • 3 months LKR 3,000 • Annual LKR 10,000")
                 AdminInfoCard("Free trial", "7 days • one trial per account unless the Owner Admin explicitly resets eligibility.")
-                AdminInfoCard("Approved Owner Admin emails", "gayan75000@gmail.com")
+                AdminInfoCard("Approved Owner Admin email", "gayan86000@gmail.com")
                 AdminInfoCard("Owner verification", "Only verified approved owner accounts can open this console. Every administrative write is checked by the server.")
                 AdminInfoCard("Admin language", "This console follows the app language: Sinhala, English or Tamil. Change the language in Settings → Preferences.")
                 AdminInfoCard("Data protection", "Customer business records are read-only in this console. Premium, trial and payment changes are recorded in Admin Audit History.")
