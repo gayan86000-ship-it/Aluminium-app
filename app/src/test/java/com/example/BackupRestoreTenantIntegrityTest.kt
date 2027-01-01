@@ -10,11 +10,13 @@ import com.example.data.local.InvoiceEntity
 import com.example.data.local.PreferencesManager
 import org.junit.After
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 class BackupRestoreTenantIntegrityTest {
@@ -34,6 +36,12 @@ class BackupRestoreTenantIntegrityTest {
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun emptyDatabaseBackupSerializesAndPassesVerification() = runBlocking {
+        val json = backupManager.createBackupJsonString()
+        assertTrue(backupManager.verifyBackupJson(json).isValid)
     }
 
     @Test
