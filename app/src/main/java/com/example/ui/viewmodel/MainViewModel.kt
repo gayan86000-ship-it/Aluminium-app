@@ -22,6 +22,7 @@ import com.example.data.sync.AdminAuditEvent
 import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
+import com.example.data.sync.isOfficialBizFlowApi
 import com.example.data.subscription.SubscriptionSnapshot
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
@@ -391,7 +392,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val previousUrl = preferences.value.backendBaseUrl.trimEnd('/')
             val nextUrl = url.trim().trimEnd('/')
-            if (BuildConfig.BIZFLOW_EDITION && !nextUrl.contains("bizflow-erp-staging-api.gayan86000.workers.dev", ignoreCase = true)) {
+            if (BuildConfig.BIZFLOW_EDITION && nextUrl.isNotBlank() && !isOfficialBizFlowApi(nextUrl)) {
                 _statusMessage.value = "BizFlow accounts must use the isolated BizFlow API."
                 return@launch
             }
@@ -446,7 +447,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _isCloudBusy.value = true
             runCatching {
-                if (BuildConfig.BIZFLOW_EDITION) require(preferences.value.backendBaseUrl.contains("bizflow-erp-production-api.gayan86000.workers.dev", ignoreCase = true)) {
+                if (BuildConfig.BIZFLOW_EDITION) require(isOfficialBizFlowApi(preferences.value.backendBaseUrl)) {
                     "BizFlow login is not connected to its isolated API."
                 }
                 val result = container.syncGateway.login(preferences.value.backendBaseUrl, username, password)
@@ -809,7 +810,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 _trackerSummary.value = null
                 _isOwnerAdmin.value = false
                 if (it.message?.contains("Verified owner administrator", ignoreCase = true) == true) {
-                    _statusMessage.value = "Admin access was denied. Verify your cloud account email first, and make sure it is one of the owner emails: gayan75000@gmail.com. Then try Admin Access again."
+                    _statusMessage.value = "Admin access was denied. Verify your cloud account email first, and make sure it is the approved owner email gayan86000@gmail.com. Then try Admin Access again."
                 } else _statusMessage.value = "Admin access check failed: " + (it.message ?: "Please try again.")
             }
             _isCloudBusy.value = false
