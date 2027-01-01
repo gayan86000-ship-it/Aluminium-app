@@ -16,13 +16,24 @@ export class RegisterDto {
   businessName!: string;
 }
 
+export class VerifyEmailOtpDto {
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+
+  @IsString()
+  @MinLength(6)
+  @MaxLength(6)
+  code!: string;
+}
+
 export class LoginDto {
   @IsEmail()
   @MaxLength(254)
   email!: string;
 
   @IsString()
-  @MinLength(12)
+  @MinLength(6)
   @MaxLength(128)
   password!: string;
 }
