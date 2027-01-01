@@ -137,20 +137,23 @@ async function subscriptionRow(db, userId, now) {
     "INSERT OR IGNORE INTO app_subscriptions (user_id,plan,status,trial_used,updated_at_ms) VALUES (?,'free','free',0,?)"
   ).bind(userId, now).run();
   return db.prepare(
-    "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions WHERE user_id=?"
+    "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions WHERE user_id=?"
   ).bind(userId).first();
 }
 
 function snapshot(row, now) {
   const trialActive = row.status === "trial" && row.plan === "premium" &&
     Number.isFinite(Number(row.trial_ends_at_ms)) && now < Number(row.trial_ends_at_ms);
-  const paidActive = row.status === "active" && row.plan === "premium";
-  const expired = row.status === "trial" && !trialActive;
+  const paidUntil = row.premium_until_ms == null ? null : Number(row.premium_until_ms);
+  const paidActive = row.status === "active" && row.plan === "premium" && Number.isFinite(paidUntil) && now < paidUntil;
+  const paidExpired = row.status === "active" && row.plan === "premium" && paidUntil != null && now >= paidUntil;
+  const expired = (row.status === "trial" && !trialActive) || paidExpired;
   return {
     plan: trialActive || paidActive ? "premium" : "free",
     status: expired ? "expired" : row.status,
     trialStartedAtMillis: row.trial_started_at_ms == null ? null : Number(row.trial_started_at_ms),
     trialEndsAtMillis: row.trial_ends_at_ms == null ? null : Number(row.trial_ends_at_ms),
+    premiumUntilMillis: paidUntil,
     trialAvailable: Number(row.trial_used) === 0,
     serverTimeMillis: now,
     serverVerified: true
@@ -710,6 +713,11 @@ export default {
       if (path === "/subscription" && request.method === "GET") {
         const now = Date.now();
         const row = await subscriptionRow(env.DB, session.user_id, now);
+        if (row.status === "active" && row.plan === "premium" && row.premium_until_ms != null && now >= Number(row.premium_until_ms)) {
+          await env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='expired',updated_at_ms=? WHERE user_id=? AND status='active' AND premium_until_ms<=?")
+            .bind(now, session.user_id, now).run();
+          row.plan = "free"; row.status = "expired"; row.updated_at_ms = now;
+        }
         return json({ ok: true, subscription: snapshot(row, now) });
       }
 
@@ -801,8 +809,8 @@ export default {
               .bind(session.user_id, note, now, requestId),
             env.DB.prepare("INSERT OR IGNORE INTO app_subscriptions(user_id,plan,status,trial_used,updated_at_ms) SELECT user_id,'premium','active',1,? FROM payment_requests WHERE id=? AND status='approved'")
               .bind(now, requestId),
-            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
-              .bind(now, requestId)
+            env.DB.prepare("UPDATE app_subscriptions SET plan='premium',status='active',trial_used=1,premium_until_ms=? + CASE (SELECT billing_period FROM payment_requests WHERE id=? AND status='approved') WHEN 'annual' THEN 31536000000 ELSE 2592000000 END,updated_at_ms=? WHERE user_id=(SELECT user_id FROM payment_requests WHERE id=? AND status='approved')")
+              .bind(now, requestId, now, requestId)
           ]);
           const reviewed = await env.DB.prepare("SELECT status FROM payment_requests WHERE id=?").bind(requestId).first();
           if (reviewed?.status !== "approved") return json({ ok: false, error: "Payment approval could not be completed." }, 409);
@@ -942,6 +950,10 @@ export default {
   },
 
   async scheduled(controller, env, context) {
-    context.waitUntil(sendDailyEmailBackups(env));
+    context.waitUntil(Promise.all([
+      sendDailyEmailBackups(env),
+      env.DB.prepare("UPDATE app_subscriptions SET plan='free',status='expired',updated_at_ms=? WHERE plan='premium' AND status='active' AND premium_until_ms IS NOT NULL AND premium_until_ms<=?")
+        .bind(Date.now(), Date.now()).run()
+    ]));
   }
 };
