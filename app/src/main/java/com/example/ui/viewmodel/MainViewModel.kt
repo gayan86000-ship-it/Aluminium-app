@@ -910,6 +910,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun regenerateCustomerPremiumCode(userId: String) {
+        viewModelScope.launch {
+            val token = cloudSessionStore.readToken()
+            if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
+            _isCloudBusy.value = true
+            runCatching { container.syncGateway.regenerateAdminPremiumCode(preferences.value.backendBaseUrl, token, userId) }
+                .onSuccess { code ->
+                    _statusMessage.value = "New Premium code generated: " + code
+                    loadOwnerAdminPanel()
+                }
+                .onFailure { _statusMessage.value = "Could not generate Premium code: " + (it.message ?: "Please try again.") }
+            _isCloudBusy.value = false
+        }
+    }
+
     fun resetCustomerTrial(userId: String) {
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
