@@ -27,10 +27,11 @@ API health: `GET http://localhost:3001/api/v1/health`.
 - `POST /api/v1/auth/resend-verification`: request another OTP (delivery is rate-limited).
 - `POST /api/v1/auth/login`: verifies password and email; returns an access token or an MFA challenge.
 - `POST /api/v1/auth/verify-mfa`: finish sign-in with a six-digit authenticator code.
+- `POST /api/v1/auth/refresh` rotates a one-use 30-day refresh token; `POST /api/v1/auth/logout` revokes the supplied refresh session. The Android client stores refresh tokens using Android Keystore AES-GCM.
 - Authenticated `POST /api/v1/auth/mfa/setup`, `mfa/confirm`, and `mfa/disable`: enroll, verify and disable TOTP MFA.
 - Authenticated `GET /api/v1/business/profile` requires both a bearer access token and an `x-business-id` for a business the user belongs to.
 
-Passwords are hashed using Node.js scrypt with a per-password random salt. Email OTP values are HMAC-hashed in PostgreSQL, expire after ten minutes, and are limited to five verification attempts. TOTP secrets are encrypted at rest using AES-256-GCM. Access tokens use HS256 and expire after fifteen minutes. Authentication endpoints have per-route throttling.
+Passwords are hashed using Node.js scrypt with a per-password random salt. Email OTP values are HMAC-hashed in PostgreSQL, expire after ten minutes, and are limited to five verification attempts. TOTP secrets are encrypted at rest using AES-256-GCM. Access tokens use HS256 and expire after fifteen minutes. Refresh tokens are opaque, HMAC-hashed in PostgreSQL, rotated on use, and revocable on logout. Authentication endpoints have per-route throttling. Helmet security headers are enabled.
 
 ## Validation
 
