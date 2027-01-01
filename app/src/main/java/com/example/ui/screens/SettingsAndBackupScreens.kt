@@ -123,6 +123,7 @@ fun SettingsScreen(
     onRequestEmailVerification: (String) -> Unit,
     onVerifyEmail: (String) -> Unit,
     onLoadAdminPanel: () -> Unit,
+    onOpenOwnerAdminDashboard: () -> Unit,
     onSetCustomerPremium: (String, Boolean) -> Unit,
     subscriptionSnapshot: SubscriptionSnapshot?,
     isSubscriptionBusy: Boolean,
@@ -1053,6 +1054,11 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Check Owner Admin Access") }
                         if (isOwnerAdmin) {
+                            Button(
+                                onClick = onOpenOwnerAdminDashboard,
+                                enabled = !isCloudBusy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Open Owner Admin Dashboard") }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
