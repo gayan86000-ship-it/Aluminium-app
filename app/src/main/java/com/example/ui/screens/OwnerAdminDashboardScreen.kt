@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -95,7 +96,7 @@ fun OwnerAdminDashboardScreen(
                 MetricCard(localizedUiText("Active Premium"), data.activePremium.toString(), Modifier.weight(1f))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             adminSections.forEach { section ->
                 FilterChip(selected = selectedSection == section, onClick = { selectedSection = section }, label = { Text(localizedUiText(section)) })
             }
@@ -118,7 +119,7 @@ fun OwnerAdminDashboardScreen(
                             Text(localizedUiText(if (account.emailVerified) "Email verified" else "Email not verified"))
                             Text("${localizedUiText("Account ID")}: ${account.id}", style = MaterialTheme.typography.bodySmall)
                             Text("${localizedUiText("Premium Code")}: ${account.premiumCode ?: localizedUiText("Not generated")}", fontWeight = FontWeight.SemiBold)
-                            Text("${localizedUiText("Plan")}: ${account.plan.uppercase()} • ${account.status.uppercase()}")
+                            Text("${localizedUiText("Plan")}: ${account.plan.uppercase()} • ${localizedUiText(account.status.replaceFirstChar { it.uppercase() })}")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { onSetCustomerPremium(account.id, true) }, enabled = !isBusy && account.status != "active") { Text(localizedUiText("Activate Premium")) }
                                 OutlinedButton(onClick = { onSetCustomerPremium(account.id, false) }, enabled = !isBusy && account.status != "free") { Text(localizedUiText("Set Free")) }
