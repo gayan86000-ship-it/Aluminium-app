@@ -58,6 +58,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -173,6 +175,7 @@ fun SettingsScreen(
     var paymentPayerName by remember { mutableStateOf("") }
     var paymentTransferReference by remember { mutableStateOf("") }
     var paymentDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }
+    var selectedSettingsTab by remember { mutableStateOf(0) }
     var showAdminAuditEvents by remember { mutableStateOf(false) }
     var showOwnerAdminControls by remember { mutableStateOf(false) }
     var showAdvancedCloudSettings by remember { mutableStateOf(false) }
@@ -269,13 +272,21 @@ fun SettingsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier
+    Column(modifier = modifier.fillMaxSize()) {
+        val settingsTabs = listOf("Business", "Preferences", "Security", "Cloud & Admin")
+        ScrollableTabRow(selectedTabIndex = selectedSettingsTab) {
+            settingsTabs.forEachIndexed { index, label ->
+                Tab(selected = selectedSettingsTab == index, onClick = { selectedSettingsTab = index }, text = { Text(label) })
+            }
+        }
+        LazyColumn(
+        modifier = Modifier.fillMaxSize()
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (selectedSettingsTab == 1) {
         item {
             Text("Settings & Administration", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Manage permanent business details, logo, security, and backups", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -303,7 +314,9 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
+        if (selectedSettingsTab == 0) {
         item {
             val access = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it) }
             val planLabel = when {
@@ -451,7 +464,9 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
+        if (selectedSettingsTab == 1) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -472,9 +487,11 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
 
         // Business-scoped visual customization for each document family
+        if (selectedSettingsTab == 1) {
         item {
             val si = preferences.appLanguage == "si"
             val ta = preferences.appLanguage == "ta"
@@ -642,8 +659,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Logo Section
+        if (selectedSettingsTab == 0) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -681,8 +700,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Business Profile
+        if (selectedSettingsTab == 0) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -814,8 +835,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Theme Selection
+        if (selectedSettingsTab == 1) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -836,8 +859,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Security & Backup
+        if (selectedSettingsTab == 2) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -882,8 +907,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Verified Cloudflare account sync and scheduled email backup
+        if (selectedSettingsTab == 3) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1153,8 +1180,10 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // App update checker (release APKs are published by the GitHub Actions workflow)
+        if (selectedSettingsTab == 1) {
         item {
             var updateMessage by remember { mutableStateOf("Check for the newest BizFlow ERP version.") }
             var checkingUpdate by remember { mutableStateOf(false) }
@@ -1289,11 +1318,15 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // Legal documents required for app-store transparency
+        if (selectedSettingsTab == 1) {
         item { LegalDocumentsSection(preferences.appLanguage) }
+        }
 
         // About Application
+        if (selectedSettingsTab == 1) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1312,6 +1345,7 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
+        }
     }
 
     if (showPinDialog) {
@@ -1322,6 +1356,7 @@ fun SettingsScreen(
                 showPinDialog = false
             }
         )
+    }
     }
 }
 
