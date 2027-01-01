@@ -735,6 +735,7 @@ fun AppNavigation(
                                 onRequestEmailVerification = mainViewModel::requestCloudEmailVerification,
                                 onVerifyEmail = mainViewModel::verifyCloudEmail,
                                 onLoadAdminPanel = mainViewModel::loadOwnerAdminPanel,
+                                onOpenOwnerAdminDashboard = { navController.navigate(Routes.OWNER_ADMIN) },
                                 onSetCustomerPremium = mainViewModel::setCustomerPremium,
                                 subscriptionSnapshot = subscriptionSnapshot,
                                 isSubscriptionBusy = isSubscriptionBusy,
