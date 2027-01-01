@@ -89,6 +89,8 @@ export class AuthService {
     if (!apiKey || !from) {
       throw new ServiceUnavailableException('Email verification delivery is not configured.');
     }
+    const existingOtp = await this.prisma.emailOtp.findUnique({ where: { userId }, select: { createdAt: true } });
+    if (existingOtp && Date.now() - existingOtp.createdAt.getTime() < 60_000) return;
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
     await this.prisma.emailOtp.upsert({
       where: { userId },
