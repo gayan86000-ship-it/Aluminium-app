@@ -59,3 +59,10 @@ export class MfaChallengeDto extends MfaCodeDto {
   @MaxLength(4096)
   mfaToken!: string;
 }
+
+export class RefreshTokenDto {
+  @IsString()
+  @MinLength(32)
+  @MaxLength(256)
+  refreshToken!: string;
+}
