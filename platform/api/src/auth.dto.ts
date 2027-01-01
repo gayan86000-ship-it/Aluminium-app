@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsString, MinLength, MaxLength, Matches } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -24,6 +24,7 @@ export class VerifyEmailOtpDto {
   @IsString()
   @MinLength(6)
   @MaxLength(6)
+  @Matches(/^\\d{6}$/)
   code!: string;
 }
 
