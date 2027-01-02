@@ -15,7 +15,7 @@ Last evidence review: 2027-01-02. This document describes the deployed BizFlow P
 
 Only `gayan86000@gmail.com` is the BizFlow Owner Admin email. The Worker checks the authenticated session's database account email and `email_verified_at_ms`; client-side roles and usernames are not trusted.
 
-**Current blocker:** the Production D1 read-only audit found one existing cloud account, but zero accounts with an email address and zero accounts with a verified email. Therefore Owner Admin access is not yet provisioned, even though the Worker endpoints are deployed. The existing account must be linked to the BizFlow Owner email and complete the email OTP flow before Owner Admin access can succeed. Do not bypass email verification or change the account identity directly in SQL.
+**Current blocker:** the latest read-only Production D1 audit found two temporary `prod-ci-*` accounts, two sessions and two synthetic backup records, but zero accounts with an email address and zero verified Owner Admin accounts. These are CI test artifacts, not a real owner account. Do not link either test account to the Owner email. The Owner Admin must register a real BizFlow account using the designated email and complete email OTP verification before Owner Admin access can succeed. The two test accounts remain pending explicit cleanup approval; no Production rows were deleted. Do not bypass email verification or change account identity directly in SQL.
 
 ## Production schema blocker
 
