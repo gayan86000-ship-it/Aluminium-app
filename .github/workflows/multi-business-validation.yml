@@ -129,37 +129,51 @@ jobs:
 
           const username = "prod-ci-" + process.env.PRODUCTION_TEST_RUN_ID + "-" + process.env.PRODUCTION_TEST_ATTEMPT;
           const password = randomBytes(24).toString("hex");
-          const registered = await fetch(base + "/register", {
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({username,password})
-          });
-          assert.equal(registered.status, 200, "production account registration must succeed");
-          const account = await registered.json();
-          assert.ok(account.token);
-          const auth = {"Authorization":"Bearer "+account.token,"Content-Type":"application/json"};
+          let auth = null;
+          let deletionConfirmed = false;
+          try {
+            const registered = await fetch(base + "/register", {
+              method:"POST",
+              headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({username,password})
+            });
+            assert.equal(registered.status, 200, "production account registration must succeed");
+            const account = await registered.json();
+            assert.ok(account.token);
+            auth = {"Authorization":"Bearer "+account.token,"Content-Type":"application/json"};
 
-          const backup = { appIdentifier:"BizFlowERPBackup", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
-          const saved = await fetch(base + "/data", {
-            method:"PUT", headers:auth, body:JSON.stringify({data:{androidAppBackup:backup}})
-          });
-          assert.equal(saved.status, 200, "production cloud backup write must succeed");
-          const loaded = await fetch(base + "/data", {headers:auth});
-          assert.equal(loaded.status, 200);
-          const loadedBody = await loaded.json();
-          assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowERPBackup");
+            const backup = { appIdentifier:"BizFlowERPBackup", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
+            const saved = await fetch(base + "/data", {
+              method:"PUT", headers:auth, body:JSON.stringify({data:{androidAppBackup:backup}})
+            });
+            assert.equal(saved.status, 200, "production cloud backup write must succeed");
+            const loaded = await fetch(base + "/data", {headers:auth});
+            assert.equal(loaded.status, 200);
+            const loadedBody = await loaded.json();
+            assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowERPBackup");
 
-          const tracker = await fetch(base + "/owner/tracker/tasks", {headers:auth});
-          assert.equal(tracker.status, 403, "production tracker routes must reject non-owner accounts");
+            const tracker = await fetch(base + "/owner/tracker/tasks", {headers:auth});
+            assert.equal(tracker.status, 403, "production tracker routes must reject non-owner accounts");
 
-          const deleted = await fetch(base + "/account/delete", {
-            method:"POST", headers:auth, body:JSON.stringify({password})
-          });
-          assert.equal(deleted.status, 200, "production cloud account deletion must succeed");
-          assert.equal((await deleted.json()).cloudDataDeleted, true);
-          const staleSession = await fetch(base + "/data", {headers:auth});
-          assert.equal(staleSession.status, 401, "deletion must revoke the production session");
-          console.log("Production BizFlow health, registration, backup, tenant-bound data read, tracker isolation and account deletion passed.");
+            const deleted = await fetch(base + "/account/delete", {
+              method:"POST", headers:auth, body:JSON.stringify({password})
+            });
+            assert.equal(deleted.status, 200, "production cloud account deletion must succeed");
+            assert.equal((await deleted.json()).cloudDataDeleted, true);
+            deletionConfirmed = true;
+            const staleSession = await fetch(base + "/data", {headers:auth});
+            assert.equal(staleSession.status, 401, "deletion must revoke the production session");
+            console.log("Production BizFlow health, registration, backup, tenant-bound data read, tracker isolation and account deletion passed.");
+          } finally {
+            if (auth && !deletionConfirmed) {
+              const cleanup = await fetch(base + "/account/delete", {
+                method:"POST", headers:auth, body:JSON.stringify({password})
+              }).catch(() => null);
+              if (!cleanup || !cleanup.ok) {
+                console.error("WARNING: production CI smoke-test account cleanup did not complete; manual cleanup is required for " + username);
+              }
+            }
+          }
           NODE
       - uses: actions/setup-java@v4
         with:
