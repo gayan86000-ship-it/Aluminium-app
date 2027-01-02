@@ -1137,7 +1137,7 @@ fun SettingsScreen(
                             Text("Email Saved Cloud Copy")
                         }
                         if (cloudConnected) {
-                        if (preferences.backendBaseUrl.contains("bizflow-erp", ignoreCase = true)) {
+                        if (BuildConfig.BIZFLOW_EDITION && preferences.backendBaseUrl.contains("bizflow-erp", ignoreCase = true)) {
                             TextButton(
                                 onClick = { showDeleteCloudAccountDialog = true },
                                 enabled = !isCloudBusy
