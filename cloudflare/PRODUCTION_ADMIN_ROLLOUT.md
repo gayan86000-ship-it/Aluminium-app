@@ -51,7 +51,7 @@ It rebuilds the legacy payment table while preserving existing payment IDs, amou
 
 ## Email status
 
-The Worker source supports Resend email delivery for account verification, recovery and saved cloud backups. Cloudflare settings contain the required secret/variable names, but configuration presence is not proof of delivery. No successful end-to-end OTP or backup-email receipt was verified in this audit. Do not mark email delivery complete until a controlled test message is received at the intended verified mailbox.
+The Production Worker has `RESEND_API_KEY` configured and `BIZFLOW_EMAIL_FROM` set to `BizFlow ERP <onboarding@resend.dev>`. Resend documents that this shared sender can deliver only to the Resend account owner's email address; it is not suitable for arbitrary customer email addresses. A verified sending domain or a different provider/sender integration is required for customer OTP, recovery and backup emails. No successful end-to-end OTP or backup-email receipt was verified in this audit. Do not mark email delivery complete until a controlled message is received at the intended mailbox.
 
 ## Safe next steps
 
