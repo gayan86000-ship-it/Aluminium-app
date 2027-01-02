@@ -108,6 +108,7 @@ fun SettingsScreen(
     activeBusinessId: Int,
     onSwitchBusiness: (Int) -> Unit,
     onCreateBusiness: (String, String, String, String, String) -> Unit,
+    onDeleteBusiness: (Int) -> Unit,
     preferences: AppPreferencesState,
     syncReport: SyncStatusReport?,
     isCheckingSync: Boolean,
@@ -184,11 +185,35 @@ fun SettingsScreen(
     var showLogoutCloudDialog by remember { mutableStateOf(false) }
     var deleteCloudPassword by remember { mutableStateOf("") }
     var showCreateBusinessDialog by remember { mutableStateOf(false) }
+    var businessToDelete by remember { mutableStateOf<BusinessProfileEntity?>(null) }
     var newBusinessName by remember { mutableStateOf("") }
     var newBusinessPhone by remember { mutableStateOf("") }
     var newBusinessWhatsapp by remember { mutableStateOf("") }
     var newBusinessEmail by remember { mutableStateOf("") }
     var newBusinessAddress by remember { mutableStateOf("") }
+
+    businessToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { businessToDelete = null },
+            title = { Text("Delete ${target.businessName}?") },
+            text = {
+                Text(
+                    "This permanently deletes this business profile and its invoices, quotations, customers, finance, stock, payroll, projects, bank records and related local data. Other businesses will remain unchanged. Alawala Aluminium cannot be deleted. This action cannot be undone."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onDeleteBusiness(target.id)
+                    businessToDelete = null
+                }) {
+                    Text("Delete this business")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { businessToDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     if (showDeleteCloudAccountDialog) {
         AlertDialog(
@@ -486,7 +511,28 @@ fun SettingsScreen(
                     Text("Business Management", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Select which business you are currently managing.", style = MaterialTheme.typography.bodySmall)
                     businesses.forEach { business ->
-                        FilterChip(selected = business.id == activeBusinessId, onClick = { onSwitchBusiness(business.id) }, label = { Text(business.businessName) }, modifier = Modifier.fillMaxWidth())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = business.id == activeBusinessId,
+                                onClick = { onSwitchBusiness(business.id) },
+                                label = { Text(business.businessName) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (business.id != 1) {
+                                OutlinedButton(
+                                    onClick = { businessToDelete = business },
+                                    modifier = Modifier.testTag("delete_business_${business.id}")
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Delete")
+                                }
+                            }
+                        }
                     }
                     if (canCreateBusiness) {
                         Button(onClick = { showCreateBusinessDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Add New Business") }
@@ -1087,6 +1133,13 @@ fun SettingsScreen(
                                 onClick = { showDeleteCloudAccountDialog = true },
                                 enabled = !isCloudBusy
                             ) { Text("Delete BizFlow Cloud Account & Data") }
+                        }
+                        OutlinedButton(
+                            onClick = { showLogoutCloudDialog = true },
+                            enabled = !isCloudBusy,
+                            modifier = Modifier.fillMaxWidth().testTag("app_logout_btn")
+                        ) {
+                            Text(localizedUiText("Log out of App"))
                         }
                     }
                     Text(
