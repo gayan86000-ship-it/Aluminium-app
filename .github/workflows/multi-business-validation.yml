@@ -258,6 +258,8 @@ jobs:
       - name: Upload validation APK
         uses: actions/upload-artifact@v4
         with:
-          name: multi-business-validation-apk
-          path: app/build/outputs/apk/bizflow/debug/*.apk
+          name: multi-business-validation-apks
+          path: |
+            app/build/outputs/apk/bizflow/debug/*.apk
+            app/build/outputs/apk/alawala/debug/*.apk
           retention-days: 7
