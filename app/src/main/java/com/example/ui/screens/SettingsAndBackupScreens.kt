@@ -983,8 +983,10 @@ fun SettingsScreen(
                         Text(localizedUiText(if (BuildConfig.BIZFLOW_EDITION) "BizFlow Cloud Backup & Sync" else "Alawala Cloud Backup & Sync"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        if (cloudConnected) "Connected to your $appDisplayName cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
-                        else "Connect using the same username and password you use for the $appDisplayName cloud backup account.",
+                        localizedUiText(
+                            if (cloudConnected) "Connected to your $appDisplayName cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
+                            else "Connect using the same username and password you use for the $appDisplayName cloud backup account."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1076,7 +1078,7 @@ fun SettingsScreen(
                                 enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Connect Cloud Account") }
-                            if (BuildConfig.BIZFLOW_EDITION) TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") } else Text(localizedUiText("Use an existing Alawala cloud account."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (BuildConfig.BIZFLOW_EDITION) TextButton(onClick = { createCloudAccount = true }) { Text(localizedUiText("New to BizFlow? Create an account")) } else Text(localizedUiText("Use an existing Alawala cloud account."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         Text(localizedUiText("Connected account: ") + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
@@ -1150,7 +1152,7 @@ fun SettingsScreen(
                         }
                     }
                     Text(
-                        "Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore.",
+                        localizedUiText("Daily email backups are scheduled on the cloud server. Press Sync Now before emailing to include this phone's latest data. Downloading cloud data never overwrites this phone until you confirm Restore."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1315,7 +1317,7 @@ fun SettingsScreen(
                     }
                     Text("$appDisplayName • Business Management", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Offline-first native Android solution for invoices, quotations, PDF & WhatsApp JPG sharing, customer directories, employee attendance, monetary OT, advances, monthly payroll, expenses, and verified backups.",
+                        localizedUiText("Offline-first native Android solution for invoices, quotations, PDF & WhatsApp JPG sharing, customer directories, employee attendance, monetary OT, advances, monthly payroll, expenses, and verified backups."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
