@@ -149,6 +149,10 @@ fun SettingsScreen(
     onOpenBackupRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val appDisplayName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"
+    val supportEmail = if (BuildConfig.BIZFLOW_EDITION) "gayan86000@gmail.com" else "gayan75000@gmail.com"
+    val updateAssetName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP.apk" else "Alawala-Aluminium.apk"
+    val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else "Alawala-Aluminium-update.apk"
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
@@ -264,7 +268,7 @@ fun SettingsScreen(
     if (showLogoutCloudDialog) {
         AlertDialog(
             onDismissRequest = { if (!isCloudBusy) showLogoutCloudDialog = false },
-            title = { Text(localizedUiText("Log out of BizFlow?")) },
+            title = { Text(localizedUiText("Log out of cloud account?")) },
             text = { Text(localizedUiText("This will end your cloud account session on this phone. Your local business records and cloud account will not be deleted.")) },
             confirmButton = {
                 Button(onClick = {
@@ -312,7 +316,7 @@ fun SettingsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        val settingsTabs = listOf("Business", "Preferences", "Security", "Cloud & Admin")
+        val settingsTabs = listOf("Business", "Preferences", "Security", if (BuildConfig.BIZFLOW_EDITION) "Cloud & Admin" else "Cloud & Backup")
         ScrollableTabRow(selectedTabIndex = selectedSettingsTab) {
             settingsTabs.forEachIndexed { index, label ->
                 Tab(selected = selectedSettingsTab == index, onClick = { selectedSettingsTab = index }, text = { Text(label) })
@@ -355,7 +359,7 @@ fun SettingsScreen(
         }
         }
 
-        if (selectedSettingsTab == 0) {
+        if (selectedSettingsTab == 0 && BuildConfig.BIZFLOW_EDITION) {
         item {
             val access = subscriptionSnapshot?.let { SubscriptionEntitlements.resolve(it) }
             val planLabel = when {
@@ -433,7 +437,7 @@ fun SettingsScreen(
                             }
                         }
                     } else if (cloudConnected) {
-                        Text("Subscription and payment requests are not available on the legacy Alawala API.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Subscription and payment requests are not available on this cloud service.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Current plan", style = MaterialTheme.typography.bodyMedium)
@@ -446,7 +450,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.backendBaseUrl, subscriptionSnapshot) -> Text(
-                            "This existing Alawala cloud service does not support BizFlow subscriptions yet. Your current cloud data and features remain available; subscription and trial controls are unavailable for this server.",
+                            "This cloud service does not support BizFlow subscriptions yet. Your current cloud data and features remain available; subscription and trial controls are unavailable for this server.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -976,7 +980,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CloudSync, contentDescription = null, tint = TealSecondary)
-                        Text("Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(if (BuildConfig.BIZFLOW_EDITION) "BizFlow Cloud Backup & Sync" else "Alawala Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         if (cloudConnected) "Connected to your Alawala cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
@@ -1049,7 +1053,7 @@ fun SettingsScreen(
                             Text("Use a username with 4-32 letters or numbers. Keep your password safe; it protects your cloud backup.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (!canRegisterCloudAccount) {
                                 Text(
-                                    "Online sign-up requires the official BizFlow API. Check the server URL in Settings or connect an existing cloud account.",
+                                    if (BuildConfig.BIZFLOW_EDITION) "Online sign-up requires the official BizFlow API. Check the server URL in Settings or connect an existing cloud account." else "New cloud account registration is not available for this Alawala service. Connect an existing account.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
@@ -1062,7 +1066,7 @@ fun SettingsScreen(
                                 },
                                 enabled = canRegisterCloudAccount && !isCloudBusy && cloudUsername.matches(Regex("[A-Za-z0-9_.-]{4,32}")) && cloudPassword.length >= 12 && cloudPassword == cloudConfirmPassword,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("Create BizFlow Account") }
+                            ) { Text("Create $appDisplayName Account") }
                             TextButton(onClick = { createCloudAccount = false; cloudPassword = ""; cloudConfirmPassword = "" }) {
                                 Text("I already have an account — Log in")
                             }
@@ -1072,10 +1076,11 @@ fun SettingsScreen(
                                 enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Connect Cloud Account") }
-                            TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") }
+                            if (BuildConfig.BIZFLOW_EDITION) TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") } else Text("Use an existing Alawala cloud account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         Text(localizedUiText("Connected account: ") + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
+                        if (BuildConfig.BIZFLOW_EDITION) {
                         HorizontalDivider()
                         Text(localizedUiText("Verify account email"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
@@ -1119,6 +1124,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(localizedUiText("Open Owner Admin Dashboard")) }
                         }
+                        }
                         Button(onClick = onCloudUpload, enabled = !isCloudBusy, modifier = Modifier.fillMaxWidth()) {
                             Text("Sync Now — Upload Phone Data")
                         }
@@ -1156,7 +1162,7 @@ fun SettingsScreen(
         // App update checker (release APKs are published by the GitHub Actions workflow)
         if (selectedSettingsTab == 1) {
         item {
-            var updateMessage by remember { mutableStateOf("Check for the newest BizFlow ERP version.") }
+            var updateMessage by remember { mutableStateOf("Check for the newest $appDisplayName version.") }
             var checkingUpdate by remember { mutableStateOf(false) }
             var downloadStarted by remember { mutableStateOf(false) }
             val updateScope = rememberCoroutineScope()
@@ -1241,7 +1247,7 @@ fun SettingsScreen(
                                                                             }
                                                                             context.startActivity(installIntent)
                                                                         }.onFailure {
-                                                                            updateMessage = "Download complete. Tap the ${if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"} download notification to install."
+                                                                            updateMessage = "Download complete. Tap the $appDisplayName download notification to install."
                                                                         }
                                                                     } else {
                                                                         updateMessage = "Download finished, but the APK could not be opened. Tap its download notification."
