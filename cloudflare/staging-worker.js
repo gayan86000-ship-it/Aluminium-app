@@ -984,7 +984,12 @@ export default {
 
       if (path === "/data" && request.method === "PUT") {
         const body = await request.json();
-        if (!body.data || typeof body.data !== "object") return json({ ok: false, error: "Invalid data payload." }, 400);
+        if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) return json({ ok: false, error: "Invalid data payload." }, 400);
+        const hasBackupPayload = Object.prototype.hasOwnProperty.call(body.data, "androidAppBackup") ||
+          Object.prototype.hasOwnProperty.call(body.data, "appIdentifier");
+        if (hasBackupPayload && !extractAndroidBackupJson(JSON.stringify(body.data))) {
+          return json({ ok: false, error: "This backup does not belong to the BizFlow app edition or is invalid." }, 400);
+        }
         const raw = JSON.stringify(body.data);
         if (raw.length > 4500000) return json({ ok: false, error: "Data is too large." }, 413);
         await env.DB.prepare(
