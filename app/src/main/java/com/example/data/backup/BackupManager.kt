@@ -3,6 +3,7 @@ package com.example.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import com.example.BuildConfig
 import com.example.data.local.AlawalaDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.local.AttendanceEntity
@@ -65,15 +66,21 @@ data class BackupVerificationResult(
 class BackupManager(
     private val context: Context,
     private val db: AlawalaDatabase,
-    private val preferences: PreferencesManager
+    private val preferences: PreferencesManager,
+    private val appIdentifier: String = if (BuildConfig.BIZFLOW_EDITION) "BizFlowERPBackup" else "AlawalaAluminiumBackup",
+    private val defaultBusinessProfile: BusinessProfileEntity = if (BuildConfig.BIZFLOW_EDITION) {
+        BusinessProfileEntity(
+            businessName = "My Business", phone = "", whatsapp = "", email = "",
+            registrationNumber = "", address = "", services = "", currencyCode = "LKR"
+        )
+    } else BusinessProfileEntity()
 ) {
     companion object {
         private const val FORMAT_VERSION = 6
-        private const val APP_IDENTIFIER = "AlawalaAluminiumBackup"
     }
 
     suspend fun createBackupJsonString(): String = withContext(Dispatchers.IO) {
-        val profiles = db.businessProfileDao().getAllProfiles().ifEmpty { listOf(BusinessProfileEntity()) }
+        val profiles = db.businessProfileDao().getAllProfiles().ifEmpty { listOf(defaultBusinessProfile) }
         val profile = profiles.firstOrNull { it.id == 1 } ?: profiles.first()
         val customers = db.customerDao().getAllCustomers()
         val invoices = db.invoiceDao().getAllInvoices()
@@ -107,7 +114,7 @@ class BackupManager(
         val assets = ops.getAssets()
 
         val root = JSONObject().apply {
-            put("appIdentifier", APP_IDENTIFIER)
+            put("appIdentifier", appIdentifier)
             put("formatVersion", FORMAT_VERSION)
             put("exportedAt", System.currentTimeMillis())
             put("activeBusinessId", preferences.preferencesFlow.first().activeBusinessId)
@@ -537,10 +544,10 @@ class BackupManager(
     fun verifyBackupJson(jsonString: String): BackupVerificationResult {
         return try {
             val root = JSONObject(jsonString)
-            if (root.optString("appIdentifier") != APP_IDENTIFIER) {
+            if (root.optString("appIdentifier") != appIdentifier) {
                 return BackupVerificationResult(
                     isValid = false,
-                    errorMessage = "Invalid backup format: not an Alawala Aluminium backup file."
+                    errorMessage = "Invalid backup format: this file does not belong to this app edition."
                 )
             }
             val version = root.optInt("formatVersion", -1)
@@ -554,7 +561,7 @@ class BackupManager(
             BackupVerificationResult(
                 isValid = true,
                 exportedAtMillis = root.optLong("exportedAt", 0L),
-                businessName = profileObj.optString("businessName", "Alawala Aluminium"),
+                businessName = profileObj.optString("businessName", defaultBusinessProfile.businessName),
                 customerCount = root.getJSONArray("customers").length(),
                 invoiceCount = root.getJSONArray("invoices").length(),
                 quotationCount = root.getJSONArray("quotations").length(),
@@ -585,11 +592,11 @@ class BackupManager(
                 val p = root.getJSONObject("businessProfile")
                 val profile = BusinessProfileEntity(
                     id = 1,
-                    businessName = p.optString("businessName", "Alawala Aluminium"),
-                    phone = p.optString("phone", "0776558451"),
-                    whatsapp = p.optString("whatsapp", "0776558451"),
-                    email = p.optString("email", "gayan75000@gmail.com"),
-                    registrationNumber = p.optString("registrationNumber", "W/ATH/9663"),
+                    businessName = p.optString("businessName", defaultBusinessProfile.businessName),
+                    phone = p.optString("phone", defaultBusinessProfile.phone),
+                    whatsapp = p.optString("whatsapp", defaultBusinessProfile.whatsapp),
+                    email = p.optString("email", defaultBusinessProfile.email),
+                    registrationNumber = p.optString("registrationNumber", defaultBusinessProfile.registrationNumber),
                     address = p.optString("address", ""),
                     services = p.optString("services", ""),
                     currencyCode = p.optString("currencyCode", "LKR"),
