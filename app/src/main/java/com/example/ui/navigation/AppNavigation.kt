@@ -163,7 +163,7 @@ private data class BottomNavTab(
 private fun tabIconTint(route: String): Color = when (route) {
     Routes.DASHBOARD -> Color(0xFF0A6ED1)
     Routes.DOCUMENTS -> Color(0xFF0F828F)
-    Routes.CUSTOMERS -> Color(0xFF6D5BD0)
+    Routes.CUSTOMERS -> Color(0xFFB87900)
     Routes.FINANCE, Routes.ACCOUNTS_MENU, Routes.BANK_LEDGER -> Color(0xFF15803D)
     Routes.REPORTS, Routes.FINANCIAL_STATEMENTS -> Color(0xFFB87900)
     Routes.PAYROLL -> Color(0xFF2563EB)
