@@ -998,6 +998,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             // request so Logout also works promptly when the phone is offline.
             val token = runCatching { cloudSessionStore.readToken() }.getOrNull()
             runCatching { cloudSessionStore.clearToken() }
+            runCatching { cloudSessionStore.clearRefreshToken() }
             runCatching { prefs.setCloudUsername("") }
             _cloudConnected.value = false
             _subscriptionSnapshot.value = null
