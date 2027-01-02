@@ -1487,7 +1487,7 @@ fun BackupRestoreScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Restore From Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Select a ${if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"} JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation.",
+                            localizedUiText("Select a ${if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"} JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
