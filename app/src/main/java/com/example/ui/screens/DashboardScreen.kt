@@ -131,11 +131,10 @@ fun DashboardScreen(
                                 modifier = Modifier.size(42.dp)
                             )
                         } else {
-                            Icon(
-                                imageVector = Icons.Default.Work,
-                                contentDescription = "Alawala Aluminium",
-                                modifier = Modifier.size(42.dp),
-                                tint = NavyPrimary
+                            Image(
+                                painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
+                                contentDescription = "Alawala Aluminium logo",
+                                modifier = Modifier.size(42.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
