@@ -44,7 +44,7 @@ class AdminD1 {
         if (sql.startsWith("SELECT id,premium_code FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
         if (sql.startsWith("SELECT id FROM app_users WHERE id=?")) return db.users.get(args[0]) || null;
         if (sql.startsWith("SELECT id FROM app_users WHERE premium_code=?")) return [...db.users.values()].find(user => user.premium_code === args[0]) || null;
-        if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
+        if (sql.startsWith("SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions")) return db.subscriptions.get(args[0]) || null;
         throw new Error("Unexpected first SQL: " + sql);
       },
       async all() {
@@ -226,4 +226,32 @@ test("Non-owner cannot regenerate Premium codes", async () => {
   db = new AdminD1();
   const response = await call("/admin/users/" + CUSTOMER_ID + "/premium-code/regenerate", { method: "POST", token: "customer-token", body: {} });
   assert.equal(response.status, 403);
+});
+
+
+test("BizFlow production subscription expires paid Premium using server time", async () => {
+  db = new AdminD1();
+  db.subscriptions.set(CUSTOMER_ID, {
+    user_id: CUSTOMER_ID,
+    plan: "premium",
+    status: "active",
+    trial_used: 1,
+    trial_started_at_ms: null,
+    trial_ends_at_ms: null,
+    premium_until_ms: Date.now() - 1,
+    updated_at_ms: Date.now()
+  });
+  const expired = await call("/subscription", { token: "customer-token" });
+  assert.equal(expired.status, 200);
+  const expiredBody = await expired.json();
+  assert.equal(expiredBody.subscription.plan, "free");
+  assert.equal(expiredBody.subscription.status, "expired");
+  assert.equal(expiredBody.subscription.premiumUntilMillis, db.subscriptions.get(CUSTOMER_ID).premium_until_ms);
+
+  db.subscriptions.get(CUSTOMER_ID).premium_until_ms = Date.now() + 60_000;
+  const active = await call("/subscription", { token: "customer-token" });
+  assert.equal(active.status, 200);
+  const activeBody = await active.json();
+  assert.equal(activeBody.subscription.plan, "premium");
+  assert.equal(activeBody.subscription.status, "active");
 });
