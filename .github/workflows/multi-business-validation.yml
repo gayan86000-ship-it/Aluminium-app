@@ -15,6 +15,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Check Cloudflare Worker JavaScript syntax
@@ -218,11 +219,12 @@ jobs:
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Build debug APK (retry transient dependency/network failures)
+        timeout-minutes: 20
         shell: bash
         run: |
           for attempt in 1 2 3; do
             echo "Building debug APK (attempt $attempt of 3)"
-            if gradle --no-daemon --no-configuration-cache :app:assembleBizflowDebug :app:assembleAlawalaDebug; then
+            if gradle --no-daemon --no-configuration-cache --console=plain --stacktrace :app:assembleBizflowDebug :app:assembleAlawalaDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -233,6 +235,7 @@ jobs:
           done
           exit 1
       - name: Run unit tests (retry transient Maven/network failures)
+        timeout-minutes: 20
         shell: bash
         run: |
           for attempt in 1 2 3; do
