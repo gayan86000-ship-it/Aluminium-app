@@ -23,6 +23,7 @@ import com.example.data.sync.CustomerPaymentRequest
 import com.example.data.sync.TrackerTask
 import com.example.data.sync.TrackerSummary
 import com.example.data.sync.isOfficialBizFlowApi
+import com.example.data.sync.isOfficialAlawalaApi
 import com.example.data.subscription.SubscriptionSnapshot
 import com.example.data.subscription.SubscriptionEntitlements
 import com.example.ui.theme.ThemeMode
@@ -400,9 +401,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val previousUrl = preferences.value.backendBaseUrl.trimEnd('/')
             val nextUrl = url.trim().trimEnd('/')
-            if (BuildConfig.BIZFLOW_EDITION && nextUrl.isNotBlank() && !isOfficialBizFlowApi(nextUrl)) {
-                _statusMessage.value = "BizFlow accounts must use the isolated BizFlow API."
-                return@launch
+            if (nextUrl.isNotBlank()) {
+                val allowed = if (BuildConfig.BIZFLOW_EDITION) isOfficialBizFlowApi(nextUrl) else isOfficialAlawalaApi(nextUrl)
+                if (!allowed) {
+                    _statusMessage.value = if (BuildConfig.BIZFLOW_EDITION) {
+                        "BizFlow accounts must use the isolated BizFlow API."
+                    } else {
+                        "Alawala Aluminium accounts must use the isolated Alawala API."
+                    }
+                    return@launch
+                }
             }
             if (nextUrl.isNotBlank() && nextUrl != previousUrl) {
                 val token = cloudSessionStore.readToken()
