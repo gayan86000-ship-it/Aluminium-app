@@ -56,6 +56,7 @@ jobs:
 
           const dateMillis = Date.UTC(2026, 11, 30, 18, 30, 0);
           const backup = {
+            appIdentifier: "BizFlowERPBackup",
             businessProfiles: [{ id: 12, businessName: "BizFlow QR CI Test", currencyCode: "LKR" }],
             invoices: [{
               id: 1001, businessId: 12, invoiceNumber: "INV-CI-1001",
