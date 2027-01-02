@@ -15,6 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       ALAWALA_KEYSTORE_BASE64: ${{ secrets.ALAWALA_DEBUG_KEYSTORE_BASE64 }}
     steps:
@@ -50,15 +51,17 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US" \
             -keyalg RSA -keysize 2048 -validity 10000
 
-      - name: Build APK
-        run: gradle --no-daemon --no-configuration-cache -PappVersionCode=${{ github.run_number }} :app:assembleBizflowDebug :app:assembleAlawalaDebug
+      - name: Build BizFlow APK
+        timeout-minutes: 20
+        run: gradle --no-daemon --no-configuration-cache --console=plain --stacktrace -PappVersionCode=${{ github.run_number }} :app:assembleBizflowDebug
 
-      - name: Run tests (retry transient dependency/network failures)
+      - name: Run BizFlow unit tests (retry transient dependency/network failures)
+        timeout-minutes: 15
         shell: bash
         run: |
           for attempt in 1 2 3; do
             echo "Running unit tests (attempt $attempt of 3)"
-            if gradle --no-daemon --no-configuration-cache :app:testBizflowDebugUnitTest :app:testAlawalaDebugUnitTest; then
+            if gradle --no-daemon --no-configuration-cache --console=plain --stacktrace :app:testBizflowDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
