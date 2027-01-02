@@ -126,7 +126,18 @@ class CloudflareSyncGateway {
 
     private fun cleanBaseUrl(baseUrl: String): String {
         val clean = baseUrl.trim().trimEnd('/')
-        require(clean.startsWith("https://")) { "Only HTTPS URLs are allowed for secure cloud sync." }
+        val allowed = if (BuildConfig.BIZFLOW_EDITION) {
+            isOfficialBizFlowApi(clean)
+        } else {
+            isOfficialAlawalaApi(clean)
+        }
+        require(allowed) {
+            if (BuildConfig.BIZFLOW_EDITION) {
+                "BizFlow cloud sync must use the official BizFlow staging or production API."
+            } else {
+                "Alawala Aluminium cloud sync must use the official Alawala API."
+            }
+        }
         return clean
     }
 
