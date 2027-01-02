@@ -1,25 +1,64 @@
-# Production Worker — Owner Admin Access
+# BizFlow ERP Production — Owner Admin and Billing Status
 
-## Why this file exists
+Last evidence review: 2027-01-02. This document describes the deployed BizFlow Production Worker and its current D1 schema, not a proposed rollout.
 
-The deployed `alawala-aluminium-api` Worker did not expose the owner-admin endpoints used by the current Android app. Its `app_users` table contains only the original account fields (`id`, `username`, `password_hash`, `created_at`), and the production database currently has one registered cloud account.
+## Deployed service
 
-This source adds owner-email OTP verification and read-only owner-admin endpoints. The additive migration is required before deployment; existing account and cloud data rows are preserved.
+- Worker: `bizflow-erp-production-api`
+- URL: `https://bizflow-erp-production-api.gayan86000.workers.dev`
+- D1: `bizflow-erp-production`
+- The Worker is bound to the isolated BizFlow Production D1 database through `DB`.
+- The deployed Worker source includes verified-owner endpoints for account overview, users, businesses, audit history, Premium code regeneration, Premium activation/deactivation, trial reset, payment review and the shared development tracker.
+- The production D1 contains the owner-tracker tables and 14 seeded task records. All 14 were pending at the time of the read-only audit; no tracker events or MCP tokens were present.
 
 ## Owner authorization
 
-Only `gayan86000@gmail.com` is the Owner Admin email. The user must sign in with the matching account email, request an OTP for that address, and verify it. The Worker checks both the authenticated account's stored email and `email_verified_at_ms`; it does not trust a client-provided role or username. Migration `0008_production_owner_admin_email.sql` adds these fields without deleting or rewriting existing account/data rows.
+Only `gayan86000@gmail.com` is the BizFlow Owner Admin email. The Worker checks the authenticated session's database account email and `email_verified_at_ms`; client-side roles and usernames are not trusted.
 
-## Endpoints
+**Current blocker:** the Production D1 read-only audit found one existing cloud account, but zero accounts with an email address and zero accounts with a verified email. Therefore Owner Admin access is not yet provisioned, even though the Worker endpoints are deployed. The existing account must be linked to the BizFlow Owner email and complete the email OTP flow before Owner Admin access can succeed. Do not bypass email verification or change the account identity directly in SQL.
 
-- `GET /admin/overview`
-- `GET /admin/users`
-- `GET /admin/payments`
-- `GET /owner/tracker/tasks`
-- `GET /owner/tracker/summary`
+## Production schema blocker
 
-Payment requests and development tracker records are returned as empty collections because those services are not present in the legacy production database. Premium activation/payment review endpoints are not implemented by this compatibility layer.
+The deployed Production Worker supports four bank-transfer billing periods and relies on `app_subscriptions.premium_until_ms`. The current Production D1 schema is older:
 
-## Deployment safety
+- `payment_requests.billing_period` allows only `monthly` and `annual`; two-month and three-month inserts will fail the database CHECK constraint.
+- `app_subscriptions` does not yet contain `premium_until_ms`; the Owner Admin users query and payment-approval expiry update will fail against this schema.
+- Existing Production `payment_requests` rows: 0 at audit time. Existing subscription rows: 0. No customer payment records were rewritten during this review.
 
-This file is a prepared source copy for review and CI only. It is **not deployed**. Do not update the production Worker or production database without separate explicit authorization. Before a future deployment, back up the production D1 database and compare this source against the then-current deployed Worker to avoid overwriting unrelated changes.
+The Staging D1 schema already contains all four billing periods, `review_decision_id`, and `premium_until_ms`.
+
+## Prepared repair — not applied
+
+A Production-only migration has been added at:
+
+`cloudflare/production-migrations/0001_repair_subscription_billing_schema.sql`
+
+It rebuilds the legacy payment table while preserving existing payment IDs, amounts, transfer references, review state and timestamps, and adds the missing subscription expiry column. Its matching SQLite migration test verifies data preservation and all four final billing periods.
+
+- Apply this migration only to `bizflow-erp-production`, after creating and verifying a D1 backup.
+- Do not apply it to Staging; Staging already has the target schema.
+- Do not run the older `0010_premium_billing_periods.sql` against the current Production schema: it assumes a `review_decision_id` column that the legacy Production table does not have.
+- The repair has not been applied to Production. No Production database write or Worker deployment was performed as part of this audit.
+
+## Endpoints present in the deployed Worker
+
+- `GET /admin/overview`, `GET /admin/users`, `GET /admin/businesses`, `GET /admin/audit`
+- `POST /admin/users/{id}/premium-code/regenerate`
+- `POST /admin/users/{id}/premium/activate` or `/deactivate`
+- `POST /admin/users/{id}/trial/reset`
+- `GET /admin/payments`, `POST /admin/payments/{id}/approve` or `/reject`
+- Owner-only tracker task, summary, evidence and MCP-token endpoints
+
+## Email status
+
+The Worker source supports Resend email delivery for account verification, recovery and saved cloud backups. Cloudflare settings contain the required secret/variable names, but configuration presence is not proof of delivery. No successful end-to-end OTP or backup-email receipt was verified in this audit. Do not mark email delivery complete until a controlled test message is received at the intended verified mailbox.
+
+## Safe next steps
+
+1. Finish CI and run the Production migration test.
+2. Create and verify a Production D1 backup.
+3. Apply the tested Production-only schema repair and read back the resulting schema and preserved row counts.
+4. Link the existing BizFlow cloud account to `gayan86000@gmail.com`, complete OTP verification, and test owner-only access.
+5. Test a controlled two-month and three-month payment request and a full owner approval/expiry cycle.
+6. Verify account recovery and email backup by receiving the actual messages and restoring a test backup.
+7. Only after every required test passes, proceed with the separately authorized Production rollout. Do not merge to `main` or publish a GitHub release as part of this workflow.
