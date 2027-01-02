@@ -719,6 +719,7 @@ fun AppNavigation(
                                 activeBusinessId = preferences.activeBusinessId,
                                 onSwitchBusiness = mainViewModel::switchBusiness,
                                 onCreateBusiness = mainViewModel::createBusiness,
+                                onDeleteBusiness = mainViewModel::deleteBusiness,
                                 preferences = preferences,
                                 syncReport = syncReport,
                                 isCheckingSync = isCheckingSync,
