@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import com.example.BuildConfig
+
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -120,6 +122,12 @@ class BusinessRepository(
     private val financeDao = db.financeDao()
     private val financialPositionDao = db.financialPositionDao()
     private val operationsDao = db.businessOperationsDao()
+    private val defaultBusinessProfile = if (BuildConfig.BIZFLOW_EDITION) {
+        BusinessProfileEntity(
+            businessName = "My Business", phone = "", whatsapp = "", email = "",
+            registrationNumber = "", address = "", services = "", currencyCode = "LKR"
+        )
+    } else BusinessProfileEntity()
 
     // --- Business Profile ---
     val businessProfile: Flow<BusinessProfileEntity> = combine(
@@ -128,12 +136,12 @@ class BusinessRepository(
     ) { profiles, settings ->
         profiles.firstOrNull { it.id == settings.activeBusinessId }
             ?: profiles.firstOrNull { it.id == 1 }
-            ?: BusinessProfileEntity()
+            ?: defaultBusinessProfile
     }
 
     suspend fun ensureBusinessProfileSeeded() {
         if (profileDao.getProfile() == null) {
-            profileDao.upsertProfile(BusinessProfileEntity())
+            profileDao.upsertProfile(defaultBusinessProfile)
         }
     }
 
