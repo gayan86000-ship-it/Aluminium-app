@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.BuildConfig
 import com.example.data.sync.canRegisterBizFlowCloudAccount
 
 import android.content.Context
@@ -198,7 +199,7 @@ fun SettingsScreen(
             title = { Text("Delete ${target.businessName}?") },
             text = {
                 Text(
-                    "This permanently deletes this business profile and its invoices, quotations, customers, finance, stock, payroll, projects, bank records and related local data. Other businesses will remain unchanged. Alawala Aluminium cannot be deleted. This action cannot be undone."
+                    "This permanently deletes this business profile and its invoices, quotations, customers, finance, stock, payroll, projects, bank records and related local data. Other businesses will remain unchanged. The primary business cannot be deleted. This action cannot be undone."
                 )
             },
             confirmButton = {
@@ -870,7 +871,7 @@ fun SettingsScreen(
                         onClick = {
                             onSaveProfile(
                                 profile.copy(
-                                    businessName = businessName.trim().ifBlank { "Alawala Aluminium" },
+                                    businessName = businessName.trim().ifBlank { if (BuildConfig.BIZFLOW_EDITION) "My Business" else "Alawala Aluminium" },
                                     phone = phone.trim(),
                                     whatsapp = whatsapp.trim(),
                                     email = email.trim(),
@@ -1240,7 +1241,7 @@ fun SettingsScreen(
                                                                             }
                                                                             context.startActivity(installIntent)
                                                                         }.onFailure {
-                                                                            updateMessage = "Download complete. Tap the Alawala Aluminium download notification to install."
+                                                                            updateMessage = "Download complete. Tap the ${if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"} download notification to install."
                                                                         }
                                                                     } else {
                                                                         updateMessage = "Download finished, but the APK could not be opened. Tap its download notification."
@@ -1456,7 +1457,8 @@ fun BackupRestoreScreen(
                         Button(
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                                createBackupLauncher.launch("Alawala_Aluminium_Backup_$stamp.json")
+                                val prefix = if (BuildConfig.BIZFLOW_EDITION) "BizFlow_ERP_Backup" else "Alawala_Aluminium_Backup"
+                                createBackupLauncher.launch("${prefix}_$stamp.json")
                             },
                             modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_backup_file_btn")
                         ) {
@@ -1485,7 +1487,7 @@ fun BackupRestoreScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Restore From Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "Select an Alawala Aluminium JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation.",
+                            "Select a ${if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"} JSON backup file. The app verifies format integrity and shows record counts before asking for confirmation.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
