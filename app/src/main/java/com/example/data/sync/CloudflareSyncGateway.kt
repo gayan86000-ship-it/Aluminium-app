@@ -1,5 +1,6 @@
 package com.example.data.sync
 
+import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.data.subscription.SubscriptionPlan
@@ -236,12 +237,13 @@ class CloudflareSyncGateway {
 
     suspend fun uploadData(baseUrl: String, token: String, backupJson: String): String =
         withContext(Dispatchers.IO) {
+            val backup = CloudBackupEditionPolicy.validateUpload(backupJson, BuildConfig.BIZFLOW_EDITION)
             val current = request(baseUrl, "/data", "GET", token = token)
             val existingData = current.optJSONObject("data") ?: JSONObject()
             // Preserve the existing web app's settings/docs/inventory/payroll records.
             // Android data is stored in a namespaced child key instead of replacing the shared JSON root.
             val mergedData = JSONObject(existingData.toString())
-                .put("androidAppBackup", JSONObject(backupJson))
+                .put("androidAppBackup", backup)
             val response = request(baseUrl, "/data", "PUT", JSONObject().put("data", mergedData), token)
             response.optString("savedAt")
         }
@@ -251,10 +253,9 @@ class CloudflareSyncGateway {
             val response = request(baseUrl, "/data", "GET", token = token)
             val cloudData = response.optJSONObject("data")
                 ?: throw IllegalStateException("There is no saved cloud backup for this account yet.")
-            val androidBackup = cloudData.optJSONObject("androidAppBackup")
-                ?: if (cloudData.optString("appIdentifier") == "AlawalaAluminiumBackup") cloudData else null
+            val androidBackup = CloudBackupEditionPolicy.extractDownload(cloudData, BuildConfig.BIZFLOW_EDITION)
             androidBackup?.toString()
-                ?: throw IllegalStateException("No Android app backup exists in the cloud account yet. Upload this phone's data first.")
+                ?: throw IllegalStateException("No Android backup for this app edition exists in the cloud account. Upload this phone's data first.")
         }
 
     /**
