@@ -1,5 +1,7 @@
 package com.example.data.local
 
+import com.example.BuildConfig
+
 import androidx.room.Embedded
 import androidx.room.ColumnInfo
 import androidx.room.Entity
@@ -45,13 +47,13 @@ object FinanceType {
 @Entity(tableName = "business_profile")
 data class BusinessProfileEntity(
     @PrimaryKey val id: Int = 1,
-    val businessName: String = "Alawala Aluminium",
-    val phone: String = "0776558451",
-    val whatsapp: String = "0776558451",
-    val email: String = "gayan75000@gmail.com",
-    val registrationNumber: String = "W/ATH/9663",
-    val address: String = "Sri Lanka",
-    val services: String = "Gypsum Ceiling, Pantry Cupboards, Aluminium Doors & Windows, Glass Work, i Panel Ceiling, Interior Design",
+    val businessName: String = if (BuildConfig.BIZFLOW_EDITION) "My Business" else "Alawala Aluminium",
+    val phone: String = if (BuildConfig.BIZFLOW_EDITION) "" else "0776558451",
+    val whatsapp: String = if (BuildConfig.BIZFLOW_EDITION) "" else "0776558451",
+    val email: String = if (BuildConfig.BIZFLOW_EDITION) "" else "gayan75000@gmail.com",
+    val registrationNumber: String = if (BuildConfig.BIZFLOW_EDITION) "" else "W/ATH/9663",
+    val address: String = if (BuildConfig.BIZFLOW_EDITION) "" else "Sri Lanka",
+    val services: String = if (BuildConfig.BIZFLOW_EDITION) "" else "Gypsum Ceiling, Pantry Cupboards, Aluminium Doors & Windows, Glass Work, i Panel Ceiling, Interior Design",
     val currencyCode: String = "LKR",
     val bankName: String = "",
     val accountName: String = "",
@@ -99,7 +101,7 @@ data class InvoiceEntity(
     val paymentStatus: String = PaymentStatus.UNPAID,
     val notes: String = "",
     val customerSignature: String = "",
-    val businessSignature: String = "Alawala Aluminium",
+    val businessSignature: String = if (BuildConfig.BIZFLOW_EDITION) "" else "Alawala Aluminium",
     val sourceQuotationId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
@@ -190,7 +192,7 @@ data class QuotationEntity(
     val validityPeriod: String = "14 Days",
     val termsAndConditions: String = "50% advance payment upon confirmation. Balance upon completion.",
     val notes: String = "",
-    val signature: String = "Alawala Aluminium",
+    val signature: String = if (BuildConfig.BIZFLOW_EDITION) "" else "Alawala Aluminium",
     val convertedInvoiceId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
