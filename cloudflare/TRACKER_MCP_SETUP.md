@@ -15,7 +15,7 @@ Source code is committed on `feature/multi-business-system`. The additive migrat
 2. Confirm migration 0004 (owner email verification) has been applied to that staging database. Then apply 0005 and 0006 in order.
 3. Deploy the updated `staging-worker.js` as the staging API Worker, binding the isolated D1 database as `DB`. Configure existing email secrets only in Cloudflare's secret manager.
 4. **Done:** deployed `mcp-worker.js` as `bizflow-tracker-mcp`, bound to the same staging D1 database. Its HTTPS endpoint is `https://bizflow-tracker-mcp.gayan86000.workers.dev/mcp`.
-5. **Pending:** register a BizFlow cloud account using one of the two owner emails, complete email OTP after the Resend sender is configured, then use the app to call `POST /owner/tracker/mcp-token`. The token is returned once; never log it or put it in source control. The matching `DELETE` endpoint revokes active MCP tokens for that owner.
+5. **Pending:** register a BizFlow cloud account using the BizFlow Owner Admin email, complete email OTP after the Resend sender is configured, then use the app to call `POST /owner/tracker/mcp-token`. The token is returned once; never log it or put it in source control. The matching `DELETE` endpoint revokes active MCP tokens for that owner.
 6. **Blocked by ChatGPT plan eligibility:** OpenAI currently documents custom MCP connections for Business and Enterprise/Edu workspaces; the connected ChatGPT account is currently Free. Once an eligible account/workspace is available, add a custom MCP server in ChatGPT web using the HTTPS endpoint above and configure Bearer authentication with the one-time token.
 7. Test both directions against the same seeded task IDs and inspect audit events. Do not mark a task complete based on MCP-submitted claims.
 
