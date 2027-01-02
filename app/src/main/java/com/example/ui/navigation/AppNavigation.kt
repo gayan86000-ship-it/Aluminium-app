@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -157,6 +158,18 @@ private data class BottomNavTab(
     val unselectedIcon: ImageVector,
     val tag: String
 )
+
+private fun tabIconTint(route: String): Color = when (route) {
+    Routes.DASHBOARD -> Color(0xFF0A6ED1)
+    Routes.DOCUMENTS -> Color(0xFF0F828F)
+    Routes.CUSTOMERS -> Color(0xFF6D5BD0)
+    Routes.FINANCE, Routes.ACCOUNTS_MENU, Routes.BANK_LEDGER -> Color(0xFF15803D)
+    Routes.REPORTS, Routes.FINANCIAL_STATEMENTS -> Color(0xFFB87900)
+    Routes.PAYROLL, Routes.DAILY_ATTENDANCE -> Color(0xFF2563EB)
+    Routes.ASSET_REGISTER, Routes.BUSINESS_OPERATIONS -> Color(0xFF0F828F)
+    Routes.SETTINGS, Routes.BACKUP_RESTORE -> Color(0xFF64748B)
+    else -> Color(0xFF0A6ED1)
+}
 
 // Keep the primary workspace focused on the agreed core modules. Legacy feature routes remain
 // registered below so existing data and deep links are not deleted by this navigation cleanup.
@@ -337,7 +350,8 @@ fun AppNavigation(
                                             icon = {
                                                 Icon(
                                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                    contentDescription = localizedUiText(tab.label)
+                                                    contentDescription = localizedUiText(tab.label),
+                                                    tint = tabIconTint(tab.route)
                                                 )
                                             },
                                             label = { Text(localizedUiText(tab.label), maxLines = 1) },
@@ -415,7 +429,8 @@ fun AppNavigation(
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
+                                            contentDescription = tab.label,
+                                            tint = tabIconTint(tab.route)
                                         )
                                     },
                                     label = { Text(tab.label, maxLines = 1) },
@@ -445,7 +460,8 @@ fun AppNavigation(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
+                                        contentDescription = tab.label,
+                                        tint = tabIconTint(tab.route)
                                     )
                                 },
                                 label = { Text(tab.label, maxLines = 1) },
