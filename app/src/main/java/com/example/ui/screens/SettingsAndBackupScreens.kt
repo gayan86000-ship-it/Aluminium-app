@@ -1272,6 +1272,8 @@ fun SettingsScreen(
                                         }.onFailure {
                                             updateMessage = "Could not start the update download. Please try again."
                                         }
+                                    } else if (apk.isBlank()) {
+                                        updateMessage = "No update package is published for $appDisplayName yet."
                                     } else {
                                         updateMessage = "Your app is up to date (version $current)."
                                     }
