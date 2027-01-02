@@ -214,9 +214,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         repository.allQuotations,
         repository.allFinanceTransactions,
         repository.allEmployees,
-        repository.allAttendance,
-        repository.allBusinessReminders
-    ) { invoices, quotations, financeTxs, employees, attendance, reminders ->
+        repository.allAttendance
+    ) { invoices, quotations, financeTxs, employees, attendance ->
         val today = LocalDate.now()
         val year = today.year
         val month = today.monthValue
@@ -225,10 +224,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val todayFinance = financeTxs.filter { it.transactionDateMillis >= todayStartMillis && it.transactionDateMillis < tomorrowStartMillis }
         val todayIncome = Formatters.roundCurrency(todayFinance.filter { it.type == FinanceType.INCOME }.sumOf { it.amount })
         val todayExpenses = Formatters.roundCurrency(todayFinance.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount })
-        val upcomingReminders = reminders.filter { !it.isCompleted && it.dueAtMillis >= todayStartMillis }
-            .sortedBy { it.dueAtMillis }
-            .take(4)
-
         val pendingPayments = Formatters.roundCurrency(
             invoices.sumOf { maxOf(0.0, it.invoice.remainingBalance) }
         )
@@ -295,9 +290,16 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             todayExpenses = todayExpenses,
             todayInvoices = invoices.count { it.invoice.invoiceDateMillis >= todayStartMillis && it.invoice.invoiceDateMillis < tomorrowStartMillis },
             todayQuotations = quotations.count { it.quotation.quotationDateMillis >= todayStartMillis && it.quotation.quotationDateMillis < tomorrowStartMillis },
-            upcomingReminders = upcomingReminders,
             recentDocuments = combinedRecent,
             currentMonthLabel = Formatters.formatMonthYear(year, month)
+        )
+    }.combine(repository.allBusinessReminders) { state, reminders ->
+        val startOfToday = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        state.copy(
+            upcomingReminders = reminders
+                .filter { !it.isCompleted && it.dueAtMillis >= startOfToday }
+                .sortedBy { it.dueAtMillis }
+                .take(4)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardUiState())
 
