@@ -19,7 +19,7 @@ Only `gayan86000@gmail.com` is the BizFlow Owner Admin email. The Worker checks 
 
 ## Production schema blocker
 
-The deployed Production Worker supports four bank-transfer billing periods and relies on `app_subscriptions.premium_until_ms`. The current Production D1 schema is older:
+The deployed Production Worker contains the four-period payment route and uses `app_subscriptions.premium_until_ms` in the admin/payment SQL, but its current `/subscription` snapshot does not yet read or enforce paid expiry. A branch-only fix now adds server-time expiry enforcement and is awaiting CI; it has not been deployed. The current Production D1 schema is older:
 
 - `payment_requests.billing_period` allows only `monthly` and `annual`; two-month and three-month inserts will fail the database CHECK constraint.
 - `app_subscriptions` does not yet contain `premium_until_ms`; the Owner Admin users query and payment-approval expiry update will fail against this schema.
