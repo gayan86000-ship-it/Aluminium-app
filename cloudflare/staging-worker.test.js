@@ -499,6 +499,7 @@ test("Owner Admin can view business profiles without customer records", async ()
   db.sessions.set("owner-token", { user_id: ownerId });
   db.sessions.set("customer-token", { user_id: customerId });
   db.data.set(customerId, { data_json: JSON.stringify({ androidAppBackup: {
+    appIdentifier: "BizFlowERPBackup",
     businessProfiles: [{ id: 1, businessName: "BizFlow Test Business", currencyCode: "LKR" }],
     customers: [{ name: "PRIVATE CUSTOMER MUST NOT LEAK" }]
   } }) });
