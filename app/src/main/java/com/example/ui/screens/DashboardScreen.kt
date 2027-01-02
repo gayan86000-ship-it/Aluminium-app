@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -122,13 +124,22 @@ fun DashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.bizflow_logo),
-                            contentDescription = "BizFlow ERP",
-                            modifier = Modifier.size(42.dp)
-                        )
+                        if (BuildConfig.BIZFLOW_EDITION) {
+                            Image(
+                                painter = painterResource(id = R.drawable.bizflow_logo),
+                                contentDescription = "BizFlow ERP",
+                                modifier = Modifier.size(42.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Work,
+                                contentDescription = "Alawala Aluminium",
+                                modifier = Modifier.size(42.dp),
+                                tint = NavyPrimary
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("BizFlow ERP", style = MaterialTheme.typography.titleMedium, color = NavyPrimary, fontWeight = FontWeight.ExtraBold)
+                            Text(if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium", style = MaterialTheme.typography.titleMedium, color = NavyPrimary, fontWeight = FontWeight.ExtraBold)
                             Text(profile.businessName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         BusinessLogoAvatar(logoPath = profile.logoPath, size = 42.dp)
@@ -151,7 +162,7 @@ fun DashboardScreen(
                                 Text("BUSINESS OVERVIEW", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f), fontWeight = FontWeight.Bold)
                                 Text(state.currentMonthLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                             }
-                            Text("ERP WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (BuildConfig.BIZFLOW_EDITION) "ERP WORKSPACE" else "BUSINESS WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
