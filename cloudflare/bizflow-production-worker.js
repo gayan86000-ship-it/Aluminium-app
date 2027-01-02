@@ -137,20 +137,25 @@ async function subscriptionRow(db, userId, now) {
     "INSERT OR IGNORE INTO app_subscriptions (user_id,plan,status,trial_used,updated_at_ms) VALUES (?,'free','free',0,?)"
   ).bind(userId, now).run();
   return db.prepare(
-    "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions WHERE user_id=?"
+    "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions WHERE user_id=?"
   ).bind(userId).first();
 }
 
 function snapshot(row, now) {
   const trialActive = row.status === "trial" && row.plan === "premium" &&
     Number.isFinite(Number(row.trial_ends_at_ms)) && now < Number(row.trial_ends_at_ms);
-  const paidActive = row.status === "active" && row.plan === "premium";
-  const expired = row.status === "trial" && !trialActive;
+  const paidUntil = row.premium_until_ms == null ? null : Number(row.premium_until_ms);
+  const paidActive = row.status === "active" && row.plan === "premium" &&
+    (paidUntil == null || (Number.isFinite(paidUntil) && now < paidUntil));
+  const paidExpired = row.status === "active" && row.plan === "premium" &&
+    paidUntil != null && (!Number.isFinite(paidUntil) || now >= paidUntil);
+  const expired = (row.status === "trial" && !trialActive) || paidExpired;
   return {
     plan: trialActive || paidActive ? "premium" : "free",
     status: expired ? "expired" : row.status,
     trialStartedAtMillis: row.trial_started_at_ms == null ? null : Number(row.trial_started_at_ms),
     trialEndsAtMillis: row.trial_ends_at_ms == null ? null : Number(row.trial_ends_at_ms),
+    premiumUntilMillis: paidUntil,
     trialAvailable: Number(row.trial_used) === 0,
     serverTimeMillis: now,
     serverVerified: true
@@ -793,7 +798,7 @@ export default {
           "UPDATE app_subscriptions SET plan='premium',status='trial',trial_started_at_ms=?,trial_ends_at_ms=?,trial_used=1,updated_at_ms=? WHERE user_id=? AND trial_used=0 AND status='free'"
         ).bind(now, now + TRIAL_MS, now, session.user_id).run();
         const row = await env.DB.prepare(
-          "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used FROM app_subscriptions WHERE user_id=?"
+          "SELECT plan,status,trial_started_at_ms,trial_ends_at_ms,trial_used,premium_until_ms FROM app_subscriptions WHERE user_id=?"
         ).bind(session.user_id).first();
         const current = snapshot(row, now);
         if (current.status !== "trial" && current.status !== "active") {
