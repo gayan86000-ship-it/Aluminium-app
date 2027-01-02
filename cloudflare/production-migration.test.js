@@ -109,16 +109,22 @@ test("production subscription repair preserves legacy rows and enables all final
   db.exec(migration);
 
   const subscription = db.prepare("SELECT plan,status,trial_used,updated_at_ms,premium_until_ms FROM app_subscriptions WHERE user_id='owner-1'").get();
-  assert.deepEqual(subscription, {
-    plan: "free", status: "free", trial_used: 0, updated_at_ms: 100, premium_until_ms: null
-  });
+  assert.equal(subscription.plan, "free");
+  assert.equal(subscription.status, "free");
+  assert.equal(subscription.trial_used, 0);
+  assert.equal(subscription.updated_at_ms, 100);
+  assert.equal(subscription.premium_until_ms, null);
 
   const payment = db.prepare("SELECT id,user_id,billing_period,amount_lkr,transfer_reference,status,created_at_ms,updated_at_ms,review_decision_id FROM payment_requests WHERE id='payment-1'").get();
-  assert.deepEqual(payment, {
-    id: "payment-1", user_id: "owner-1", billing_period: "monthly", amount_lkr: 1000,
-    transfer_reference: "REF-1000", status: "pending", created_at_ms: 200, updated_at_ms: 201,
-    review_decision_id: null
-  });
+  assert.equal(payment.id, "payment-1");
+  assert.equal(payment.user_id, "owner-1");
+  assert.equal(payment.billing_period, "monthly");
+  assert.equal(payment.amount_lkr, 1000);
+  assert.equal(payment.transfer_reference, "REF-1000");
+  assert.equal(payment.status, "pending");
+  assert.equal(payment.created_at_ms, 200);
+  assert.equal(payment.updated_at_ms, 201);
+  assert.equal(payment.review_decision_id, null);
 
   for (const [id, period, amount] of [["payment-2","two_months",2000],["payment-3","three_months",3000],["payment-4","annual",10000]]) {
     db.prepare(`INSERT INTO payment_requests(
