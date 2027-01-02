@@ -3,25 +3,35 @@ package com.example.data.sync
 import java.net.URI
 import java.util.Locale
 
-/**
- * Restrict BizFlow cloud operations to the exact first-party staging and production API hosts.
- * Exact hostname matching prevents lookalike domains from being accepted.
- */
-internal fun isOfficialBizFlowApi(baseUrl: String): Boolean {
-    val host = runCatching { URI(baseUrl.trim()).host?.lowercase(Locale.ROOT) }.getOrNull()
-        ?: return false
-    return host == "bizflow-erp-staging-api.gayan86000.workers.dev" ||
-        host == "bizflow-erp-production-api.gayan86000.workers.dev"
-}
-
-internal fun canRegisterBizFlowCloudAccount(baseUrl: String): Boolean = isOfficialBizFlowApi(baseUrl)
-
+private const val ALAWALA_API_HOST = "alawala-aluminium-api.gayan86000.workers.dev"
+private val BIZFLOW_API_HOSTS = setOf(
+    "bizflow-erp-staging-api.gayan86000.workers.dev",
+    "bizflow-erp-production-api.gayan86000.workers.dev"
+)
 
 /**
- * Restrict the legacy Alawala app to its own cloud API. It must never sign in to BizFlow.
+ * Accept only HTTPS root URLs on an exact first-party Cloudflare Worker host.
+ * This prevents HTTP downgrade, lookalike hosts, custom ports and cross-app endpoints.
  */
-internal fun isOfficialAlawalaApi(baseUrl: String): Boolean {
-    val host = runCatching { URI(baseUrl.trim()).host?.lowercase(Locale.ROOT) }.getOrNull()
-        ?: return false
-    return host == "alawala-aluminium-api.gayan86000.workers.dev"
+private fun isOfficialHttpsWorkerApi(baseUrl: String, allowedHosts: Set<String>): Boolean {
+    val uri = runCatching { URI(baseUrl.trim()) }.getOrNull() ?: return false
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+    return uri.scheme.equals("https", ignoreCase = true) &&
+        (uri.port == -1 || uri.port == 443) &&
+        uri.userInfo == null &&
+        (uri.path.isNullOrBlank() || uri.path == "/") &&
+        uri.query == null &&
+        uri.fragment == null &&
+        host in allowedHosts
 }
+
+/** BizFlow may connect only to its own official staging or production API. */
+internal fun isOfficialBizFlowApi(baseUrl: String): Boolean =
+    isOfficialHttpsWorkerApi(baseUrl, BIZFLOW_API_HOSTS)
+
+internal fun canRegisterBizFlowCloudAccount(baseUrl: String): Boolean =
+    isOfficialBizFlowApi(baseUrl)
+
+/** Alawala Aluminium may connect only to its own legacy cloud API, never BizFlow. */
+internal fun isOfficialAlawalaApi(baseUrl: String): Boolean =
+    isOfficialHttpsWorkerApi(baseUrl, setOf(ALAWALA_API_HOST))
