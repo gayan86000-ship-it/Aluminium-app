@@ -13,6 +13,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.json.JSONObject
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -42,6 +43,36 @@ class BackupRestoreTenantIntegrityTest {
     fun emptyDatabaseBackupSerializesAndPassesVerification() = runBlocking {
         val json = backupManager.createBackupJsonString()
         assertTrue(backupManager.verifyBackupJson(json).isValid)
+    }
+
+    @Test
+    fun bizFlowBackupUsesItsOwnIdentifierAndNeutralDefaultProfile() = runBlocking {
+        val bizFlowManager = BackupManager(
+            context, database, PreferencesManager(context),
+            appIdentifier = "BizFlowERPBackup",
+            defaultBusinessProfile = BusinessProfileEntity(
+                businessName = "My Business", phone = "", whatsapp = "", email = "",
+                registrationNumber = "", address = "", services = "", currencyCode = "LKR"
+            )
+        )
+        val json = JSONObject(bizFlowManager.createBackupJsonString())
+        assertTrue(json.getString("appIdentifier") == "BizFlowERPBackup")
+        assertTrue(json.getJSONObject("businessProfile").getString("businessName") == "My Business")
+        assertTrue(!bizFlowManager.verifyBackupJson(
+            backupManager.createBackupJsonString()
+        ).isValid)
+    }
+
+    @Test
+    fun alawalaBackupKeepsItsLegacyIdentifierAndProfileDefaults() = runBlocking {
+        val alawalaManager = BackupManager(
+            context, database, PreferencesManager(context),
+            appIdentifier = "AlawalaAluminiumBackup",
+            defaultBusinessProfile = BusinessProfileEntity()
+        )
+        val json = JSONObject(alawalaManager.createBackupJsonString())
+        assertTrue(json.getString("appIdentifier") == "AlawalaAluminiumBackup")
+        assertTrue(json.getJSONObject("businessProfile").getString("businessName") == "Alawala Aluminium")
     }
 
     @Test
