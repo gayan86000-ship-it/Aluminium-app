@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.ui.localization.localizedUiText
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,7 +122,7 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
+            text = localizedUiText(title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
@@ -128,7 +130,7 @@ fun SectionHeader(
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) {
                 Text(
-                    text = actionLabel,
+                    text = localizedUiText(actionLabel),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.secondary
                 )
