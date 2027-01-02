@@ -152,7 +152,7 @@ fun SettingsScreen(
     val appDisplayName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"
     val supportEmail = if (BuildConfig.BIZFLOW_EDITION) "gayan86000@gmail.com" else "gayan75000@gmail.com"
     val updateAssetName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP.apk" else "Alawala-Aluminium.apk"
-    val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else updateFileName
+    val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else "Alawala-Aluminium-update.apk"
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
@@ -1219,7 +1219,7 @@ fun SettingsScreen(
                                                 .setDestinationInExternalFilesDir(
                                                     context,
                                                     Environment.DIRECTORY_DOWNLOADS,
-                                                    "Alawala-Aluminium-update.apk"
+                                                    updateFileName
                                                 )
                                             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                                             manager to manager.enqueue(request)
