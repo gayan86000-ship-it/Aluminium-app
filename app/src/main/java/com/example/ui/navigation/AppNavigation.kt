@@ -317,11 +317,10 @@ fun AppNavigation(
                                             modifier = Modifier.width(34.dp).height(34.dp)
                                         )
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Work,
-                                            contentDescription = "Alawala Aluminium",
-                                            modifier = Modifier.width(34.dp).height(34.dp),
-                                            tint = MaterialTheme.colorScheme.primary
+                                        Image(
+                                            painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
+                                            contentDescription = "Alawala Aluminium logo",
+                                            modifier = Modifier.width(34.dp).height(34.dp)
                                         )
                                     }
                                     Text(
@@ -400,11 +399,10 @@ fun AppNavigation(
                                     modifier = Modifier.width(44.dp).height(44.dp)
                                 )
                             } else {
-                                Icon(
-                                    imageVector = Icons.Default.Work,
-                                    contentDescription = "Alawala Aluminium",
-                                    modifier = Modifier.width(44.dp).height(44.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                Image(
+                                    painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
+                                    contentDescription = "Alawala Aluminium logo",
+                                    modifier = Modifier.width(44.dp).height(44.dp)
                                 )
                             }
                             Column(modifier = Modifier.padding(start = 10.dp)) {
@@ -509,11 +507,10 @@ fun AppNavigation(
                                 modifier = Modifier.width(34.dp).height(34.dp)
                             )
                         } else {
-                            Icon(
-                                imageVector = Icons.Default.Work,
-                                contentDescription = "Alawala Aluminium",
-                                modifier = Modifier.width(34.dp).height(34.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                            Image(
+                                painter = painterResource(id = R.drawable.app_icon_foreground_1796110059677),
+                                contentDescription = "Alawala Aluminium logo",
+                                modifier = Modifier.width(34.dp).height(34.dp)
                             )
                         }
                         Text(
