@@ -116,6 +116,16 @@ test("manual cloud backup rejects unverified email and missing cloud copy", asyn
   assert.equal(missing.status, 404);
 });
 
+test("BizFlow email backup rejects an Alawala Aluminium backup payload", async () => {
+  const db = setupDb();
+  db.data.set("user-1", { data_json: JSON.stringify({
+    androidAppBackup: { appIdentifier: "AlawalaAluminiumBackup", records: [1, 2, 3] }
+  }) });
+  const result = await request(db, "/backup");
+  assert.equal(result.status, 404);
+  assert.equal(result.body.ok, false);
+});
+
 test("manual cloud backup applies a 15-minute resend cooldown", async () => {
   const db = setupDb({ lastSent: Date.now() - 60_000 });
   const result = await request(db, "/backup");
