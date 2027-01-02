@@ -165,7 +165,7 @@ private fun tabIconTint(route: String): Color = when (route) {
     Routes.CUSTOMERS -> Color(0xFF6D5BD0)
     Routes.FINANCE, Routes.ACCOUNTS_MENU, Routes.BANK_LEDGER -> Color(0xFF15803D)
     Routes.REPORTS, Routes.FINANCIAL_STATEMENTS -> Color(0xFFB87900)
-    Routes.PAYROLL, Routes.DAILY_ATTENDANCE -> Color(0xFF2563EB)
+    Routes.PAYROLL -> Color(0xFF2563EB)
     Routes.ASSET_REGISTER, Routes.BUSINESS_OPERATIONS -> Color(0xFF0F828F)
     Routes.SETTINGS, Routes.BACKUP_RESTORE -> Color(0xFF64748B)
     else -> Color(0xFF0A6ED1)
