@@ -113,40 +113,45 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyPrimary),
-                    elevation = CardDefaults.cardElevation(0.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().background(
-                            Brush.linearGradient(listOf(Color(0xFF0875D1), Color(0xFF07519A), Color(0xFF07366B)))
-                        ).padding(18.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.bizflow_logo),
-                                    contentDescription = "BizFlow ERP",
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                BusinessLogoAvatar(logoPath = profile.logoPath, size = 48.dp)
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("BUSINESS WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
-                                    Text(profile.businessName, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (profile.phone.isNotBlank()) Text(profile.phone, style = MaterialTheme.typography.bodySmall, color = Color(0xFFDCEBFA))
-                                }
+                        Image(
+                            painter = painterResource(id = R.drawable.bizflow_logo),
+                            contentDescription = "BizFlow ERP",
+                            modifier = Modifier.size(42.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("BizFlow ERP", style = MaterialTheme.typography.titleMedium, color = NavyPrimary, fontWeight = FontWeight.ExtraBold)
+                            Text(profile.businessName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        BusinessLogoAvatar(logoPath = profile.logoPath, size = 42.dp)
+                    }
+                    Text("My Dashboard", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = NavyPrimary),
+                        elevation = CardDefaults.cardElevation(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(
+                                Brush.linearGradient(listOf(NavyPrimary, Color(0xFF07519A), TealSecondary))
+                            ).padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("BUSINESS OVERVIEW", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f), fontWeight = FontWeight.Bold)
+                                Text(state.currentMonthLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                             }
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("BUSINESS OVERVIEW", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D9F8), fontWeight = FontWeight.Bold)
-                                    Text(state.currentMonthLabel, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                }
-                                Surface(color = Color.White.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                                    Text("ERP WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
-                                }
-                            }
+                            Text("ERP WORKSPACE", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
