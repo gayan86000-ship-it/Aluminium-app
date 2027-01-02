@@ -44,8 +44,9 @@ function extractAndroidBackupJson(cloudDataJson) {
   try {
     const cloudData = JSON.parse(cloudDataJson);
     const backup = cloudData?.androidAppBackup ||
-      (cloudData?.appIdentifier === "AlawalaAluminiumBackup" ? cloudData : null);
-    return backup && typeof backup === "object" ? JSON.stringify(backup) : null;
+      (cloudData?.appIdentifier === "BizFlowERPBackup" ? cloudData : null);
+    return backup && typeof backup === "object" &&
+      backup.appIdentifier === "BizFlowERPBackup" ? JSON.stringify(backup) : null;
   } catch {
     return null;
   }
@@ -242,8 +243,8 @@ export async function resolveCanonicalDocument(env, userId, body) {
     return { status: 409, error: "The saved BizFlow document data could not be read." };
   }
   const backup = cloudData?.androidAppBackup ||
-    (cloudData?.appIdentifier === "AlawalaAluminiumBackup" ? cloudData : null);
-  if (!backup || typeof backup !== "object") {
+    (cloudData?.appIdentifier === "BizFlowERPBackup" ? cloudData : null);
+  if (!backup || typeof backup !== "object" || backup.appIdentifier !== "BizFlowERPBackup") {
     return { status: 409, error: "No supported BizFlow Android document backup is available in this cloud account." };
   }
   const collections = {
