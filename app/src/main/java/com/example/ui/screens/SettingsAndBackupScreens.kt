@@ -152,7 +152,7 @@ fun SettingsScreen(
     val appDisplayName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"
     val supportEmail = if (BuildConfig.BIZFLOW_EDITION) "gayan86000@gmail.com" else "gayan75000@gmail.com"
     val updateAssetName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP.apk" else "Alawala-Aluminium.apk"
-    val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else "Alawala-Aluminium-update.apk"
+    val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else updateFileName
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
     var whatsapp by remember(profile) { mutableStateOf(profile.whatsapp) }
@@ -983,8 +983,8 @@ fun SettingsScreen(
                         Text(if (BuildConfig.BIZFLOW_EDITION) "BizFlow Cloud Backup & Sync" else "Alawala Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        if (cloudConnected) "Connected to your Alawala cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
-                        else "Connect using the same username and password you use for the Alawala cloud backup account.",
+                        if (cloudConnected) "Connected to your $appDisplayName cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
+                        else "Connect using the same username and password you use for the $appDisplayName cloud backup account.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1198,7 +1198,7 @@ fun SettingsScreen(
                                         }
                                         val apk = json.optJSONArray("assets")?.let { assets ->
                                             (0 until assets.length()).map { assets.getJSONObject(it) }
-                                                .firstOrNull { it.optString("name") == "Alawala-Aluminium.apk" }
+                                                .firstOrNull { it.optString("name") == updateAssetName }
                                                 ?.optString("browser_download_url")
                                         }.orEmpty()
                                         Triple(latest, current, apk)
@@ -1210,7 +1210,7 @@ fun SettingsScreen(
                                         updateMessage = "Version $latest found. Downloading automatically..."
                                         runCatching {
                                             val request = DownloadManager.Request(Uri.parse(apk))
-                                                .setTitle("BizFlow ERP update")
+                                                .setTitle("$appDisplayName update")
                                                 .setDescription("Downloading version $latest")
                                                 .setMimeType("application/vnd.android.package-archive")
                                                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -1311,13 +1311,13 @@ fun SettingsScreen(
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text("About Application", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    Text("BizFlow ERP • Business Management", fontWeight = FontWeight.SemiBold)
+                    Text("$appDisplayName • Business Management", fontWeight = FontWeight.SemiBold)
                     Text(
                         "Offline-first native Android solution for invoices, quotations, PDF & WhatsApp JPG sharing, customer directories, employee attendance, monetary OT, advances, monthly payroll, expenses, and verified backups.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("Reg No: ${profile.registrationNumber} • Support: ${profile.email}", style = MaterialTheme.typography.bodySmall)
+                    Text("Reg No: ${profile.registrationNumber} • Support: ${profile.email.ifBlank { supportEmail }}", style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
