@@ -64,7 +64,7 @@ fun CloudAccountGateScreen(
     onRequestPasswordRecovery: (String) -> Unit,
     onConfirmPasswordRecovery: (String, String, String) -> Unit
 ) {
-    var registering by remember { mutableStateOf(true) }
+    var registering by remember { mutableStateOf(false) }
     var recovering by remember { mutableStateOf(false) }
     var recoveryCode by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -166,6 +166,17 @@ fun CloudAccountGateScreen(
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.82f)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                label(
+                    "Multi-business • Inventory • Finance • Reports & Backups",
+                    "ව්‍යාපාර කිහිපයක් • තොග • මූල්‍ය • වාර්තා සහ Backup",
+                    "பல வணிகங்கள் • சரக்கு • நிதி • அறிக்கைகள் மற்றும் காப்புப்பிரதி"
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.92f)
             )
             Spacer(Modifier.height(22.dp))
 
