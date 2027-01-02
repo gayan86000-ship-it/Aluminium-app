@@ -1081,7 +1081,7 @@ class BackupManager(
             "Backup contains invalid or duplicate business profile IDs."
         }
         require(profileIds.contains(1)) {
-            "Backup is missing the original Alawala business profile (ID 1)."
+            "Backup is missing the primary business profile (ID 1)."
         }
         val validBusinessIds = profileIds.toSet()
 
