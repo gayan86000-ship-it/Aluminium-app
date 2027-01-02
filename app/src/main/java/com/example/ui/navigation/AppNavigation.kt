@@ -1,5 +1,6 @@
 package com.example.ui.navigation
 
+import com.example.BuildConfig
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -309,13 +310,22 @@ fun AppNavigation(
                         TopAppBar(
                             title = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.bizflow_logo),
-                                        contentDescription = "BizFlow ERP logo",
-                                        modifier = Modifier.width(34.dp).height(34.dp)
-                                    )
+                                    if (BuildConfig.BIZFLOW_EDITION) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.bizflow_logo),
+                                            contentDescription = "BizFlow ERP logo",
+                                            modifier = Modifier.width(34.dp).height(34.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Work,
+                                            contentDescription = "Alawala Aluminium",
+                                            modifier = Modifier.width(34.dp).height(34.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     Text(
-                                        text = "BizFlow ERP",
+                                        text = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium",
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(start = 10.dp)
@@ -383,16 +393,23 @@ fun AppNavigation(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.bizflow_logo),
-                                contentDescription = "BizFlow ERP logo",
-                                modifier = Modifier
-                                    .width(44.dp)
-                                    .height(44.dp)
-                            )
+                            if (BuildConfig.BIZFLOW_EDITION) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.bizflow_logo),
+                                    contentDescription = "BizFlow ERP logo",
+                                    modifier = Modifier.width(44.dp).height(44.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Work,
+                                    contentDescription = "Alawala Aluminium",
+                                    modifier = Modifier.width(44.dp).height(44.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Column(modifier = Modifier.padding(start = 10.dp)) {
                                 Text(
-                                    text = "BizFlow ERP",
+                                    text = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -476,7 +493,7 @@ fun AppNavigation(
                         .weight(1f)
                         .fillMaxSize()
                 ) {
-                    // SAP Fiori-inspired shell bar: persistent BizFlow identity on every screen.
+                    // Keep the correct app identity visible in the shared navigation shell.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -485,25 +502,26 @@ fun AppNavigation(
                             .padding(horizontal = if (useDesktopNavigation) 24.dp else 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.bizflow_logo),
-                            contentDescription = "BizFlow logo",
-                            modifier = Modifier
-                                .width(34.dp)
-                                .height(34.dp)
-                        )
+                        if (BuildConfig.BIZFLOW_EDITION) {
+                            Image(
+                                painter = painterResource(id = R.drawable.bizflow_logo),
+                                contentDescription = "BizFlow logo",
+                                modifier = Modifier.width(34.dp).height(34.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Work,
+                                contentDescription = "Alawala Aluminium",
+                                modifier = Modifier.width(34.dp).height(34.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Text(
-                            text = "BizFlow",
+                            text = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             modifier = Modifier.padding(start = 9.dp)
-                        )
-                        Text(
-                            text = "ERP",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 5.dp, top = 5.dp)
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         if (useNavigationRail || useDesktopNavigation) {
@@ -710,22 +728,24 @@ fun AppNavigation(
                             )
                         }
 
-                        composable(Routes.OWNER_ADMIN) {
-                            OwnerAdminDashboardScreen(
-                                isOwnerAdmin = isOwnerAdmin,
-                                isBusy = isCloudBusy,
-                                overview = adminOverview,
-                                users = adminUsers,
-                                businesses = adminBusinesses,
-                                payments = adminPayments,
-                                auditEvents = adminAuditEvents,
-                                onRefresh = mainViewModel::loadOwnerAdminPanel,
-                                onBackToSettings = { if (!navController.popBackStack()) navController.navigate(Routes.SETTINGS) },
-                                onReviewPayment = mainViewModel::reviewCustomerPayment,
-                                onSetCustomerPremium = mainViewModel::setCustomerPremium,
-                                onResetTrial = mainViewModel::resetCustomerTrial,
-                                onRegeneratePremiumCode = mainViewModel::regenerateCustomerPremiumCode
-                            )
+                        if (BuildConfig.BIZFLOW_EDITION) {
+                            composable(Routes.OWNER_ADMIN) {
+                                OwnerAdminDashboardScreen(
+                                    isOwnerAdmin = isOwnerAdmin,
+                                    isBusy = isCloudBusy,
+                                    overview = adminOverview,
+                                    users = adminUsers,
+                                    businesses = adminBusinesses,
+                                    payments = adminPayments,
+                                    auditEvents = adminAuditEvents,
+                                    onRefresh = mainViewModel::loadOwnerAdminPanel,
+                                    onBackToSettings = { if (!navController.popBackStack()) navController.navigate(Routes.SETTINGS) },
+                                    onReviewPayment = mainViewModel::reviewCustomerPayment,
+                                    onSetCustomerPremium = mainViewModel::setCustomerPremium,
+                                    onResetTrial = mainViewModel::resetCustomerTrial,
+                                    onRegeneratePremiumCode = mainViewModel::regenerateCustomerPremiumCode
+                                )
+                            }
                         }
 
                         composable(Routes.SETTINGS) {
