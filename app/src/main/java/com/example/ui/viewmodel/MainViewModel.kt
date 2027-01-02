@@ -373,6 +373,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun deleteBusiness(businessId: Int) {
+        viewModelScope.launch {
+            runCatching { container.businessManagementRepository.deleteBusiness(businessId) }
+                .onSuccess { _statusMessage.value = "Business deleted. Other business records were kept unchanged." }
+                .onFailure { _statusMessage.value = "Could not delete business: ${it.message}" }
+        }
+    }
+
     fun uploadLogo(uri: Uri) {
         viewModelScope.launch {
             repository.saveLogoFromUri(uri)
