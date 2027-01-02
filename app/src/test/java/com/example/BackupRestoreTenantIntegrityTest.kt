@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.BuildConfig
+
 import android.content.Context
 import androidx.room.Room
 import com.example.data.backup.BackupManager
@@ -43,6 +45,21 @@ class BackupRestoreTenantIntegrityTest {
     fun emptyDatabaseBackupSerializesAndPassesVerification() = runBlocking {
         val json = backupManager.createBackupJsonString()
         assertTrue(backupManager.verifyBackupJson(json).isValid)
+    }
+
+    @Test
+    fun defaultBusinessIdentityMatchesTheInstalledAppEdition() = runBlocking {
+        val profile = BusinessProfileEntity()
+        val expectedName = if (BuildConfig.BIZFLOW_EDITION) "My Business" else "Alawala Aluminium"
+        val expectedIdentifier = if (BuildConfig.BIZFLOW_EDITION) "BizFlowERPBackup" else "AlawalaAluminiumBackup"
+        assertTrue(profile.businessName == expectedName)
+        val json = JSONObject(backupManager.createBackupJsonString())
+        assertTrue(json.getString("appIdentifier") == expectedIdentifier)
+        if (BuildConfig.BIZFLOW_EDITION) {
+            assertTrue(profile.phone.isBlank() && profile.email.isBlank())
+        } else {
+            assertTrue(profile.phone == "0776558451" && profile.email == "gayan75000@gmail.com")
+        }
     }
 
     @Test
