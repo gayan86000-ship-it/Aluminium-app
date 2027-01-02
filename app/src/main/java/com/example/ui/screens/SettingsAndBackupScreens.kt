@@ -372,21 +372,21 @@ fun SettingsScreen(
             } ?: 0
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("BizFlow Subscription", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(localizedUiText("BizFlow Subscription"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Free: LKR 0 forever",
+                        localizedUiText("Free: LKR 0 forever"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "Premium: LKR 1,000 / month • LKR 2,000 / 2 months • LKR 3,000 / 3 months • LKR 10,000 / year",
+                        localizedUiText("Premium: LKR 1,000 / month • LKR 2,000 / 2 months • LKR 3,000 / 3 months • LKR 10,000 / year"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (cloudConnected && !SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.backendBaseUrl, subscriptionSnapshot)) {
                         HorizontalDivider()
-                        Text("Premium bank transfer request", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Make the bank transfer using the official BizFlow payment instructions, then submit the transfer reference below. Premium activates only after owner verification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(localizedUiText("Premium bank transfer request"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText("Payment account details are not configured yet. Do not transfer money until BizFlow support provides the official instructions. After payment, submit the transfer reference below."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = paymentBillingPeriod == "monthly", onClick = { paymentBillingPeriod = "monthly" }, label = { Text("1 Month — LKR 1,000") })
@@ -417,7 +417,7 @@ fun SettingsScreen(
                             enabled = !isSubscriptionBusy && paymentPayerName.trim().length >= 2 &&
                                 paymentTransferReference.trim().length >= 4 && paymentDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Submit Bank Transfer Request") }
+                        ) { Text(localizedUiText("Submit Bank Transfer Request")) }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Text("My payment requests", fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = onRefreshCustomerPaymentRequests) { Text("Refresh") }
