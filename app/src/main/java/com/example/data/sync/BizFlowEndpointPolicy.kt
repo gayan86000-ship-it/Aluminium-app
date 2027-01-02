@@ -15,3 +15,13 @@ internal fun isOfficialBizFlowApi(baseUrl: String): Boolean {
 }
 
 internal fun canRegisterBizFlowCloudAccount(baseUrl: String): Boolean = isOfficialBizFlowApi(baseUrl)
+
+
+/**
+ * Restrict the legacy Alawala app to its own cloud API. It must never sign in to BizFlow.
+ */
+internal fun isOfficialAlawalaApi(baseUrl: String): Boolean {
+    val host = runCatching { URI(baseUrl.trim()).host?.lowercase(Locale.ROOT) }.getOrNull()
+        ?: return false
+    return host == "alawala-aluminium-api.gayan86000.workers.dev"
+}
