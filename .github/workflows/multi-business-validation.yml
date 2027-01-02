@@ -139,7 +139,7 @@ jobs:
           assert.ok(account.token);
           const auth = {"Authorization":"Bearer "+account.token,"Content-Type":"application/json"};
 
-          const backup = { appIdentifier:"BizFlowProductionSmoke", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
+          const backup = { appIdentifier:"BizFlowERPBackup", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
           const saved = await fetch(base + "/data", {
             method:"PUT", headers:auth, body:JSON.stringify({data:{androidAppBackup:backup}})
           });
