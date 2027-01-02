@@ -48,6 +48,15 @@ class BackupRestoreTenantIntegrityTest {
     }
 
     @Test
+    fun backupCacheFilenameMatchesInstalledAppEdition() = runBlocking {
+        val file = backupManager.exportBackupToCacheFile()
+        val prefix = if (BuildConfig.BIZFLOW_EDITION) "BizFlow_ERP_Backup_" else "Alawala_Aluminium_Backup_"
+        assertTrue(file.name.startsWith(prefix))
+        assertTrue(file.name.endsWith(".json"))
+    }
+
+
+    @Test
     fun defaultBusinessIdentityMatchesTheInstalledAppEdition() = runBlocking {
         val profile = BusinessProfileEntity()
         val expectedName = if (BuildConfig.BIZFLOW_EDITION) "My Business" else "Alawala Aluminium"
