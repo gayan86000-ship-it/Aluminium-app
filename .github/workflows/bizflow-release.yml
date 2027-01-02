@@ -1,0 +1,79 @@
+name: BizFlow signed release build
+
+on:
+  push:
+    branches: [feature/bizflow-nextgen-foundation]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/bizflow-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bizflow-signed-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Build and verify signed BizFlow release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BIZFLOW_KEYSTORE_BASE64: ${{ secrets.BIZFLOW_KEYSTORE_BASE64 }}
+      STORE_PASSWORD: ${{ secrets.BIZFLOW_STORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.BIZFLOW_KEY_PASSWORD }}
+      KEYSTORE_PATH: ${{ runner.temp }}/bizflow-upload-key.jks
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Check dedicated BizFlow signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$BIZFLOW_KEYSTORE_BASE64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Configure BIZFLOW_KEYSTORE_BASE64, BIZFLOW_STORE_PASSWORD and BIZFLOW_KEY_PASSWORD in GitHub Actions secrets. Do not reuse the Alawala signing key."
+            exit 1
+          fi
+          printf '%s' "$BIZFLOW_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias upload
+
+      - name: Build BizFlow release APK
+        run: gradle --no-daemon --no-configuration-cache --console=plain --stacktrace -PappVersionCode=${{ github.run_number }} :app:assembleBizflowRelease
+
+      - name: Run BizFlow unit tests
+        run: gradle --no-daemon --no-configuration-cache --console=plain --stacktrace :app:testBizflowDebugUnitTest
+
+      - name: Verify package ID and APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/bizflow/release/app-bizflow-release.apk"
+          test -s "$apk"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$build_tools/aapt" dump badging "$apk" | grep -F "package: name='com.bizflow.erp'"
+          "$build_tools/apksigner" verify --verbose --print-certs "$apk"
+          mkdir -p release
+          cp "$apk" release/BizFlow-ERP-release.apk
+          sha256sum release/BizFlow-ERP-release.apk | tee release/SHA256SUMS.txt
+
+      - name: Upload signed BizFlow release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BizFlow-ERP-Signed-Release
+          path: release/*
+          retention-days: 30
