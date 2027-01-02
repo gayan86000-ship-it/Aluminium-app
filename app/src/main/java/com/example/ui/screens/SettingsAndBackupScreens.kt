@@ -980,7 +980,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.CloudSync, contentDescription = null, tint = TealSecondary)
-                        Text(if (BuildConfig.BIZFLOW_EDITION) "BizFlow Cloud Backup & Sync" else "Alawala Cloud Backup & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(localizedUiText(if (BuildConfig.BIZFLOW_EDITION) "BizFlow Cloud Backup & Sync" else "Alawala Cloud Backup & Sync"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         if (cloudConnected) "Connected to your $appDisplayName cloud account. Your phone keeps working offline; use Sync Now to upload the latest local records."
@@ -1053,7 +1053,7 @@ fun SettingsScreen(
                             Text("Use a username with 4-32 letters or numbers. Keep your password safe; it protects your cloud backup.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (!canRegisterCloudAccount) {
                                 Text(
-                                    if (BuildConfig.BIZFLOW_EDITION) "Online sign-up requires the official BizFlow API. Check the server URL in Settings or connect an existing cloud account." else "New cloud account registration is not available for this Alawala service. Connect an existing account.",
+                                    localizedUiText(if (BuildConfig.BIZFLOW_EDITION) "Online sign-up requires the official BizFlow API. Check the server URL in Settings or connect an existing cloud account." else "New cloud account registration is not available for this Alawala service. Connect an existing account."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
@@ -1076,7 +1076,7 @@ fun SettingsScreen(
                                 enabled = !isCloudBusy && cloudUsername.isNotBlank() && cloudPassword.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Connect Cloud Account") }
-                            if (BuildConfig.BIZFLOW_EDITION) TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") } else Text("Use an existing Alawala cloud account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (BuildConfig.BIZFLOW_EDITION) TextButton(onClick = { createCloudAccount = true }) { Text("New to BizFlow? Create an account") } else Text(localizedUiText("Use an existing Alawala cloud account."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         Text(localizedUiText("Connected account: ") + preferences.cloudUsername, fontWeight = FontWeight.SemiBold)
