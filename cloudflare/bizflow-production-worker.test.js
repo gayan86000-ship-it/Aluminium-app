@@ -22,6 +22,7 @@ class AdminD1 {
     this.payments = new Map();
     this.accountData = JSON.stringify({
       androidAppBackup: {
+        appIdentifier: "BizFlowERPBackup",
         businessProfiles: [
           { id: 1, businessName: "Northwind Works", phone: "+94112223344", email: "northwind@example.com", currencyCode: "LKR" },
           { id: 2, businessName: "Northwind India", phone: "+919900001111", email: "india@example.com", currencyCode: "INR" }
