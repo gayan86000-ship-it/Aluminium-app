@@ -949,17 +949,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun logoutCloudAccount() {
         clearOwnerAdminState()
         viewModelScope.launch {
-            val token = cloudSessionStore.readToken()
-            if (!token.isNullOrBlank()) {
-                runCatching { container.syncGateway.logout(preferences.value.backendBaseUrl, token) }
-            }
-            cloudSessionStore.clearToken()
-            prefs.setCloudUsername("")
+            // Read the credential, then clear local authentication before making a network
+            // request so Logout also works promptly when the phone is offline.
+            val token = runCatching { cloudSessionStore.readToken() }.getOrNull()
+            runCatching { cloudSessionStore.clearToken() }
+            runCatching { prefs.setCloudUsername("") }
             _cloudConnected.value = false
             _subscriptionSnapshot.value = null
             subscriptionServerTimeAtVerification = null
             subscriptionVerifiedAtElapsedRealtime = null
             _statusMessage.value = "Cloud account disconnected. Local app data is unchanged."
+
+            if (!token.isNullOrBlank()) {
+                runCatching { container.syncGateway.logout(preferences.value.backendBaseUrl, token) }
+            }
         }
     }
 
