@@ -18,7 +18,7 @@ const validDocument = {
   documentStatus: "ISSUED"
 };
 const backupFor = (document = {}) => ({
-  appIdentifier: "AlawalaAluminiumBackup",
+  appIdentifier: "BizFlowERPBackup",
   businessProfiles: [{ id: 12, businessName: "Test Business", currencyCode: "LKR" }],
   invoices: [{
     id: 1001, businessId: 12, invoiceNumber: "INV-1001",
@@ -132,6 +132,16 @@ test("issue accepts only exact documents stored in the authenticated user's BizF
   assert.equal(tampered.status, 409);
   const wrongBusiness = await issueDocumentVerification({ DB }, "owner-1", { ...validDocument, businessId: "99" }, "https://staging.example", 1000);
   assert.equal(wrongBusiness.status, 404);
+});
+
+test("BizFlow document QR rejects Alawala Aluminium backup payloads", async () => {
+  const DB = new QrFakeD1();
+  const alawalaBackup = backupFor();
+  alawalaBackup.appIdentifier = "AlawalaAluminiumBackup";
+  DB.accounts.set("owner-1", JSON.stringify({ androidAppBackup: alawalaBackup }));
+  const result = await issueDocumentVerification({ DB }, "owner-1", validDocument, "https://staging.example", 1000);
+  assert.equal(result.status, 409);
+  assert.equal(DB.records.size, 0);
 });
 
 test("quotation and purchase order verification values are derived from the saved records", async () => {
