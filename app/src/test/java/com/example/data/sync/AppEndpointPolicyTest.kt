@@ -11,6 +11,10 @@ class AppEndpointPolicyTest {
         assertTrue(isOfficialBizFlowApi("https://bizflow-erp-production-api.gayan86000.workers.dev"))
         assertFalse(isOfficialBizFlowApi("https://alawala-aluminium-api.gayan86000.workers.dev"))
         assertFalse(isOfficialBizFlowApi("https://bizflow-erp-production-api.gayan86000.workers.dev.evil.test"))
+        assertFalse(isOfficialBizFlowApi("http://bizflow-erp-production-api.gayan86000.workers.dev"))
+        assertFalse(isOfficialBizFlowApi("https://bizflow-erp-production-api.gayan86000.workers.dev:8443"))
+        assertFalse(isOfficialBizFlowApi("https://bizflow-erp-production-api.gayan86000.workers.dev/api"))
+        assertTrue(isOfficialBizFlowApi("https://bizflow-erp-production-api.gayan86000.workers.dev/"))
     }
 
     @Test
@@ -19,5 +23,9 @@ class AppEndpointPolicyTest {
         assertFalse(isOfficialAlawalaApi("https://bizflow-erp-staging-api.gayan86000.workers.dev"))
         assertFalse(isOfficialAlawalaApi("https://bizflow-erp-production-api.gayan86000.workers.dev"))
         assertFalse(isOfficialAlawalaApi("https://alawala-aluminium-api.gayan86000.workers.dev.evil.test"))
+        assertFalse(isOfficialAlawalaApi("http://alawala-aluminium-api.gayan86000.workers.dev"))
+        assertFalse(isOfficialAlawalaApi("https://alawala-aluminium-api.gayan86000.workers.dev:8443"))
+        assertFalse(isOfficialAlawalaApi("https://alawala-aluminium-api.gayan86000.workers.dev/api"))
+        assertTrue(isOfficialAlawalaApi("https://alawala-aluminium-api.gayan86000.workers.dev/"))
     }
 }
