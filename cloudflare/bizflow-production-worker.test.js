@@ -184,6 +184,18 @@ test("Owner Admin business listing exposes only business profile fields", async 
   assert.equal(JSON.stringify(payload).includes("PRIVATE CUSTOMER DATA"), false);
 });
 
+test("BizFlow production admin listing ignores Alawala backup payloads", async () => {
+  db = new AdminD1();
+  const wrapper = JSON.parse(db.accountData);
+  wrapper.androidAppBackup.appIdentifier = "AlawalaAluminiumBackup";
+  db.accountData = JSON.stringify(wrapper);
+  const response = await call("/admin/businesses");
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  const customer = payload.businesses.find(row => row.owner_user_id === CUSTOMER_ID);
+  assert.equal(customer.businesses.length, 0);
+});
+
 test("non-owner cannot read Owner Admin businesses or audit history", async () => {
   db = new AdminD1();
   assert.equal((await call("/admin/businesses", { token: "customer-token" })).status, 403);
