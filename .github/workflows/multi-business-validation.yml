@@ -29,6 +29,7 @@ jobs:
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import { randomBytes } from "node:crypto";
+          import { appendFileSync } from "node:fs";
           const base = "https://bizflow-erp-staging-api.gayan86000.workers.dev";
           const health = await fetch(base + "/health");
           assert.equal(health.status, 200, "staging health endpoint must be available");
@@ -141,6 +142,9 @@ jobs:
             const account = await registered.json();
             assert.ok(account.token);
             auth = {"Authorization":"Bearer "+account.token,"Content-Type":"application/json"};
+            console.log("::add-mask::" + account.token);
+            console.log("::add-mask::" + password);
+            appendFileSync(process.env.GITHUB_ENV, `PROD_CI_TOKEN=${account.token}\nPROD_CI_PASSWORD=${password}\n`);
 
             const backup = { appIdentifier:"BizFlowERPBackup", businessProfiles:[{id:1,businessName:"Production smoke test"}], invoices:[] };
             const saved = await fetch(base + "/data", {
@@ -161,6 +165,7 @@ jobs:
             assert.equal(deleted.status, 200, "production cloud account deletion must succeed");
             assert.equal((await deleted.json()).cloudDataDeleted, true);
             deletionConfirmed = true;
+            appendFileSync(process.env.GITHUB_ENV, "PROD_CI_DELETED=true\n");
             const staleSession = await fetch(base + "/data", {headers:auth});
             assert.equal(staleSession.status, 401, "deletion must revoke the production session");
             console.log("Production BizFlow health, registration, backup, tenant-bound data read, tracker isolation and account deletion passed.");
@@ -169,11 +174,38 @@ jobs:
               const cleanup = await fetch(base + "/account/delete", {
                 method:"POST", headers:auth, body:JSON.stringify({password})
               }).catch(() => null);
-              if (!cleanup || !cleanup.ok) {
+              if (cleanup && cleanup.ok) {
+                appendFileSync(process.env.GITHUB_ENV, "PROD_CI_DELETED=true\n");
+              } else {
                 console.error("WARNING: production CI smoke-test account cleanup did not complete; manual cleanup is required for " + username);
               }
             }
           }
+          NODE
+      - name: Ensure temporary Production CI account cleanup
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          const token = process.env.PROD_CI_TOKEN;
+          const password = process.env.PROD_CI_PASSWORD;
+          if (!token || !password || process.env.PROD_CI_DELETED === "true") {
+            console.log("No Production CI account cleanup is required.");
+            process.exit(0);
+          }
+          const response = await fetch("https://bizflow-erp-production-api.gayan86000.workers.dev/account/delete", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ password })
+          });
+          if (response.status === 401 || response.status === 404) {
+            console.log("Production CI account is already absent or its session was revoked.");
+            process.exit(0);
+          }
+          if (!response.ok) {
+            console.error("Production CI account cleanup failed with HTTP " + response.status);
+            process.exit(1);
+          }
+          console.log("Temporary Production CI account cleanup completed.");
           NODE
       - uses: actions/setup-java@v4
         with:
