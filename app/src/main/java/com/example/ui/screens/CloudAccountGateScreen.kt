@@ -91,11 +91,11 @@ fun CloudAccountGateScreen(
     val navy = Color(0xFF102A43)
     val brandBlue = Color(0xFF087FC2)
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    Scaffold(containerColor = Color(0xFF0A4F9C)) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(Color(0xFF0A4F9C))
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(horizontal = 20.dp, vertical = 20.dp),
@@ -137,13 +137,13 @@ fun CloudAccountGateScreen(
                         "BizFlow",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = navy
+                        color = Color.White
                     )
                     Text(
                         "ERP  •  BUSINESS MANAGEMENT",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = brandBlue
+                        color = Color(0xFFB9DDFB)
                     )
                 }
             }
@@ -155,7 +155,17 @@ fun CloudAccountGateScreen(
                     "உங்கள் வணிகத்திற்கான ஒரே நிர்வாகத் தளம்"
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.White.copy(alpha = 0.90f)
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                label(
+                    "Complete business solution for Sales, Inventory, Finance and Reporting",
+                    "විකුණුම්, තොග, මූල්‍ය සහ වාර්තාකරණය සඳහා සම්පූර්ණ ව්‍යාපාරික විසඳුමක්",
+                    "விற்பனை, சரக்கு, நிதி மற்றும் அறிக்கையிடலுக்கான முழுமையான வணிகத் தீர்வு"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.82f)
             )
             Spacer(Modifier.height(22.dp))
 
