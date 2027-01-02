@@ -10,6 +10,7 @@ import com.example.BuildConfig
 import com.example.data.backup.BackupVerificationResult
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.BusinessProfileEntity
+import com.example.data.local.BusinessReminderEntity
 import com.example.data.local.FinanceType
 import com.example.documents.DocumentDesign
 import com.example.documents.DocumentDesignType
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 
 sealed class RecentDocumentItem {
     abstract val id: Long
@@ -82,6 +84,11 @@ data class DashboardUiState(
     val monthlyPayrollEarned: Double = 0.0,
     val monthlyPayrollAdvances: Double = 0.0,
     val monthlyPayrollRemaining: Double = 0.0,
+    val todayIncome: Double = 0.0,
+    val todayExpenses: Double = 0.0,
+    val todayInvoices: Int = 0,
+    val todayQuotations: Int = 0,
+    val upcomingReminders: List<BusinessReminderEntity> = emptyList(),
     val recentDocuments: List<RecentDocumentItem> = emptyList(),
     val currentMonthLabel: String = ""
 )
@@ -207,11 +214,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         repository.allQuotations,
         repository.allFinanceTransactions,
         repository.allEmployees,
-        repository.allAttendance
-    ) { invoices, quotations, financeTxs, employees, attendance ->
+        repository.allAttendance,
+        repository.allBusinessReminders
+    ) { invoices, quotations, financeTxs, employees, attendance, reminders ->
         val today = LocalDate.now()
         val year = today.year
         val month = today.monthValue
+        val todayStartMillis = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val tomorrowStartMillis = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val todayFinance = financeTxs.filter { it.transactionDateMillis >= todayStartMillis && it.transactionDateMillis < tomorrowStartMillis }
+        val todayIncome = Formatters.roundCurrency(todayFinance.filter { it.type == FinanceType.INCOME }.sumOf { it.amount })
+        val todayExpenses = Formatters.roundCurrency(todayFinance.filter { it.type == FinanceType.EXPENSE }.sumOf { it.amount })
+        val upcomingReminders = reminders.filter { !it.isCompleted && it.dueAtMillis >= todayStartMillis }
+            .sortedBy { it.dueAtMillis }
+            .take(4)
 
         val pendingPayments = Formatters.roundCurrency(
             invoices.sumOf { maxOf(0.0, it.invoice.remainingBalance) }
@@ -275,6 +291,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             monthlyPayrollEarned = payrollEarned,
             monthlyPayrollAdvances = payrollAdvances,
             monthlyPayrollRemaining = payrollRemaining,
+            todayIncome = todayIncome,
+            todayExpenses = todayExpenses,
+            todayInvoices = invoices.count { it.invoice.invoiceDateMillis >= todayStartMillis && it.invoice.invoiceDateMillis < tomorrowStartMillis },
+            todayQuotations = quotations.count { it.quotation.quotationDateMillis >= todayStartMillis && it.quotation.quotationDateMillis < tomorrowStartMillis },
+            upcomingReminders = upcomingReminders,
             recentDocuments = combinedRecent,
             currentMonthLabel = Formatters.formatMonthYear(year, month)
         )
