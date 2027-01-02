@@ -509,7 +509,8 @@ class BackupManager(
     suspend fun exportBackupToCacheFile(): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "backups").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val file = File(dir, "Alawala_Aluminium_Backup_$stamp.json")
+        val prefix = if (BuildConfig.BIZFLOW_EDITION) "BizFlow_ERP_Backup" else "Alawala_Aluminium_Backup"
+        val file = File(dir, "${prefix}_$stamp.json")
         file.writeText(createBackupJsonString(), Charsets.UTF_8)
         file
     }
