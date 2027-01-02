@@ -151,7 +151,7 @@ fun SettingsScreen(
 ) {
     val appDisplayName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow ERP" else "Alawala Aluminium"
     val supportEmail = if (BuildConfig.BIZFLOW_EDITION) "gayan86000@gmail.com" else "gayan75000@gmail.com"
-    val updateAssetName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP.apk" else "Alawala-Aluminium.apk"
+    val updateAssetName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow.apk" else "Alawala-Aluminium.apk"
     val updateFileName = if (BuildConfig.BIZFLOW_EDITION) "BizFlow-ERP-update.apk" else "Alawala-Aluminium-update.apk"
     var businessName by remember(profile) { mutableStateOf(profile.businessName) }
     var phone by remember(profile) { mutableStateOf(profile.phone) }
