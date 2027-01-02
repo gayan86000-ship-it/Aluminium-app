@@ -353,6 +353,78 @@ fun CloudAccountGateScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(22.dp))
+            Text(
+                label(
+                    "Powerful Features for Your Business",
+                    "ඔබේ ව්‍යාපාරයට බලවත් විශේෂාංග",
+                    "உங்கள் வணிகத்திற்கான சக்திவாய்ந்த அம்சங்கள்"
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+            )
+            val featureItems = listOf(
+                Triple(
+                    label("Smart Inventory Management", "ස්මාර්ට් තොග කළමනාකරණය", "சிறந்த சரக்கு மேலாண்மை"),
+                    label("Track products, stock levels and movements.", "භාණ්ඩ, තොග මට්ටම් සහ චලනයන් නිරීක්ෂණය කරන්න.", "பொருட்கள், சரக்கு நிலைகள் மற்றும் நகர்வுகளைக் கண்காணிக்கவும்."),
+                    Icons.Default.Assessment
+                ),
+                Triple(
+                    label("Sales & Documents", "විකුණුම් සහ ලේඛන", "விற்பனை மற்றும் ஆவணங்கள்"),
+                    label("Create invoices and quotations with clear records.", "පැහැදිලි වාර්තා සමඟ ඉන්වොයිසි සහ මිල ගණන් සාදන්න.", "தெளிவான பதிவுகளுடன் விலைப்பட்டியல் மற்றும் மேற்கோள்களை உருவாக்கவும்."),
+                    Icons.Default.Receipt
+                ),
+                Triple(
+                    label("Finance & Cash Flow", "මූල්‍ය සහ මුදල් ප්‍රවාහය", "நிதி மற்றும் பணப்புழக்கம்"),
+                    label("Monitor income, expenses and outstanding balances.", "ආදායම්, වියදම් සහ හිඟ ශේෂ නිරීක්ෂණය කරන්න.", "வருமானம், செலவுகள் மற்றும் நிலுவைகளை கண்காணிக்கவும்."),
+                    Icons.Default.AccountBalanceWallet
+                ),
+                Triple(
+                    label("Reports & Backups", "වාර්තා සහ Backup", "அறிக்கைகள் மற்றும் காப்புப்பிரதி"),
+                    label("Review business performance and protect your records.", "ව්‍යාපාර කාර්යසාධනය සමාලෝචනය කර දත්ත ආරක්ෂා කරන්න.", "வணிக செயல்திறனை மதிப்பாய்வு செய்து பதிவுகளைப் பாதுகாக்கவும்."),
+                    Icons.Default.Description
+                )
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                featureItems.forEachIndexed { index, feature ->
+                    val featureTint = listOf(
+                        Color(0xFF1687D9),
+                        Color(0xFF0D9488),
+                        Color(0xFFD69E2E),
+                        Color(0xFF6D5BD0)
+                    )[index]
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            androidx.compose.material3.Surface(
+                                color = featureTint.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(
+                                    imageVector = feature.third,
+                                    contentDescription = null,
+                                    tint = featureTint,
+                                    modifier = Modifier.padding(13.dp).size(28.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(feature.first, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = navy)
+                                Text(feature.second, style = MaterialTheme.typography.bodySmall, color = Color(0xFF64748B))
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -366,7 +438,7 @@ fun CloudAccountGateScreen(
                         "பாதுகாப்பான உள்நுழைவு • கணக்கு கட்டாயம்"
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.White.copy(alpha = 0.88f)
                 )
             }
             Spacer(Modifier.height(12.dp))
