@@ -147,7 +147,7 @@ jobs:
           const loaded = await fetch(base + "/data", {headers:auth});
           assert.equal(loaded.status, 200);
           const loadedBody = await loaded.json();
-          assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowProductionSmoke");
+          assert.equal(loadedBody.data.androidAppBackup.appIdentifier, "BizFlowERPBackup");
 
           const tracker = await fetch(base + "/owner/tracker/tasks", {headers:auth});
           assert.equal(tracker.status, 403, "production tracker routes must reject non-owner accounts");
