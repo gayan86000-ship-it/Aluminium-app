@@ -49,6 +49,12 @@ It rebuilds the legacy payment table while preserving existing payment IDs, amou
 - `GET /admin/payments`, `POST /admin/payments/{id}/approve` or `/reject`
 - Owner-only tracker task, summary, evidence and MCP-token endpoints
 
+## Cross-edition backup isolation
+
+The deployed Production Worker still has a legacy fallback that can accept an `AlawalaAluminiumBackup` identifier when reading saved cloud backups for business listing, QR verification and email backup. That is not acceptable for the separate BizFlow and Alawala apps.
+
+The development branch now requires `BizFlowERPBackup` for both wrapped and direct backup payloads in the Staging and Production BizFlow Workers. Tests now verify that Alawala backup payloads are rejected. This fix is branch-only and has not been deployed. Until the fix is deployed after CI and regression checks, do not treat Production cross-edition backup isolation as complete.
+
 ## Email status
 
 The Production Worker has `RESEND_API_KEY` configured and `BIZFLOW_EMAIL_FROM` set to `BizFlow ERP <onboarding@resend.dev>`. Resend documents that this shared sender can deliver only to the Resend account owner's email address; it is not suitable for arbitrary customer email addresses. A verified sending domain or a different provider/sender integration is required for customer OTP, recovery and backup emails. No successful end-to-end OTP or backup-email receipt was verified in this audit. Do not mark email delivery complete until a controlled message is received at the intended mailbox.
