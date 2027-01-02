@@ -21,7 +21,7 @@ This confirms the endpoint configured for newly built BizFlow APKs from this bra
 
 ## Production data and identity isolation
 
-The Production Worker is bound to the separate BizFlow Production D1 database. The read-only audit found one existing cloud account and one active session, with no registered account email or verified email on that account. No Production customer data was modified during the audit.
+The Production Worker is bound to the separate BizFlow Production D1 database. The read-only audit found two temporary `prod-ci-*` accounts, two sessions and two saved synthetic smoke-test backups left by cancelled/failed CI runs. These are CI artifacts, not customer accounts; neither is linked to the Owner Admin email. The D1 cleanup write was blocked by the safety gate, so the two test accounts remain pending cleanup. A new always-run cleanup step is now in the workflow to prevent future leftovers. No customer/business records were modified during the audit.
 
 Alawala Aluminium business identity, its legacy database and its API remain separate. Do not copy Alawala customer, invoice, business-profile or backup records into BizFlow.
 
