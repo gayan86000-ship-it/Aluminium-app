@@ -66,10 +66,10 @@ class BusinessManagementRepository(
 
     /**
      * Permanently removes one non-primary business and only rows owned by that business.
-     * Business ID 1 is the protected Alawala Aluminium profile and can never be deleted.
+     * Business ID 1 is the protected primary business profile and can never be deleted.
      */
     suspend fun deleteBusiness(businessId: Int) {
-        require(businessId > 1) { "The primary Alawala Aluminium business cannot be deleted" }
+        require(businessId > 1) { "The primary business cannot be deleted" }
         require(db.businessProfileDao().getProfileById(businessId) != null) {
             "Business not found"
         }
