@@ -252,6 +252,30 @@ test("setup creates an account and login returns a valid session", async () => {
   assert.equal(invalid.status, 401);
 });
 
+test("BizFlow staging cloud sync rejects Alawala backups before saving", async () => {
+  const db = new FakeD1();
+  const account = await send(db, "/register", "POST", { username: "editionguard", password: "correct-horse-battery" });
+  assert.equal(account.status, 200);
+  const userId = db.sessions.get(account.body.token).user_id;
+
+  const rejected = await send(db, "/data", "PUT", {
+    data: { androidAppBackup: { appIdentifier: "AlawalaAluminiumBackup", businessProfiles: [] } }
+  }, account.body.token);
+  assert.equal(rejected.status, 400);
+  assert.equal(db.data.has(userId), false);
+
+  const accepted = await send(db, "/data", "PUT", {
+    data: { androidAppBackup: { appIdentifier: "BizFlowERPBackup", businessProfiles: [] } }
+  }, account.body.token);
+  assert.equal(accepted.status, 200);
+  assert.equal(JSON.parse(db.data.get(userId).data_json).androidAppBackup.appIdentifier, "BizFlowERPBackup");
+
+  const directRejected = await send(db, "/data", "PUT", {
+    data: { appIdentifier: "AlawalaAluminiumBackup", businessProfiles: [] }
+  }, account.body.token);
+  assert.equal(directRejected.status, 400);
+});
+
 test("account usernames are case-insensitive at registration and login", async () => {
   const db = new FakeD1();
   const created = await send(db, "/register", "POST", {
