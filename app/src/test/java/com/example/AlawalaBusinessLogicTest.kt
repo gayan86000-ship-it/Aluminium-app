@@ -199,10 +199,17 @@ class AlawalaBusinessLogicTest {
     fun `business profile defaults and currency date formatting`() = runBlocking {
         repository.ensureBusinessProfileSeeded()
         val profile = repository.businessProfile.first()
-        assertEquals("Alawala Aluminium", profile.businessName)
-        assertEquals("0776558451", profile.phone)
-        assertEquals("gayan75000@gmail.com", profile.email)
-        assertEquals("W/ATH/9663", profile.registrationNumber)
+        if (BuildConfig.BIZFLOW_EDITION) {
+            assertEquals("My Business", profile.businessName)
+            assertTrue(profile.phone.isBlank())
+            assertTrue(profile.email.isBlank())
+            assertTrue(profile.registrationNumber.isBlank())
+        } else {
+            assertEquals("Alawala Aluminium", profile.businessName)
+            assertEquals("0776558451", profile.phone)
+            assertEquals("gayan75000@gmail.com", profile.email)
+            assertEquals("W/ATH/9663", profile.registrationNumber)
+        }
         assertEquals("", profile.bankName)
         assertEquals("", profile.accountNumber)
 
@@ -877,7 +884,7 @@ class AlawalaBusinessLogicTest {
         assertTrue(uri.toString().startsWith("content://"))
         val summaryText = ShareHelper.buildQuotationTextSummary(quote, profile)
         assertTrue(summaryText.contains("QTN-778"))
-        assertTrue(summaryText.contains("Alawala Aluminium"))
+        assertTrue(summaryText.contains(profile.businessName))
 
         // Verify Invoice JPG generation as well
         val invId = repository.saveInvoice(
