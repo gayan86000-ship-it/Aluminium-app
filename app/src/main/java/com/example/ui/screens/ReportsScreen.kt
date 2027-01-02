@@ -256,7 +256,7 @@ fun ReportsScreen(
                         val points = financeTransactions
                             .filter { it.type == FinanceType.INCOME && it.transactionDateMillis in periodStart..periodEnd }
                             .groupBy { Formatters.formatDate(it.transactionDateMillis) }
-                            .entries.sortedBy { it.key }
+                            .entries.sortedBy { (_, dayTransactions) -> dayTransactions.minOf { it.transactionDateMillis } }
                             .takeLast(7)
                             .map { (label, entries) -> BizFlowChartPoint(label, entries.sumOf { it.amount }) }
                         Triple("Income Trend", points, BizFlowChartStyle.LINE)
@@ -440,7 +440,9 @@ private fun buildReportSection(
                 it.type == FinanceType.INCOME && it.transactionDateMillis in startMillis..endMillis
             }
             val grouped = incomes.groupBy { Formatters.formatDate(it.transactionDateMillis) }
-            val rows = grouped.entries.map { (date, list) ->
+            val rows = grouped.entries
+                .sortedBy { (_, dayTransactions) -> dayTransactions.minOf { it.transactionDateMillis } }
+                .map { (date, list) ->
                 listOf(date, list.size.toString(), Formatters.formatCurrency(list.sumOf { it.amount }, currency))
             }
             ReportPdfSection(
