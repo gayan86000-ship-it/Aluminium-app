@@ -17,7 +17,7 @@ test("production migration 0009 is additive and preserves existing account data"
     CREATE TABLE app_data (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL);
     CREATE TABLE backup_log (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT);
     INSERT INTO app_users(id,username,email,email_verified_at_ms)
-      VALUES('00000000-0000-0000-0000-000000000001','owner','gayan75000@gmail.com',123);
+      VALUES('00000000-0000-0000-0000-000000000001','owner','gayan86000@gmail.com',123);
     INSERT INTO sessions(token,user_id) VALUES('preserve-session','00000000-0000-0000-0000-000000000001');
     INSERT INTO app_data(id,user_id,data_json) VALUES('existing-data','00000000-0000-0000-0000-000000000001','{"keep":true}');
     INSERT INTO backup_log(id,user_id,created_at) VALUES(1,'00000000-0000-0000-0000-000000000001','2026-12-31');
@@ -37,7 +37,7 @@ test("production migration 0009 is additive and preserves existing account data"
   assert.equal(count("tracker_api_tokens"), 0);
   assert.equal(count("admin_action_audit"), 0);
   assert.equal(db.prepare("SELECT plan,status FROM app_subscriptions WHERE user_id=?").get("00000000-0000-0000-0000-000000000001").status, "free");
-  assert.equal(db.prepare("SELECT email FROM app_users WHERE id=?").get("00000000-0000-0000-0000-000000000001").email, "gayan75000@gmail.com");
+  assert.equal(db.prepare("SELECT email FROM app_users WHERE id=?").get("00000000-0000-0000-0000-000000000001").email, "gayan86000@gmail.com");
   db.close();
 });
 
