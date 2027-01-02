@@ -75,8 +75,17 @@ class BackupRestoreTenantIntegrityTest {
         val json = JSONObject(bizFlowManager.createBackupJsonString())
         assertTrue(json.getString("appIdentifier") == "BizFlowERPBackup")
         assertTrue(json.getJSONObject("businessProfile").getString("businessName") == "My Business")
+        val alawalaManager = BackupManager(
+            context, database, PreferencesManager(context),
+            appIdentifier = "AlawalaAluminiumBackup",
+            defaultBusinessProfile = BusinessProfileEntity(
+                businessName = "Alawala Aluminium", phone = "0776558451",
+                whatsapp = "0776558451", email = "gayan75000@gmail.com",
+                registrationNumber = "W/ATH/9663", currencyCode = "LKR"
+            )
+        )
         assertTrue(!bizFlowManager.verifyBackupJson(
-            backupManager.createBackupJsonString()
+            alawalaManager.createBackupJsonString()
         ).isValid)
     }
 
@@ -85,11 +94,27 @@ class BackupRestoreTenantIntegrityTest {
         val alawalaManager = BackupManager(
             context, database, PreferencesManager(context),
             appIdentifier = "AlawalaAluminiumBackup",
-            defaultBusinessProfile = BusinessProfileEntity()
+            defaultBusinessProfile = BusinessProfileEntity(
+                businessName = "Alawala Aluminium", phone = "0776558451",
+                whatsapp = "0776558451", email = "gayan75000@gmail.com",
+                registrationNumber = "W/ATH/9663", currencyCode = "LKR"
+            )
         )
         val json = JSONObject(alawalaManager.createBackupJsonString())
         assertTrue(json.getString("appIdentifier") == "AlawalaAluminiumBackup")
         assertTrue(json.getJSONObject("businessProfile").getString("businessName") == "Alawala Aluminium")
+
+        val bizFlowManager = BackupManager(
+            context, database, PreferencesManager(context),
+            appIdentifier = "BizFlowERPBackup",
+            defaultBusinessProfile = BusinessProfileEntity(
+                businessName = "My Business", phone = "", whatsapp = "", email = "",
+                registrationNumber = "", address = "", services = "", currencyCode = "LKR"
+            )
+        )
+        assertTrue(!alawalaManager.verifyBackupJson(
+            bizFlowManager.createBackupJsonString()
+        ).isValid)
     }
 
     @Test
