@@ -268,15 +268,15 @@ fun SettingsScreen(
     if (showLogoutCloudDialog) {
         AlertDialog(
             onDismissRequest = { if (!isCloudBusy) showLogoutCloudDialog = false },
-            title = { Text(localizedUiText("Log out of cloud account?")) },
-            text = { Text(localizedUiText("This will end your cloud account session on this phone. Your local business records and cloud account will not be deleted.")) },
+            title = { Text(localizedUiText("Log out of BizFlow?")) },
+            text = { Text(localizedUiText("You will be signed out and returned to the Login screen. Your invoices, quotations, customers, finance records and offline business data will remain on this phone. Your cloud account and backups will not be deleted.")) },
             confirmButton = {
                 Button(onClick = {
                     onCloudLogout()
                     cloudPassword = ""
                     cloudConfirmPassword = ""
                     showLogoutCloudDialog = false
-                }, enabled = !isCloudBusy) { Text(localizedUiText("Log out")) }
+                }, enabled = !isCloudBusy) { Text(localizedUiText("Log out now")) }
             },
             dismissButton = { TextButton(onClick = { showLogoutCloudDialog = false }, enabled = !isCloudBusy) { Text(localizedUiText("Cancel")) } }
         )
@@ -968,6 +968,23 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Backup & Restore Database")
                     }
+
+                    if (BuildConfig.BIZFLOW_EDITION && cloudConnected) {
+                        HorizontalDivider()
+                        Text("BizFlow account", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Sign out of this app and return to Login. Your local business records and cloud backups will be kept.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { showLogoutCloudDialog = true },
+                            enabled = !isCloudBusy,
+                            modifier = Modifier.fillMaxWidth().testTag("app_logout_btn")
+                        ) {
+                            Text("Log out of BizFlow")
+                        }
+                    }
                 }
             }
         }
@@ -1142,13 +1159,6 @@ fun SettingsScreen(
                                 onClick = { showDeleteCloudAccountDialog = true },
                                 enabled = !isCloudBusy
                             ) { Text("Delete BizFlow Cloud Account & Data") }
-                        }
-                        OutlinedButton(
-                            onClick = { showLogoutCloudDialog = true },
-                            enabled = !isCloudBusy,
-                            modifier = Modifier.fillMaxWidth().testTag("app_logout_btn")
-                        ) {
-                            Text(localizedUiText("Log out of App"))
                         }
                     }
                     Text(
