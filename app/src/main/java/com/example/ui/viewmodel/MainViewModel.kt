@@ -163,7 +163,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             }
             val token = cloudSessionStore.readToken()
             _cloudConnected.value = !token.isNullOrBlank()
-            if (!token.isNullOrBlank()) {
+            if (BuildConfig.BIZFLOW_EDITION && !token.isNullOrBlank()) {
                 runCatching {
                     container.syncGateway.fetchSubscription(currentPrefs.backendBaseUrl, token)
                 }.onSuccess { acceptSubscriptionSnapshot(it) }
@@ -581,6 +581,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refreshSubscription() {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _subscriptionSnapshot.value = null
+            subscriptionServerTimeAtVerification = null
+            subscriptionVerifiedAtElapsedRealtime = null
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) {
@@ -614,6 +620,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refreshCustomerPaymentRequests() {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _customerPaymentRequests.value = emptyList()
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || SubscriptionEntitlements.isLegacyCompatibilityMode(preferences.value.backendBaseUrl, subscriptionSnapshot.value)) {
@@ -627,6 +637,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun submitPremiumPaymentRequest(billingPeriod: String, payerName: String, reference: String, paymentDate: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _statusMessage.value = "Premium payments are available only in BizFlow ERP."
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account before submitting a payment."; return@launch }
@@ -646,6 +660,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun startPremiumTrial() {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _statusMessage.value = "Premium trials are available only in BizFlow ERP."
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) {
@@ -751,6 +769,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun requestCloudEmailVerification(email: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         clearOwnerAdminState()
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
@@ -764,6 +783,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun verifyCloudEmail(code: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) { _statusMessage.value = "Connect your cloud account first."; return@launch }
@@ -779,6 +799,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun loadOwnerAdminPanel() {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            clearOwnerAdminState()
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank()) { _isOwnerAdmin.value = false; return@launch }
@@ -826,6 +850,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refreshDevelopmentTracker() {
+        if (!BuildConfig.BIZFLOW_EDITION) {
+            _trackerTasks.value = emptyList()
+            _trackerSummary.value = null
+            return
+        }
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -843,6 +872,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun createDevelopmentTrackerMcpToken() {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -855,6 +885,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun revokeDevelopmentTrackerMcpToken() {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -867,6 +898,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun startDevelopmentTrackerTask(taskId: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -881,6 +913,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun updateDevelopmentTrackerTask(taskId: String, status: String, note: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -896,6 +929,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun reviewCustomerPayment(paymentId: String, approve: Boolean) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -908,6 +942,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setCustomerPremium(userId: String, active: Boolean) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -920,6 +955,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun regenerateCustomerPremiumCode(userId: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
@@ -935,6 +971,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun resetCustomerTrial(userId: String) {
+        if (!BuildConfig.BIZFLOW_EDITION) return
         viewModelScope.launch {
             val token = cloudSessionStore.readToken()
             if (token.isNullOrBlank() || !_isOwnerAdmin.value) return@launch
