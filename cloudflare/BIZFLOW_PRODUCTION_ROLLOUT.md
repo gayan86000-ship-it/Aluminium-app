@@ -27,7 +27,7 @@ Alawala Aluminium business identity, its legacy database and its API remain sepa
 
 ## Current Production blockers
 
-1. **Subscription schema mismatch:** the deployed Production Worker supports monthly, two-month, three-month and annual Premium billing, but the Production D1 `payment_requests` constraint still permits only monthly and annual. The Production `app_subscriptions` table is missing `premium_until_ms`. This breaks two-/three-month payment inserts and the Owner Admin payment approval/expiry path.
+1. **Subscription schema mismatch:** the deployed Production Worker supports monthly, two-month, three-month and annual Premium billing, but the Production D1 `payment_requests` constraint still permits only monthly and annual. The Production `app_subscriptions` table is missing `premium_until_ms`. This breaks two-/three-month payment inserts and the Owner Admin payment approval/expiry path. The deployed `/subscription` endpoint also does not yet enforce paid expiry; the fix is committed on the development branch and awaits CI before any deployment.
 2. **Owner account not linked:** the Production account currently has no email and no verified email timestamp. Owner Admin access is limited to the verified `gayan86000@gmail.com` account and is not yet provisioned.
 3. **Email delivery unverified:** the Worker source supports Resend for OTP, recovery and email backup. Configured secret/variable names do not prove actual delivery. A controlled message must be received and a backup attachment restored before marking email complete.
 4. **Android device endpoint not independently confirmed:** the branch build default points to Production, but the installed device's saved endpoint must be checked separately.
