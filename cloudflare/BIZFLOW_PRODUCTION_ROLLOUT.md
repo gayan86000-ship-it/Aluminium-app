@@ -1,43 +1,68 @@
-# BizFlow ERP production service
+# BizFlow ERP Production Service — Verified Status
 
-## Isolated production resources
+Last evidence review: 2027-01-02. This is an evidence-based status record; it is not an instruction to deploy or migrate Production immediately.
+
+## Isolated Production resources
 
 - Worker: `bizflow-erp-production-api`
-- HTTPS endpoint: https://bizflow-erp-production-api.gayan86000.workers.dev
-- Worker deployment: `4b0f9639b0184406a1a1f42281b58ab6`
+- HTTPS endpoint: `https://bizflow-erp-production-api.gayan86000.workers.dev`
 - D1 database: `bizflow-erp-production`
 - D1 database ID: `09f5e7c2-d058-4fb1-bcb6-9417bf95c203`
-- Primary placement: APAC; read replication: automatic.
-- Worker binding: `DB` -> the production D1 database.
-- Worker environment marker: `BIZFLOW_ENV=production`.
-- Development tracker routes are explicitly disabled in the production Worker.
+- Worker binding: `DB` → the BizFlow Production D1 database.
+- Worker environment: Production.
+- The Worker is separate from Alawala Aluminium resources and BizFlow Staging.
+- The Production D1 schema contains the owner-only tracker tables and 14 seeded project-task records. These are project metadata, not customer/business records.
 
-The production D1 schema was bootstrapped from the isolated BizFlow staging schema, excluding the development tracker tables and their indexes. No staging customer rows, Alawala records, payment rows, sessions or backups were copied. The production database contains the BizFlow account, session, app-data, subscription, payment, QR-verification, login-attempt and account-recovery table structures only.
+## Android endpoint configuration
 
-## Account lifecycle
+The BizFlow product flavor in `app/build.gradle.kts` currently sets `DEFAULT_BACKEND_URL` to the BizFlow Production Worker URL above. The Alawala flavor continues to use its separate Alawala API URL.
 
-The Worker source includes:
-- Password recovery by one-time six-digit code sent only to an already verified account email.
-- 15-minute code expiry, five failed-code attempts, per-IP request throttling, one-time code use and session rotation after successful reset.
-- Authenticated account deletion requiring the current password.
-- Deletion of that account's sessions, cloud backup, email-backup log, subscription, payment requests, recovery code and document QR verification records.
-- Local offline Android data is deliberately not erased by the cloud deletion endpoint.
+This confirms the endpoint configured for newly built BizFlow APKs from this branch. It does not independently prove which endpoint an already-installed APK on a phone is currently using; verify the app's saved API setting and account environment before making that claim.
 
-Migration `0012_account_recovery_and_deletion.sql` creates the recovery-code and request-throttling tables. It is applied to staging and the same schema is present in production.
+## Production data and identity isolation
 
-## Email sender configuration required
+The Production Worker is bound to the separate BizFlow Production D1 database. The read-only audit found one existing cloud account and one active session, with no registered account email or verified email on that account. No Production customer data was modified during the audit.
 
-Before recovery and email backup can operate in production, configure these Worker settings using a verified sender domain:
-- Secret: `RESEND_API_KEY` (or configure the Cloudflare Email binding).
-- Secret: `BIZFLOW_RECOVERY_PEPPER` (a long random secret used to protect six-digit recovery codes at rest; if omitted, the Worker uses `RESEND_API_KEY` as the pepper).
-- Variable: `BIZFLOW_EMAIL_FROM` (a verified sender, e.g. `BizFlow ERP <no-reply@your-verified-domain>`)
+Alawala Aluminium business identity, its legacy database and its API remain separate. Do not copy Alawala customer, invoice, business-profile or backup records into BizFlow.
 
-The API key is not stored in GitHub or this document. Until those values are configured, the account recovery endpoint deliberately returns a clear service-not-configured response rather than pretending that an email was sent.
+## Current Production blockers
+
+1. **Subscription schema mismatch:** the deployed Production Worker supports monthly, two-month, three-month and annual Premium billing, but the Production D1 `payment_requests` constraint still permits only monthly and annual. The Production `app_subscriptions` table is missing `premium_until_ms`. This breaks two-/three-month payment inserts and the Owner Admin payment approval/expiry path.
+2. **Owner account not linked:** the Production account currently has no email and no verified email timestamp. Owner Admin access is limited to the verified `gayan86000@gmail.com` account and is not yet provisioned.
+3. **Email delivery unverified:** the Worker source supports Resend for OTP, recovery and email backup. Configured secret/variable names do not prove actual delivery. A controlled message must be received and a backup attachment restored before marking email complete.
+4. **Android device endpoint not independently confirmed:** the branch build default points to Production, but the installed device's saved endpoint must be checked separately.
+
+## Prepared schema repair
+
+The Production-only SQL repair is:
+
+`cloudflare/production-migrations/0001_repair_subscription_billing_schema.sql`
+
+It safely rebuilds the legacy payment table with all four billing periods, preserves existing payment rows, and adds `premium_until_ms`. A matching SQLite migration test validates the legacy schema and preservation of existing values.
+
+The repair has **not** been applied to Production. Before applying it:
+- finish the branch CI tests;
+- create and verify a Production D1 backup;
+- apply only to the BizFlow Production database;
+- read back the schema and row counts;
+- verify payment request creation and owner approval/expiry against a controlled test account.
+
+Do not apply this Production-only repair to Staging; Staging already has the correct four-period and expiry schema. Do not run the older `0010_premium_billing_periods.sql` against the current Production schema because its copy statement expects a legacy column that Production does not have.
+
+## Account lifecycle and data safety
+
+The deployed Worker source includes:
+- password recovery using a one-time six-digit code;
+- account deletion requiring the current password;
+- deletion of the account's cloud data, sessions, backups, subscription, payment, recovery and QR-verification records;
+- preservation of local offline Android data after cloud account deletion.
+
+The code paths are present, but recovery-email receipt and full user-facing account-deletion smoke tests still need end-to-end verification.
 
 ## Rollout safety
 
-- The BizFlow Android flavor is still configured for the isolated staging API. Do not switch its default endpoint to production until the production health, registration/login, cloud sync, account deletion and email recovery smoke tests pass.
-- The production Worker and D1 are separate from all Alawala production resources and from BizFlow staging.
-- No production customer data has been migrated.
-- No GitHub main merge, public APK release or Play Store submission is performed by this provisioning record.
-- Before public launch, complete the Privacy Policy/support URLs, verified email sender, app account-deletion UX test, password recovery live-email test, full tenant-isolation test matrix and Play policy review.
+- Do not deploy Worker changes or apply the Production schema repair until the migration test and backup checks pass.
+- Do not merge this branch to `main`.
+- Do not publish a GitHub release.
+- Google Play publication/readiness work is not part of this project.
+- Production rollout remains gated on schema repair, verified Owner Admin access, live email receipt, tenant-isolation tests, backup/restore tests, and full Android regression evidence.
