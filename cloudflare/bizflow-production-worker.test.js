@@ -20,6 +20,7 @@ class AdminD1 {
     ]);
     this.audit = [];
     this.payments = new Map();
+    this.cloudData = new Map();
     this.accountData = JSON.stringify({
       androidAppBackup: {
         appIdentifier: "BizFlowERPBackup",
@@ -38,6 +39,7 @@ class AdminD1 {
       bind(...values) { args = values; return statement; },
       async first() {
         if (sql.startsWith("SELECT user_id FROM sessions")) return db.sessions.get(args[0]) || null;
+        if (sql.startsWith("SELECT data_json,updated_at FROM app_data")) return db.cloudData.get(args[0]) || null;
         if (sql.startsWith("SELECT id,username,password_hash FROM app_users WHERE lower(username)=lower(?) OR lower(email)=lower(?)")) {
           return [...db.users.values()].find(user => user.username.toLowerCase() === String(args[0]).toLowerCase() || String(user.email || "").toLowerCase() === String(args[1]).toLowerCase()) || null;
         }
@@ -56,6 +58,11 @@ class AdminD1 {
         throw new Error("Unexpected all SQL: " + sql);
       },
       async run() {
+        if (sql.startsWith("INSERT INTO app_data")) {
+          const [id, userId, dataJson] = args;
+          db.cloudData.set(userId, { id, data_json: dataJson, updated_at: new Date().toISOString() });
+          return { success: true, meta: { changes: 1 } };
+        }
         if (sql.startsWith("INSERT INTO payment_requests")) {
           const [id, userId, billingPeriod, amountLkr, payerName, transferReference, paymentDate, createdAt, updatedAt] = args;
           if ([...db.payments.values()].some(row => row.user_id === userId && row.transfer_reference === transferReference)) {
@@ -127,6 +134,32 @@ async function call(path, { method = "GET", token = "owner-token", body } = {}) 
   return worker.fetch(request, { DB: db });
 }
 
+
+test("BizFlow production cloud sync rejects Alawala backups before saving", async () => {
+  db = new AdminD1();
+  const rejected = await call("/data", {
+    method: "PUT",
+    token: "customer-token",
+    body: { data: { androidAppBackup: { appIdentifier: "AlawalaAluminiumBackup", businessProfiles: [] } } }
+  });
+  assert.equal(rejected.status, 400);
+  assert.equal(db.cloudData.has(CUSTOMER_ID), false);
+
+  const accepted = await call("/data", {
+    method: "PUT",
+    token: "customer-token",
+    body: { data: { androidAppBackup: { appIdentifier: "BizFlowERPBackup", businessProfiles: [] } } }
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(JSON.parse(db.cloudData.get(CUSTOMER_ID).data_json).androidAppBackup.appIdentifier, "BizFlowERPBackup");
+
+  const directRejected = await call("/data", {
+    method: "PUT",
+    token: "customer-token",
+    body: { data: { appIdentifier: "AlawalaAluminiumBackup", businessProfiles: [] } }
+  });
+  assert.equal(directRejected.status, 400);
+});
 
 test("BizFlow production payment requests use all final approved prices", async () => {
   db = new AdminD1();
