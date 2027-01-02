@@ -102,7 +102,7 @@ fun DashboardScreen(
         DashboardAction("Create Invoice", Icons.Default.Receipt, NavyPrimary, "qa_create_invoice", onCreateInvoice),
         DashboardAction("Create Quotation", Icons.Default.RequestQuote, TealSecondary, "qa_create_quotation", onCreateQuotation),
         DashboardAction("Add Customer", Icons.Default.PersonAdd, Color(0xFF2563EB), "qa_add_customer", onAddCustomer),
-        DashboardAction("Add Employee", Icons.Default.Badge, Color(0xFF6D28D9), "qa_add_employee", onAddEmployee),
+        DashboardAction("Add Employee", Icons.Default.Badge, GoldAccent, "qa_add_employee", onAddEmployee),
         DashboardAction("Attendance", Icons.Default.EventAvailable, SuccessGreen, "qa_daily_attendance", onDailyAttendance),
         DashboardAction("Record Advance", Icons.Default.Payments, WarningAmber, "qa_record_advance", onRecordAdvance),
         DashboardAction("View Reports", Icons.Default.Assessment, GoldAccent, "qa_view_reports", onViewReports)
